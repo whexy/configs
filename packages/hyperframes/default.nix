@@ -139,7 +139,11 @@ pkgs.buildNpmPackage (finalAttrs: {
     tar -xzf ${gsap} -O package/dist/gsap.min.js > gsap.min.js
     install -Dm444 gsap.min.js $out/share/hyperframes/vendor/gsap.min.js
     mkdir -p $out/share/skills
-    cp -R ${skills}/skills/*/ $out/share/skills/
+    # community/ nests skills that upstream installs on demand and leaves
+    # out of its plugin bundles; broll needs none of them.
+    for skill in ${skills}/skills/*/; do
+      [ "$(basename "$skill")" = community ] || cp -R "$skill" $out/share/skills/
+    done
   '';
 
   postFixup = ''
