@@ -5,16 +5,16 @@
 { pkgs, flake }:
 pkgs.tailscale.overrideAttrs (
   finalAttrs: old: {
-    version = "1.106.5";
+    version = "1.106.6";
     src = pkgs.fetchFromGitHub {
       owner = "tailscale";
       repo = "tailscale";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-A8aF0VnBCGVS4tUPtZhesNIFZhhA/Yy6vyNmVWJBV3I=";
+      hash = "sha256-9FwvTcQmyuQhXzEMC9PjOkUShcbxQOZ1Bntwi40AAtg=";
     };
     # nixpkgs' backports, both released in 1.106.
     patches = [ ];
-    vendorHash = "sha256-NCb6McDN52eo4QAeLyMTg7U7pNPeX91yy85LGv9sNJA=";
+    vendorHash = "sha256-PDsbDN69ydj47TglvkmNDVDIqYGZP3FRLUtTd4ou+kk=";
 
     passthru = old.passthru // {
       # Blueprint makes each of these a flake check. nixpkgs keeps them out of
