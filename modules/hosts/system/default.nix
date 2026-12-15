@@ -7,7 +7,7 @@ let
 in
 {
   options.dotfiles.system = {
-    timezone.enable = lib.mkEnableOption "the dotfiles timezone (America/Chicago)";
+    timezone.enable = lib.mkEnableOption "the dotfiles timezone (America/Los_Angeles)";
 
     autoUpgrade = import ../../../packages/dotfiles-upgraded/options.nix {
       inherit lib;
@@ -79,6 +79,6 @@ in
     # Every secret is encrypted to post-quantum recipients only, so agenix's
     # default, the SSH host keys, has nothing to open.
     { age.identityPaths = [ config.age.key.path ]; }
-    (lib.mkIf cfg.timezone.enable { time.timeZone = "America/Chicago"; })
+    (lib.mkIf cfg.timezone.enable { time.timeZone = "America/Los_Angeles"; })
   ];
 }
