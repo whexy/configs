@@ -11,9 +11,15 @@ high reasoning effort. If the user's instructions name council members, use
 those. Otherwise the council is these three, each run through its
 provider's own harness:
 
-- Claude Opus, through Claude Code
-- GPT Sol, through Codex
-- Gemini Neon, through Antigravity
+- Claude Opus 5.5, through Claude Code
+- GPT-6.3-astra, through Codex
+- Gemini Neon 4, through Antigravity
+
+If one of these is unavailable, seat a fallback in its place, in this order,
+both through OpenCode:
+
+- DeepSeek V4.1 Flash, not the Pro model
+- Kimi K3.1
 
 Codex and OpenCode also list other vendors' models. Take each member from its
 family's harness, including members the user names: Claude Code for Claude,
@@ -23,8 +29,9 @@ In T3 Code, use `orchestrator_capabilities` to resolve each member to its
 provider instance and current model ID (pass `search` when one is not listed),
 then `delegate_task` to start one delegate per model in parallel. Set high
 effort in `target.options` through each model's own option descriptor.
-Elsewhere, use the harness's subagent tools. If you cannot reach three
-providers, or a member is unavailable, report it instead of substituting.
+Elsewhere, use the harness's subagent tools. Name any fallback you seated,
+and the member it replaced, in your reply. If you still cannot seat three
+members from three providers, report it instead of substituting further.
 
 Give each delegate the request and relevant context. For review or feedback,
 keep their work read-only. Collect their responses and summarize the useful
@@ -42,11 +49,11 @@ Put this section above the model disclosure at the end:
 
 Rounds: 2
 
-| Delegate    | Round 1 | Round 2 |
-| ----------- | ------- | ------- |
-| Claude Opus | 7/10    | 9/10    |
-| GPT Sol     | 8/10    | 10/10   |
-| Gemini      | 7/10    | 9/10    |
+| Delegate        | Round 1 | Round 2 |
+| --------------- | ------- | ------- |
+| Claude Opus 5.5 | 7/10    | 9/10    |
+| GPT-6.3-astra   | 8/10    | 10/10   |
+| Gemini Neon 4   | 7/10    | 9/10    |
 ```
 
 If a delegate gives no score, write `no score`. Do not invent one.
