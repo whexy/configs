@@ -14,9 +14,9 @@ let
 
   publish = import ./publish.nix { inherit lib pkgs; };
 
-  # Only the home that runs a tunnel decrypts its token.
   tokenSecret = service: "cloudflared-${service.tunnel}";
-  tokenFile = service: ../../../secrets + "/${tokenSecret service}.age";
+  tokenPath = service: "cloudflared/${service.tunnel}.age";
+  tokenFile = service: ../../../secrets + "/${tokenPath service}";
 
   userService = flake.lib.userService {
     inherit lib;
@@ -111,7 +111,7 @@ in
       ]
       ++ lib.mapAttrsToList (name: service: {
         assertion = builtins.pathExists (tokenFile service);
-        message = "${name}: no token for tunnel ${service.tunnel}: secrets/${tokenSecret service}.age does not exist (modules/home/tunnels/README.md).";
+        message = "${name}: no token for tunnel ${service.tunnel}: secrets/${tokenPath service} does not exist (modules/home/tunnels/README.md).";
       }) cfg.services;
     }
     // userService.units (

@@ -129,17 +129,17 @@ in
     inherit (homes) "wenxuan@mars" "wenxuan@venus" "root@b3srv0";
   };
   # The offline homes have no tunnel token until each has a post-quantum key.
-  "cloudflared-t3-b3srv0.age".publicKeys = tunnel "root@b3srv0";
-  "cloudflared-t3-chicago.age".publicKeys = tunnel "whexy@chicago";
-  "cloudflared-t3-deimos.age".publicKeys = tunnel "whexy@deimos";
-  "cloudflared-t3-mars.age".publicKeys = tunnel "wenxuan@mars";
-  "cloudflared-t3-mudd.age".publicKeys = tunnel "whexy@mudd";
-  "cloudflared-t3-neith.age".publicKeys = tunnel "whexy@neith";
-  "cloudflared-t3-phobos.age".publicKeys = tunnel "whexy@phobos";
-  "cloudflared-t3-seeley.age".publicKeys = tunnel "whexy@seeley";
-  "cloudflared-t3-sheridan.age".publicKeys = tunnel "whexy@sheridan";
-  "cloudflared-t3-venus.age".publicKeys = tunnel "wenxuan@venus";
-  "cloudflared-t3-zoozve.age".publicKeys = tunnel "whexy@zoozve";
+  "cloudflared/t3-b3srv0.age".publicKeys = tunnel "root@b3srv0";
+  "cloudflared/t3-chicago.age".publicKeys = tunnel "whexy@chicago";
+  "cloudflared/t3-deimos.age".publicKeys = tunnel "whexy@deimos";
+  "cloudflared/t3-mars.age".publicKeys = tunnel "wenxuan@mars";
+  "cloudflared/t3-mudd.age".publicKeys = tunnel "whexy@mudd";
+  "cloudflared/t3-neith.age".publicKeys = tunnel "whexy@neith";
+  "cloudflared/t3-phobos.age".publicKeys = tunnel "whexy@phobos";
+  "cloudflared/t3-seeley.age".publicKeys = tunnel "whexy@seeley";
+  "cloudflared/t3-sheridan.age".publicKeys = tunnel "whexy@sheridan";
+  "cloudflared/t3-venus.age".publicKeys = tunnel "wenxuan@venus";
+  "cloudflared/t3-zoozve.age".publicKeys = tunnel "whexy@zoozve";
   # Homes that enable tooling.appStoreConnect: the dev and dev-lite homes.
   "app-store-connect-api-key.age".publicKeys = toPq devUsers;
   # Homes that enable tooling.simpleStudio: sheridan, where simple-pipe's

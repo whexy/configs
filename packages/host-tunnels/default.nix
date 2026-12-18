@@ -2,8 +2,8 @@
 
 # OpenTofu on terraform/tunnels, the Cloudflare tunnel and DNS record of every
 # tunnel a home declares (flake.lib.hostTunnels), and the sealing of their
-# tokens into secrets/. Runs from a dotfiles checkout on mudd, which decrypts
-# the Cloudflare Terraform token and the state bucket's credentials.
+# tokens into secrets/cloudflared/. Runs from a dotfiles checkout on mudd, which
+# decrypts the Cloudflare Terraform token and the state bucket's credentials.
 let
   tofu = pkgs.opentofu.withPlugins (providers: [ providers.cloudflare_cloudflare ]);
 in
@@ -27,7 +27,7 @@ pkgs.writeShellApplication {
       init                  connect to the R2 state backend
       plan                  save a plan to the user tmpfs for review
       apply                 apply exactly that saved plan, delete it, then seal
-      seal                  write secrets/cloudflared-<tunnel>.age for every
+      seal                  write secrets/cloudflared/<tunnel>.age for every
                             tunnel whose home has a key and no token file yet
       <tofu command>        e.g. state list, show
 
@@ -107,10 +107,11 @@ pkgs.writeShellApplication {
       local tokens name home file recipients recipient token written=0
       local -a names args
       tokens="$(tf output -json tokens)" || die "cannot read the tokens output; run init first"
+      mkdir -p "$secrets/cloudflared"
       mapfile -t names < <(jq -r 'keys[]' <<<"$tunnels_json")
       for name in "''${names[@]}"; do
         home="$(jq -r --arg n "$name" '.[$n].home' <<<"$tunnels_json")"
-        file="cloudflared-$name.age"
+        file="cloudflared/$name.age"
         [ -e "$secrets/$file" ] && continue
         if [ ! -f "$secrets/keys/$home.pub" ]; then
           echo "$name: $home has no post-quantum key yet; left unsealed"

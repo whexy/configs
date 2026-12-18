@@ -8,7 +8,7 @@ from Cloudflare straight to the host, never through the cluster.
 A feature declares its tunnel in `dotfiles.tunnels.services` with a `service`
 name and a loopback port. This module derives the tunnel, `<service>-<host>`,
 and runs it as a user service with only that tunnel's token, from
-`secrets/cloudflared-<tunnel>.age`. The token runs that one tunnel and can
+`secrets/cloudflared/<tunnel>.age`. The token runs that one tunnel and can
 change nothing else in the account. The ingress lives in the local cloudflared
 config, so Cloudflare holds none. The host is `dotfiles.tunnels.hostName`,
 which a standalone home sets itself.
@@ -43,8 +43,8 @@ Declare the service in a home and commit, then on mudd:
 
 1. `nix run .#host-tunnels -- plan`, read the plan, then
    `nix run .#host-tunnels -- apply`. Apply then seals
-   `secrets/cloudflared-<tunnel>.age` for every tunnel whose home has a
+   `secrets/cloudflared/<tunnel>.age` for every tunnel whose home has a
    post-quantum key and no token file yet.
 2. For a tunnel new to `secrets/secrets.nix`, the seal prints the line to
-   add, `"cloudflared-<tunnel>.age".publicKeys = tunnel "<user>@<host>";`.
+   add, `"cloudflared/<tunnel>.age".publicKeys = tunnel "<user>@<host>";`.
    Add it and run `nix run .#host-tunnels -- seal`.
