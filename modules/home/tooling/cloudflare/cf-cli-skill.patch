@@ -1,22 +1,23 @@
 --- a/SKILL.md
 +++ b/SKILL.md
-@@ -28,26 +28,20 @@
+@@ -28,27 +28,20 @@
  | Environment variables | https://developers.cloudflare.com/cf/environment-variables/index.md |
  | Find slow or expensive D1 databases and queries with `cf sql query` | https://developers.cloudflare.com/d1/observability/find-expensive-queries/index.md |
  
 -## FIRST: check installation and sign in
 +## FIRST: check the installation and credentials
 +
-+Nix installs `cf` and its alias `cloudflare` on this machine; never install it with npm.
++Nix installs and updates `cf` and its alias `cloudflare` on this machine; never install it with npm or run `cf self-update`.
  
  ```bash
--npm install --global cf   # installs two equivalent commands: `cf` and `cloudflare`
+-npm install --global cf@latest   # installs two equivalent commands: `cf` and `cloudflare`
  cf --version
 -cf auth whoami
 +cf auth whoami   # "tokenValid": true once the token works
  ```
  
--- Requires Node.js 22.18 or later. Bun is not supported.
+-- Requires the latest versions of the Node.js LTS releases or the latest active release of Node.js. Bun is not supported.
+-- If `cf` is already installed, update it in place with `cf self-update`.
 -- If another tool named `cf` is on your `PATH`, use `cloudflare` instead — the package installs both commands.
 -- `cf auth login` prints a link and a one-time code, then opens the browser. On a remote machine, over SSH, or in a container, add `--no-browser` so `cf` only prints the link; approve it from another device. Add `--force` to sign in again.
 -- `cf` keeps its own credentials and does not reuse a Wrangler login.
