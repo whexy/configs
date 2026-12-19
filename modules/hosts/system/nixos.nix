@@ -24,7 +24,7 @@ in
     # initrd on the ESP, so under auto-upgrades an uncapped menu fills a
     # 512 MiB ESP, after which switch-to-configuration fails and the host
     # stops converging.
-    { boot.loader.systemd-boot.configurationLimit = lib.mkDefault 15; }
+    { boot.loader.systemd-boot.configurationLimit = lib.mkDefault 2; }
 
     # Auto-upgrade of this host from the upstream repo, via the dotfiles-upgraded
     # daemon (packages/dotfiles-upgraded).

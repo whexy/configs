@@ -35,7 +35,7 @@ in
     '';
     pinRegistry.enable = lib.mkEnableOption "pinning the user nixpkgs registry and search path";
     gc.enable =
-      lib.mkEnableOption "daily generation retention (5 recent, 4 weekly, 3 monthly) and garbage collection"
+      lib.mkEnableOption "daily garbage collection keeping the current generation and one fallback per profile"
       // {
         default = autoUpgrade;
         defaultText = lib.literalExpression "if osConfig != null then osConfig.dotfiles.system.autoUpgrade.enable else config.dotfiles.autoUpgrade.enable";

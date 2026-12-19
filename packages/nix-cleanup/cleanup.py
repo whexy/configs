@@ -18,22 +18,33 @@ class Generation:
     current: bool = False
 
 
-def retained(generations):
-    ordered = sorted(generations, key=lambda g: (g.created, g.number), reverse=True)
-    keep = {g.number for g in ordered[:5]}
-    weeks, months = set(), set()
-    for generation in ordered:
-        week = generation.created.isocalendar()[:2]
-        month = (generation.created.year, generation.created.month)
-        if week not in weeks and len(weeks) < 4:
-            weeks.add(week)
-            keep.add(generation.number)
-        if month not in months and len(months) < 3:
-            months.add(month)
-            keep.add(generation.number)
-        if generation.current:
-            keep.add(generation.number)
-    return keep
+def retained(generations, running=None):
+    if not generations:
+        return set()
+    current = next(g.number for g in generations if g.current)
+    others = {g.number for g in generations if not g.current}
+    if not others:
+        return {current}
+    if running in others:
+        return {current, running}
+    # After rollback, prefer the predecessor over a newer, possibly failed switch.
+    previous = max((n for n in others if n < current), default=min(others))
+    return {current, previous}
+
+
+def running_generation(profile, generations, active=Path("/run/current-system")):
+    # A staged or failed switch can leave the profile ahead of the running system.
+    if not active.is_symlink() or profile.resolve() == active.resolve():
+        return None
+    target = active.resolve()
+    return max(
+        (
+            g.number
+            for g in generations
+            if profile.with_name(f"{profile.name}-{g.number}-link").resolve() == target
+        ),
+        default=None,
+    )
 
 
 def parse_generations(output):
@@ -126,7 +137,10 @@ def prune(profile, dry_run):
         env={**os.environ, "LC_ALL": "C"},
     )
     generations = parse_generations(output)
-    keep = retained(generations)
+    running = None
+    if profile == Path("/nix/var/nix/profiles/system"):
+        running = running_generation(profile, generations)
+    keep = retained(generations, running)
     remove = [str(g.number) for g in generations if g.number not in keep]
     print(f"{profile}: keep {sorted(keep)}, remove {remove}", flush=True)
     if remove and not dry_run:

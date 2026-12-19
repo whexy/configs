@@ -30,7 +30,7 @@ in
     };
     pinRegistry.enable = lib.mkEnableOption "pinning the `nixpkgs` flake reference to this system's nixpkgs";
     gc.enable =
-      lib.mkEnableOption "daily generation retention (5 recent, 4 weekly, 3 monthly) and garbage collection"
+      lib.mkEnableOption "daily garbage collection keeping the current generation and one fallback per profile"
       // {
         default = config.dotfiles.system.autoUpgrade.enable;
         defaultText = lib.literalExpression "config.dotfiles.system.autoUpgrade.enable";

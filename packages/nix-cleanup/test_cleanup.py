@@ -1,7 +1,7 @@
 import subprocess
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,21 +11,28 @@ from cleanup import Generation, parse_generations, profiles_in, retained
 
 
 class RetentionTest(unittest.TestCase):
-    def test_dense_history_and_calendar_boundaries(self):
-        start = datetime(2026, 1, 10, 12)
-        generations = [Generation(i + 1, start - timedelta(days=i)) for i in range(150)]
-        # Five recent; newest in ISO weeks Jan 5, Dec 29, Dec 22, Dec 15;
-        # newest in calendar months January, December, November.
-        self.assertEqual(retained(generations), {1, 2, 3, 4, 5, 7, 14, 21, 11, 42})
-
-    def test_sparse_history_and_old_current(self):
+    def test_sparse_history_after_rollback(self):
         generations = [
-            Generation(i + 1, datetime(2026, month, day), current=(i == 0))
-            for i, (month, day) in enumerate(
-                [(1, 1), (4, 1), (8, 1), (10, 1), (10, 2), (10, 3), (10, 4), (10, 5)]
-            )
+            Generation(12, datetime(2026, 10, 1)),
+            Generation(2, datetime(2026, 1, 1)),
+            Generation(9, datetime(2026, 10, 1), True),
+            Generation(5, datetime(2026, 4, 1)),
         ]
-        self.assertEqual(retained(generations), {1, 2, 3, 4, 5, 6, 7, 8})
+        self.assertEqual(retained(generations), {5, 9})
+        self.assertEqual(retained(generations[:1] + generations[2:3]), {9, 12})
+
+    def test_running_system_survives_pending_switches(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            profile = root / "system"
+            active = root / "current-system"
+            generations = [Generation(i, datetime(2026, 1, i), i == 3) for i in range(1, 4)]
+            for i in range(1, 4):
+                (root / f"system-{i}-link").symlink_to(root / f"store-{i}")
+            profile.symlink_to("system-3-link")
+            active.symlink_to(root / "store-1")
+            running = cleanup.running_generation(profile, generations, active)
+            self.assertEqual(retained(generations, running), {1, 3})
 
     def test_small_history(self):
         self.assertEqual(retained([]), set())
@@ -67,7 +74,18 @@ class RetentionTest(unittest.TestCase):
                 else:
                     self.assertEqual(
                         run.call_args_list[0].args[0],
-                        ["nix-env", "--profile", "/profile", "--delete-generations", "1", "2", "3"],
+                        [
+                            "nix-env",
+                            "--profile",
+                            "/profile",
+                            "--delete-generations",
+                            "1",
+                            "2",
+                            "3",
+                            "4",
+                            "5",
+                            "6",
+                        ],
                     )
                     self.assertEqual(run.call_args_list[1].args[0], ["nix-collect-garbage"])
 
