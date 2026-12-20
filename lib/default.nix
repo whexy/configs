@@ -28,6 +28,7 @@ let
     container-darwin = import ../overlays/container-darwin.nix;
     direnv-darwin = import ../overlays/direnv-darwin.nix;
     docker-runc-lxc = import ../overlays/docker-runc-lxc.nix;
+    neovim-connect = import ../overlays/neovim-connect.nix;
     op-wsl = import ../overlays/op-wsl.nix;
     ssh-wsl = import ../overlays/ssh-wsl.nix;
     tailscale-wsl = import ../overlays/tailscale-wsl.nix;
@@ -39,6 +40,7 @@ let
   # gate themselves on the platform, so they are inert elsewhere.
   commonOverlays = [
     overlays.unstable
+    overlays.neovim-connect
     overlays.llm-tools
     overlays.container-darwin
     overlays.direnv-darwin
