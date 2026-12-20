@@ -14,7 +14,7 @@ in
       renpho.enable = lib.mkDefault true;
       sketchybar.enable = lib.mkDefault isDarwin;
     };
-    editor.neovide.enable = lib.mkDefault true;
+    editor.neovide.enable = lib.mkIf standalone (lib.mkDefault true);
     editor.vscode.enable = lib.mkDefault true;
     clipboard.history.enable = lib.mkDefault true;
     desktop = {

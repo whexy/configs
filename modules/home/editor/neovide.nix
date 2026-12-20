@@ -17,6 +17,8 @@ in
   config = lib.mkIf cfg.neovide.enable {
     programs.neovide = {
       enable = true;
+      # The system editor group installs the app as a Homebrew cask.
+      package = lib.mkIf (osConfig != null && pkgs.stdenv.hostPlatform.isDarwin) null;
       settings = {
         font = {
           normal = [ style.font ];

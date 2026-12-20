@@ -1,6 +1,12 @@
 # Editor group: Neovim, Neovide, VS Code, and per-language editing support
 # (languages.nix, which declares `editor.<language>.enable`).
-{ lib, ... }:
+#
+# Integrated homes follow the system editor group for Neovide, which
+# installs it as a Homebrew cask on macOS; standalone homes set the switch.
+args@{ lib, ... }:
+let
+  osConfig = args.osConfig or null;
+in
 {
   options.dotfiles.editor = {
     neovim = {
@@ -10,7 +16,12 @@
         and its tools; without it, Neovim runs the config's minimal profile
       '';
     };
-    neovide.enable = lib.mkEnableOption "Neovide (Neovim GUI)";
+    neovide.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = osConfig.dotfiles.editor.neovide.enable or false;
+      defaultText = lib.literalExpression "osConfig.dotfiles.editor.neovide.enable or false";
+      description = "Whether to enable Neovide (Neovim GUI).";
+    };
     vscode.enable = lib.mkEnableOption "VS Code with Neovim as its editor";
   };
 

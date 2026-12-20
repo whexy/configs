@@ -11,6 +11,9 @@ in
     network.tailscale.enable = lib.mkDefault true;
     terminal.rex.tailnet.enable = lib.mkIf isDarwin (lib.mkDefault true);
     fonts.enable = lib.mkDefault true;
+    # The home editor group follows this; on Darwin it also installs the
+    # Neovide Homebrew cask.
+    editor.neovide.enable = lib.mkDefault true;
     # Boot and shutdown progress on the console; only has an effect on NixOS.
     boot.bootvine.enable = lib.mkDefault true;
     # The home browser group follows this; on Darwin it also installs the
