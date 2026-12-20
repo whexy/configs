@@ -1,7 +1,7 @@
 # Cloudflare CLI
 
-The `dev` and `dev-lite` caps install `cf`, Cloudflare's CLI
-([`packages/cf`](../../../../packages/cf), also run as `cloudflare`), and give
+The `dev` cap installs `cf`, Cloudflare's CLI
+([`packages/cf`](../../../../packages/cf), also run as `cloudflare`), and gives
 every agent Cloudflare's `cf-cli` skill. No host runs `cf auth login`: `cf`
 signs in with one scoped API token, `secrets/cloudflare-api-token.age`
 (`dotfiles.tooling.cloudflare.apiToken`). While that secret is not decrypted,

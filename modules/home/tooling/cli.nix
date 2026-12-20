@@ -19,15 +19,12 @@
         dust
         fd
         file
-        just
-        kubectl
         lazygit
         lldb
         lsof
         ncdu
         nix-output-monitor
         p7zip
-        ripgrep
         tldr
         unrar
         xz

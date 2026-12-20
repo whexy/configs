@@ -14,9 +14,11 @@
         curl
         inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.home-manager
         jq
+        just
         magic-wormhole-rs
         mosh
         podman
+        ripgrep
         rsync
         wget
         unzip

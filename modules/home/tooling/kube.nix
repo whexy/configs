@@ -88,7 +88,10 @@ in
 {
   config = lib.mkIf cfg.enable {
     home = {
-      packages = [ pkgs.kubectx ];
+      packages = [
+        pkgs.kubectl
+        pkgs.kubectx
+      ];
 
       # agenix decrypts from a systemd user service or launchd agent that may
       # run after activation, so the secrets are read directly, with the

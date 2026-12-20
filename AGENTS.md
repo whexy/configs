@@ -31,7 +31,7 @@ Home features represent software, grouped when related (`terminal`, `editor`,
 `dotfiles.<group>.*` options and imports its config files, gated with
 `lib.mkIf`. `homeModules.all` aggregates them.
 
-Caps (`base`, `dev`, `dev-lite`, `gui`, home-only `sysadmin`) are preset
+Caps (`base`, `dev`, `headless-mac`, `gui`, home-only `sysadmin`) are preset
 modules, not options or features:
 
 - `modules/caps/<cap>.nix` and `modules/home/caps/<cap>.nix` only assign

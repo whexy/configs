@@ -22,7 +22,7 @@
     inherit hostName;
     caps = [
       "base"
-      "dev-lite"
+      "headless-mac"
       "gui"
     ];
     modules = [ ./hardware.nix ];

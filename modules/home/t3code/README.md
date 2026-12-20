@@ -1,7 +1,7 @@
 # T3 Code
 
 `dotfiles.t3code` installs T3 Code and, where `server.enable` is set, runs its
-server. The `dev`, `dev-lite` and `sysadmin` caps turn it on.
+server. The `dev`, `headless-mac` and `sysadmin` caps turn it on.
 
 ## Where a server is reached
 

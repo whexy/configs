@@ -1,4 +1,4 @@
-export type Cap = "base" | "dev" | "dev-lite" | "gui" | "sysadmin";
+export type Cap = "base" | "dev" | "headless-mac" | "gui" | "sysadmin";
 
 export interface Host {
   /** Display name (flake target where applicable). */
@@ -107,7 +107,7 @@ export const categories: Category[] = [
       {
         label: "sheridan",
         hardware: "Mac Mini",
-        caps: ["base", "dev-lite", "gui"],
+        caps: ["base", "headless-mac", "gui"],
         cmd: "sudo darwin-rebuild switch --flake github:whexy/dotfiles#sheridan",
         nhCmd: "nh darwin switch --hostname sheridan github:whexy/dotfiles",
         note: "Mac Mini desktop via nix-darwin. Never sleeps.",
@@ -210,9 +210,10 @@ export const capNotes: Record<Cap, { name: string; blurb: string }> = {
     blurb:
       "The full development environment. Fancy NeoVim, LSPs, linters, formatters, direnv, agents.",
   },
-  "dev-lite": {
-    name: "dev-lite",
-    blurb: "Development, trimmed for macOS. The essentials without the weight.",
+  "headless-mac": {
+    name: "headless-mac",
+    blurb:
+      "Unattended Macs agents work on. Simulators and iOS releases; whatever macOS and Xcode ship stays theirs.",
   },
   gui: {
     name: "gui",

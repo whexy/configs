@@ -1,11 +1,11 @@
 # Tooling group: development CLI package bundles. Each bundle is gated by
-# its own option so capability presets (dev, dev-lite) compose exactly the
+# its own option so capability presets (dev, headless-mac) compose exactly the
 # set they need. Language toolchains, LSPs, and formatters live in the
 # `editor` group as per-language bundles (`editor.<language>.enable`).
 { lib, ... }:
 {
   options.dotfiles.tooling = {
-    essentials.enable = lib.mkEnableOption "basic command-line tools for file transfer, archives and system administration";
+    essentials.enable = lib.mkEnableOption "basic command-line tools for search, file transfer, archives, just recipes and system administration";
     cli.enable = lib.mkEnableOption "additional command-line tools for development and server administration";
     network.enable = lib.mkEnableOption "network diagnostic tools";
     extras.enable = lib.mkEnableOption "extra dev utilities";

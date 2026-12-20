@@ -140,14 +140,14 @@ in
   "cloudflared/t3-sheridan.age".publicKeys = tunnel "whexy@sheridan";
   "cloudflared/t3-venus.age".publicKeys = tunnel "wenxuan@venus";
   "cloudflared/t3-zoozve.age".publicKeys = tunnel "whexy@zoozve";
-  # Homes that enable tooling.appStoreConnect: the dev and dev-lite homes.
+  # Homes that enable tooling.appStoreConnect: the dev and headless-mac homes.
   "app-store-connect-api-key.age".publicKeys = toPq devUsers;
   # Homes that enable tooling.simpleStudio: sheridan, where simple-pipe's
   # TestFlight script builds. SimpleStudio's own App Store Connect key and
   # Apple Distribution identity (a .p12).
   "simplestudio-asc-api-key.age".publicKeys = toPq { inherit (users) "whexy@sheridan"; };
   "simplestudio-distribution-p12.age".publicKeys = toPq { inherit (users) "whexy@sheridan"; };
-  # Homes that enable tooling.cloudflare.apiToken: the dev and dev-lite homes.
+  # Homes that enable tooling.cloudflare.apiToken: the dev homes.
   "cloudflare-api-token.age".publicKeys = toPq devUsers;
   # Homes that enable tooling.cloudflare.terraformToken: mudd, where
   # clusters-work's Terraform and terraform/tunnels run.
@@ -155,11 +155,11 @@ in
   # S3 credentials of the R2 bucket dotfiles-tfstate, which holds the host
   # tunnels' OpenTofu state (terraform/tunnels), for mudd, where it runs.
   "terraform-state.age".publicKeys = toPq { inherit (users) "whexy@mudd"; };
-  # Homes that enable tooling.clustersWorkKey: the dev and dev-lite homes.
+  # Homes that enable tooling.clustersWorkKey: the dev homes.
   # clusters-work's agenix identity (an OpenSSH ed25519 private key), its
   # only escrow.
   "clusters-work-devkey.age".publicKeys = toPq devUsers;
-  # Homes that enable tooling.aws: the dev and dev-lite homes.
+  # Homes that enable tooling.aws: the dev homes.
   "aws-credentials.age".publicKeys = toPq devUsers;
   # The Atuin module decrypts these during activation, not via age.secrets.
   "atuin-key.age".publicKeys = toPq users;

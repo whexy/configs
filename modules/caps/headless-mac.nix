@@ -1,12 +1,11 @@
-# dev-lite cap preset: lightweight development setup (no heavy services).
-{ lib, pkgs, ... }:
-let
-  inherit (pkgs.stdenv.hostPlatform) isDarwin;
-in
+# headless-mac cap preset: an unattended Mac (Mac mini, Mac Studio) that
+# agents work on through T3 Code, running the iOS simulators and releases
+# but compiling nothing else itself. Darwin only.
+{ lib, ... }:
 {
   dotfiles = {
     locale.timezone.enable = lib.mkDefault true;
-    tooling.xcodes.enable = lib.mkDefault isDarwin;
+    tooling.xcodes.enable = lib.mkDefault true;
     nix.optimise.enable = lib.mkDefault true;
     agents.claude.managedSettings.enable = lib.mkDefault true;
     security.onepassword.enable = lib.mkDefault true;
