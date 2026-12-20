@@ -1,7 +1,4 @@
-# Snipaste's settings (macOS). The system desktop group installs the app;
-# this sets the keys in `dotfiles.snipaste.settings` in its config.ini and
-# leaves the rest to Snipaste.
-{
+args@{
   config,
   lib,
   pkgs,
@@ -33,7 +30,12 @@ let
 in
 {
   options.dotfiles.snipaste = {
-    enable = lib.mkEnableOption "Snipaste's settings (macOS)";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = args.osConfig.dotfiles.snipaste.enable or false;
+      defaultText = lib.literalExpression "osConfig.dotfiles.snipaste.enable or false";
+      description = "Whether to enable Snipaste's settings (macOS).";
+    };
     settings = lib.mkOption {
       type = types.attrsOf (
         types.attrsOf (

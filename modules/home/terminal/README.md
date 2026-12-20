@@ -5,7 +5,7 @@ Ghostty, tmux, zellij and Rex. Only Rex needs more than its options say.
 ## Rex remote access
 
 Rex clients reach a host at `https://<MagicDNS name>:7297`, the port they try
-for a bare host name (`dotfiles.network.tailscale.rex`). Rex for iOS still
+for a bare host name (`dotfiles.terminal.rex.tailnet`). Rex for iOS still
 asks for an account, so add a host there as `<user>@<MagicDNS name>`.
 
 Rex has no authentication of its own. Who gets a shell, as the primary user,

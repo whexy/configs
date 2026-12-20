@@ -15,12 +15,10 @@
   };
 
   services.fstrim.enable = true;
+  services.fwupd.enable = true;
 
   dotfiles = {
-    system = {
-      autoUpgrade.enable = true;
-      fwupd.enable = true;
-    };
+    autoUpgrade.enable = true;
     gaming.enable = true;
   };
   system.stateVersion = "26.05";

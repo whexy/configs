@@ -32,8 +32,8 @@ in
     gc.enable =
       lib.mkEnableOption "daily garbage collection keeping the current generation and one fallback per profile"
       // {
-        default = config.dotfiles.system.autoUpgrade.enable;
-        defaultText = lib.literalExpression "config.dotfiles.system.autoUpgrade.enable";
+        default = config.dotfiles.autoUpgrade.enable;
+        defaultText = lib.literalExpression "config.dotfiles.autoUpgrade.enable";
       };
     optimise.enable = lib.mkEnableOption "automatic nix store optimisation";
     fseventsIgnore.enable = lib.mkOption {
@@ -73,11 +73,18 @@ in
     {
       assertions = [
         {
-          assertion = config.dotfiles.system.autoUpgrade.enable -> cfg.gc.enable;
+          assertion = config.dotfiles.autoUpgrade.enable -> cfg.gc.enable;
           message = "Auto-updating systems must enable dotfiles.nix.gc.enable.";
         }
       ];
     }
+    (lib.mkIf config.dotfiles.user.enable {
+      nix.settings.trusted-users = [
+        "root"
+        config.dotfiles.host.username
+      ];
+    })
+
     (lib.mkIf cfg.caches.enable {
       # nixpkgs.config.allowUnfree is set at the blueprint level in flake.nix;
       # setting it here would trip the "nixpkgs.config with nixpkgs.pkgs" assertion

@@ -5,13 +5,10 @@ let
 in
 {
   dotfiles = {
-    system = {
-      timezone.enable = lib.mkDefault true;
-      # Xcodes ships as a Homebrew cask, so the option is inert off Darwin.
-      xcodes.enable = lib.mkDefault isDarwin;
-    };
+    locale.timezone.enable = lib.mkDefault true;
+    tooling.xcodes.enable = lib.mkDefault isDarwin;
     nix.optimise.enable = lib.mkDefault true;
-    security.agentPolicy.enable = lib.mkDefault true;
+    agents.claude.managedSettings.enable = lib.mkDefault true;
     security.onepassword.enable = lib.mkDefault true;
     network.tailscale = {
       enable = lib.mkDefault true;

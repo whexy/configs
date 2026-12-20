@@ -9,22 +9,19 @@
   imports = [ ./dev-lite.nix ];
 
   dotfiles = {
-    system.docs.enable = lib.mkDefault true;
+    tooling.docs.enable = lib.mkDefault true;
     nix.linuxBuilder.enable = lib.mkDefault true;
     compat = {
       nix-ld.enable = lib.mkDefault true;
       binfmt.enable = lib.mkDefault true;
     };
     security.passwordlessSudo.enable = lib.mkDefault true;
-    network = {
-      # Rex's login server on the tailnet. On Darwin the Rex app is the
-      # server, which the gui cap publishes.
-      tailscale.rex.enable = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) (lib.mkDefault true);
-      networkmanager.enable = lib.mkDefault true;
-    };
+    network.networkmanager.enable = lib.mkDefault true;
+    # On Darwin the gui cap publishes the Rex app's server.
+    terminal.rex.tailnet.enable = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) (lib.mkDefault true);
     # Keeps user services such as the T3 Code server up on headless hosts.
     user.linger = lib.mkDefault true;
-    services.openssh = {
+    ssh.server = {
       enable = lib.mkDefault true;
       hardened = lib.mkDefault true;
     };

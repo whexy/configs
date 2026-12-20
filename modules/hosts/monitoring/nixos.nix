@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.dotfiles.monitoring;
-  upgradeStatus = "${config.dotfiles.system.autoUpgrade.stateDir}/status.json";
+  upgradeStatus = "${config.dotfiles.autoUpgrade.stateDir}/status.json";
 
   # Beszel's Updates column counts what the host's package manager reports,
   # and the agent picks apt when it finds apt-get and dpkg-query on its PATH.
@@ -68,7 +68,7 @@ in
       systemd.services.beszel-agent.restartTriggers = [ config.age.secrets.beszel-token.file ];
     })
 
-    (lib.mkIf (cfg.beszel.enable && config.dotfiles.system.autoUpgrade.enable) {
+    (lib.mkIf (cfg.beszel.enable && config.dotfiles.autoUpgrade.enable) {
       services.beszel.agent = {
         extraPath = [
           aptGet

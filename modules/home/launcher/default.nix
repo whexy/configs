@@ -1,10 +1,15 @@
 # Launcher group: desktop command palette / application launcher.
-{ lib, ... }:
+args@{ lib, ... }:
 {
   options.dotfiles.launcher = {
     vicinae.enable = lib.mkEnableOption "the Vicinae launcher (Linux)";
     alfred = {
-      enable = lib.mkEnableOption "Alfred workflows from this repository (macOS)";
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = args.osConfig.dotfiles.launcher.alfred.enable or false;
+        defaultText = lib.literalExpression "osConfig.dotfiles.launcher.alfred.enable or false";
+        description = "Whether to enable Alfred workflows from this repository (macOS).";
+      };
       workflows = lib.mkOption {
         type = lib.types.attrsOf lib.types.path;
         default = { };

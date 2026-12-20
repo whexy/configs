@@ -1,15 +1,13 @@
 { flake, hostName, ... }:
 {
   dotfiles = {
-    system.autoUpgrade.enable = true;
+    autoUpgrade.enable = true;
     power.alwaysOn.enable = true;
-    services = {
-      openssh = {
-        enable = true;
-        hardened = true;
-      };
-      t3codeRunner.enable = true;
+    ssh.server = {
+      enable = true;
+      hardened = true;
     };
+    t3code.testflightRunner.enable = true;
     network = {
       # Ethernet (en0) gives sheridan a public campus address; en1 is Wi-Fi.
       tailscaleOnly.interfaces = [

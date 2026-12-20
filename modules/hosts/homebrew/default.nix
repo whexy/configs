@@ -1,6 +1,4 @@
-# Homebrew group: the Homebrew package manager machinery on macOS.
-# Individual casks are gated by the functionality options of the semantic
-# feature groups (browser, security, streaming, desktop).
+# Each application declares its own cask alongside its other settings.
 { lib, ... }:
 {
   options.dotfiles.homebrew = {

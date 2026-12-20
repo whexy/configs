@@ -1,5 +1,3 @@
-# Everyday CLI tools: file/process inspection, decompressors, and general
-# utilities. Shared by all development presets.
 {
   config,
   pkgs,

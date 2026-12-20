@@ -12,8 +12,7 @@ let
 
   # An integrated home switches with its system, so the system's daemon
   # upgrades it; a standalone home runs its own.
-  autoUpgrade =
-    if osConfig != null then osConfig.dotfiles.system.autoUpgrade else config.dotfiles.autoUpgrade;
+  autoUpgrade = osConfig.dotfiles.autoUpgrade or config.dotfiles.autoUpgrade;
   flags = [
     "--profile=${if osConfig != null then "system" else "home-manager"}"
   ]

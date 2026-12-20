@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  flake,
   ...
 }:
 let
@@ -86,11 +85,6 @@ let
 in
 {
   config = lib.mkMerge [
-    (lib.mkIf cfg.agentPolicy.enable {
-      environment.etc."claude-code/managed-settings.d/50-dotfiles.json".text =
-        builtins.toJSON flake.lib.agentPolicy.claude;
-    })
-
     (lib.mkIf cfg.passwordlessSudo.enable { security.sudo.wheelNeedsPassword = false; })
 
     (lib.mkIf cfg.onepassword.enable { programs._1password.enable = true; })

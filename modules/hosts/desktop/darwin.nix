@@ -1,11 +1,6 @@
-# Desktop Darwin system configuration: macOS desktop settings (dock, finder,
-# trackpad, keyboard repeat, locale units).
 { config, lib, ... }:
-let
-  cfg = config.dotfiles.desktop;
-in
 {
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf config.dotfiles.desktop.enable {
     system.defaults = {
       menuExtraClock.Show24Hour = true;
       dock = {
@@ -30,23 +25,8 @@ in
           DSDontWriteUSBStores = true;
         };
       };
-      NSGlobalDomain = {
-        ApplePressAndHoldEnabled = false;
-        KeyRepeat = 2;
-        InitialKeyRepeat = 15;
-        AppleTemperatureUnit = "Celsius";
-        AppleMeasurementUnits = "Centimeters";
-        AppleMetricUnits = 1;
-      };
       spaces.spans-displays = false;
       trackpad.TrackpadThreeFingerDrag = true;
     };
-
-    # macOS desktop utilities via Homebrew casks (need proper signatures):
-    # Alfred (launcher) and Snipaste (screenshots).
-    homebrew.casks = [
-      "alfred"
-      "snipaste"
-    ];
   };
 }

@@ -1,66 +1,38 @@
-# gui home cap preset: desktop apps, Wayland/niri on Linux,
-# selectable window manager/karabiner on macOS.
-{ pkgs, lib, ... }:
+# Integrated homes follow the system switches for apps installed by Homebrew.
+args@{ pkgs, lib, ... }:
 let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
+  standalone = (args.osConfig or null) == null;
 in
 {
-  # Deep merge (not //): the Linux/Darwin branches extend sub-attrsets like
-  # `panel`, `desktop`, and `clipboard` rather than replacing them.
-  dotfiles =
-    lib.recursiveUpdate
-      {
-        terminal.ghostty.enable = lib.mkDefault true;
-        ssh.windowMultiplexing.enable = lib.mkDefault true;
-        panel.waybar.enable = lib.mkDefault (!isDarwin);
-        panel.renpho.enable = lib.mkDefault true;
-        editor.neovide.enable = lib.mkDefault true;
-        editor.vscode.enable = lib.mkDefault true;
-        clipboard.history.enable = lib.mkDefault true;
-        desktop.wallpaper.enable = lib.mkDefault true;
-        t3code = {
-          pair.enable = lib.mkDefault true;
-          desktop.enable = lib.mkDefault true;
-        };
-      }
-      (
-        lib.optionalAttrs (!isDarwin) {
-          # Linux desktop (Wayland/niri)
-          wm.niri.enable = lib.mkDefault true;
-          launcher.vicinae.enable = lib.mkDefault true;
-          desktop = {
-            xdg.enable = lib.mkDefault true;
-            mako.enable = lib.mkDefault true;
-            udiskie.enable = lib.mkDefault true;
-            macbookScreenDensity.enable = lib.mkDefault true;
-          };
-        }
-        // lib.optionalAttrs isDarwin {
-          # macOS desktop
-          wm.darwin.enable = lib.mkDefault true;
-          terminal.rex.enable = lib.mkDefault true;
-          launcher.alfred.enable = lib.mkDefault true;
-          snipaste.enable = lib.mkDefault true;
-          panel.sketchybar.enable = lib.mkDefault true;
-        }
-      );
-
-  home.packages =
-    with pkgs;
-    [
-      moonlight-qt
-    ]
-    ++ lib.optionals (!isDarwin) [
-      # Linux only
-      brightnessctl
-      nautilus # required by xdg-desktop-portal-gnome for FileChooser
-      obsidian
-      pavucontrol # PipeWire/Pulse per-stream routing GUI (eww audio pill right-click)
-      playerctl
-      vlc
-    ]
-    ++ lib.optionals (!isDarwin && pkgs.stdenv.hostPlatform.system != "aarch64-linux") [
-      # x86-64 Linux only
-      zoom-us
-    ];
+  dotfiles = {
+    terminal.ghostty.enable = lib.mkDefault true;
+    terminal.rex.enable = lib.mkDefault isDarwin;
+    ssh.windowMultiplexing.enable = lib.mkDefault true;
+    panel = {
+      waybar.enable = lib.mkDefault (!isDarwin);
+      renpho.enable = lib.mkDefault true;
+      sketchybar.enable = lib.mkDefault isDarwin;
+    };
+    editor.neovide.enable = lib.mkDefault true;
+    editor.vscode.enable = lib.mkDefault true;
+    clipboard.history.enable = lib.mkDefault true;
+    desktop = {
+      apps.enable = lib.mkDefault true;
+      wallpaper.enable = lib.mkDefault true;
+      xdg.enable = lib.mkDefault (!isDarwin);
+      mako.enable = lib.mkDefault (!isDarwin);
+      udiskie.enable = lib.mkDefault (!isDarwin);
+      macbookScreenDensity.enable = lib.mkDefault (!isDarwin);
+    };
+    t3code = {
+      pair.enable = lib.mkDefault true;
+      desktop.enable = lib.mkDefault true;
+    };
+    wm.niri.enable = lib.mkDefault (!isDarwin);
+    wm.darwin.enable = lib.mkDefault isDarwin;
+    launcher.vicinae.enable = lib.mkDefault (!isDarwin);
+    launcher.alfred.enable = lib.mkIf standalone (lib.mkDefault isDarwin);
+    snipaste.enable = lib.mkIf standalone (lib.mkDefault isDarwin);
+  };
 }

@@ -2,12 +2,7 @@
 #
 # Assigns dotfiles.* home options with lib.mkDefault; users and hosts can
 # override individual options with plain assignments.
-args@{
-  pkgs,
-  lib,
-  inputs,
-  ...
-}:
+args@{ lib, ... }:
 let
   osConfig = args.osConfig or null;
 in
@@ -19,6 +14,7 @@ in
       pinRegistry.enable = lib.mkDefault (osConfig == null);
       gc.enable = lib.mkDefault true;
     };
+    tooling.essentials.enable = lib.mkDefault true;
     monitors.htop.enable = lib.mkDefault true;
     monitors.btop.enable = lib.mkDefault true;
     terminal = {
@@ -30,26 +26,5 @@ in
     vcs.git.command.enable = lib.mkDefault true;
     shell.motd.enable = lib.mkDefault true;
     editor.neovim.enable = lib.mkDefault true;
-  };
-
-  home = {
-    packages =
-      with pkgs;
-      [
-        witr
-        curl
-        inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.home-manager
-        jq
-        magic-wormhole-rs
-        mosh
-        podman
-        rsync
-        wget
-        unzip
-        zstd
-        tailcat
-      ]
-      # macOS ships the BSD userland, which lacks GNU tools like `timeout`.
-      ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ coreutils ];
   };
 }

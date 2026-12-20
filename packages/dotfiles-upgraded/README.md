@@ -8,8 +8,8 @@ platform's rebuild command. It never accepts an inbound connection, so it
 reaches NAT'd laptops, Cloudflare-only hosts, and machines that were asleep
 when a commit landed.
 
-NixOS and nix-darwin hosts run it with `dotfiles.system.autoUpgrade`, and
-standalone homes with `dotfiles.autoUpgrade`.
+Enable `dotfiles.autoUpgrade` on the NixOS or nix-darwin host, or in the
+home configuration for a standalone Home Manager installation.
 
 One daemon replaces the three per-platform timers that previously implemented
 scheduling, jitter, locking, and retry separately. Worst-case latency from push

@@ -11,7 +11,7 @@ at a path.
 
 - Store paths change on every upgrade, so a binary in the store would lose its
   grant at each one.
-- The daemon's launchd plist (`modules/hosts/system/darwin.nix`) names no store
+- The daemon's launchd plist (`modules/hosts/auto-upgrade/darwin.nix`) names no store
   path. If activation rewrote it, launchd would unload the daemon in the
   middle of the switch that daemon runs.
 - The signing identity is a local asset, not in the flake and not in CI.

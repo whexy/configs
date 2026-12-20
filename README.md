@@ -36,8 +36,16 @@ integrated user.
 Caps are preset modules that assign feature options. A host picks its caps and
 then overrides individual options where needed.
 
-Feature modules are semantic groups: `default.nix` declares the options,
-`nixos.nix` / `darwin.nix` hold the platform-specific config.
+Look up a setting by the feature it controls. [Host modules](modules/hosts)
+configure the machine and [Home Manager modules](modules/home) configure
+each user. Start with the feature's `default.nix` for its options. Host
+modules keep platform-specific settings in `nixos.nix` and `darwin.nix`.
+
+For example, [the host agents module](modules/hosts/agents) installs Claude
+Code's managed settings, while [the home agents module](modules/home/agents)
+configures the user's tools. Both read the [same rules](lib/agent-policy.nix).
+[Terminal](modules/hosts/terminal) owns Rex's server and asks
+[network](modules/hosts/network) to forward its port on WSL.
 
 ### Secrets and Remote access
 
@@ -55,5 +63,5 @@ Nightly, a GitHub App bot updates every `flake.lock` input and every package
 that pins an upstream release, in one commit. The bot runs the same checks
 before it pushes.
 
-Servers and standalone Home Manager setups auto-upgrade daily from the flake, so
-the fleet stays near the same revision.
+The [auto-upgrade daemon](packages/dotfiles-upgraded) follows successful CI
+runs. Enable `dotfiles.autoUpgrade` on the host or in a standalone home.

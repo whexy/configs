@@ -28,10 +28,5 @@ in
       ];
       openssh.authorizedKeys.keys = flake.lib.sshKeys.authorized;
     };
-
-    nix.settings.trusted-users = [
-      "root"
-      username
-    ];
   };
 }

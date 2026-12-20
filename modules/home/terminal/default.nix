@@ -16,16 +16,13 @@ let
   systemRoute =
     let
       inherit (osConfig.dotfiles) host network;
+      route = osConfig.dotfiles.terminal.rex.tailnet;
       account = "${host.username}@${flake.lib.tailnetHost (flake.lib.tailnetNode host.hostName)}";
-      served =
-        if host.wsl then network.wslServe ? rex && cfg.rex.server.enable else network.tailscale.rex.enable;
+      served = if host.wsl then network.wslServe ? rex && cfg.rex.server.enable else route.enable;
     in
     if network.tailscale.enable && served && config.home.username == host.username then
       # Rex clients try HTTPS on 7297 for a bare host name.
-      if network.tailscale.rex.port == 7297 then
-        account
-      else
-        "https://${account}:${toString network.tailscale.rex.port}"
+      if route.port == 7297 then account else "https://${account}:${toString route.port}"
     else
       null;
 in

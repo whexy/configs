@@ -1,10 +1,22 @@
 { config, lib, ... }:
 let
-  cfg = config.dotfiles.services;
+  cfg = config.dotfiles.ssh.server;
 in
 {
-  config = lib.mkIf cfg.openssh.enable {
-    services.openssh = {
+  config = {
+    dotfiles.network.wslServe.ssh =
+      lib.mkIf
+        (
+          config.dotfiles.host.wsl
+          && config.dotfiles.network.tailscale.enable
+          && config.services.openssh.enable
+        )
+        {
+          port = 22;
+          target = "127.0.0.1:${toString (lib.head config.services.openssh.ports)}";
+        };
+
+    services.openssh = lib.mkIf cfg.enable {
       enable = true;
       settings = lib.mkMerge [
         # Drop a session whose client stopped answering, such as a suspended
@@ -21,7 +33,7 @@ in
           PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519,rsa-sha2-512,rsa-sha2-256";
           RequiredRSASize = 3072;
         }
-        (lib.mkIf cfg.openssh.hardened {
+        (lib.mkIf cfg.hardened {
           PermitRootLogin = "no";
           PasswordAuthentication = false;
           KbdInteractiveAuthentication = false;

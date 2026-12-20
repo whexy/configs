@@ -103,7 +103,7 @@ in
     assertions = [
       {
         assertion = pkgs.stdenv.hostPlatform.isLinux;
-        message = "dotfiles.autoUpgrade runs as a systemd user service; Darwin hosts set dotfiles.system.autoUpgrade.";
+        message = "On Darwin, enable dotfiles.autoUpgrade in the host configuration. The home service requires systemd.";
       }
     ];
 

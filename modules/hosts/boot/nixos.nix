@@ -1,0 +1,92 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.dotfiles.boot;
+in
+{
+  config = lib.mkMerge [
+    # Inert without systemd-boot. Each listed generation keeps its kernel and
+    # initrd on the ESP, so under auto-upgrades an uncapped menu fills a
+    # 512 MiB ESP, after which switch-to-configuration fails and the host
+    # stops converging.
+    { boot.loader.systemd-boot.configurationLimit = lib.mkDefault 2; }
+
+    (lib.mkIf cfg.assessment.enable {
+      boot.loader.systemd-boot.bootCounting = {
+        enable = true;
+        tries = cfg.assessment.tries;
+      };
+
+      # boot-complete.target, which marks the boot entry good, waits for the
+      # host to be reachable: a generation that boots but cannot get back
+      # online is never blessed, and the internet watchdog's reboots spend
+      # its tries until systemd-boot falls back to the last good one.
+      systemd.services.boot-health = {
+        description = "Wait for internet${lib.optionalString config.services.tailscale.enable " and the tailnet"} before marking this boot good";
+        requiredBy = [ "boot-complete.target" ];
+        before = [ "boot-complete.target" ];
+        # It judges the booted generation, so a switch must never stop it:
+        # stopping it stops boot-complete.target and with it
+        # systemd-bless-boot, which the switch then starts again, and
+        # `systemd-bless-boot good` fails once the booted entry has left the
+        # ESP, failing the switch.
+        restartIfChanged = false;
+        unitConfig.X-StopOnRemoval = false;
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          TimeoutStartSec = "infinity";
+          ExecStart = lib.getExe (
+            pkgs.writeShellApplication {
+              name = "boot-health";
+              runtimeInputs = [
+                pkgs.coreutils
+                pkgs.iputils
+                pkgs.jq
+              ]
+              ++ lib.optional config.services.tailscale.enable config.services.tailscale.package;
+              text = ''
+                targets=(${lib.escapeShellArgs config.dotfiles.network.internetWatchdog.targets})
+                online() {
+                  local target
+                  for target in "''${targets[@]}"; do
+                    if ping -n -q -c 1 -W 5 "$target" >/dev/null 2>&1; then
+                      return 0
+                    fi
+                  done
+                  return 1
+                }
+                tailnet() {
+                  ${
+                    if config.services.tailscale.enable then
+                      ''
+                        tailscale status --json 2>/dev/null |
+                          jq -e '.BackendState == "Running" and .Self.Online == true' >/dev/null
+                      ''
+                    else
+                      "true"
+                  }
+                }
+                until online && tailnet; do
+                  sleep 15
+                done
+                echo "online; this boot is good"
+              '';
+            }
+          );
+        };
+      };
+    })
+
+    (lib.mkIf cfg.bootvine.enable {
+      services.bootvine.enable = true;
+      # bootvine silences the console only once it starts; this keeps the
+      # kernel's earlier warnings off the screen (they stay in the journal).
+      boot.consoleLogLevel = lib.mkDefault 3;
+    })
+  ];
+}

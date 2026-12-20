@@ -1,5 +1,3 @@
-# Desktop group: notification daemon, session services, wallpaper, display
-# quirks.
 {
   config,
   lib,
@@ -8,6 +6,7 @@
 }:
 {
   options.dotfiles.desktop = {
+    apps.enable = lib.mkEnableOption "desktop applications and controls for brightness, volume and playback";
     xdg.enable = lib.mkEnableOption "XDG user directories and default applications (Linux)";
     mako.enable = lib.mkEnableOption "the mako notification daemon (Wayland)";
     udiskie.enable = lib.mkEnableOption "automounting removable media with udiskie";
@@ -22,6 +21,7 @@
   };
 
   imports = [
+    ./apps.nix
     ./mako.nix
     ./session.nix
     ./udiskie.nix

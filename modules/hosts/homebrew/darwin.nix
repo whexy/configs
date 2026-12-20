@@ -1,6 +1,3 @@
-# Homebrew Darwin configuration: the Homebrew machinery itself.
-# Casks are contributed by the semantic feature groups (browser, security,
-# streaming, desktop), each gated by its own functionality option.
 { config, lib, ... }:
 let
   cfg = config.dotfiles.homebrew;

@@ -84,7 +84,7 @@ in
 {
   "beszel-token.age".publicKeys = toPq hosts;
   # Registration token of sheridan's t3code TestFlight runner
-  # (dotfiles.services.t3codeRunner).
+  # (dotfiles.t3code.testflightRunner).
   "github-runner-t3code.age".publicKeys = toPq { inherit (hosts) sheridan; };
 
   # A copy of the Woodpecker secret rollout_mldsa_key, the ML-DSA seed CI signs

@@ -10,6 +10,7 @@
       wetype-asr: the Linux counterpart of WeType for macOS on the right
       Option key. Needs kanata, which turns the tap into the addon's key
       (Linux)'';
+    repeat.enable = lib.mkEnableOption "fast key repeat in place of the press-and-hold accent menu (macOS)";
     karabiner.enable = lib.mkEnableOption "the Karabiner-Elements app (macOS)";
   };
 }

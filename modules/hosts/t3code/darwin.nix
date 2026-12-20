@@ -40,12 +40,12 @@ let
   '';
 in
 {
-  config = lib.mkIf config.dotfiles.services.t3codeRunner.enable {
+  config = lib.mkIf config.dotfiles.t3code.testflightRunner.enable {
     # A one-hour registration token, read only while the runner has no
     # registration; afterwards it keeps its own credentials in its state dir.
     # A new token here restarts the service.
     age.secrets.github-runner-t3code = {
-      file = ../../../../secrets/github-runner-t3code.age;
+      file = ../../../secrets/github-runner-t3code.age;
       owner = user;
       group = user;
       mode = "0400";

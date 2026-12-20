@@ -1,5 +1,3 @@
-# Alfred's workflows (macOS). The system desktop group installs the app; a
-# feature adds its own workflow to `dotfiles.launcher.alfred.workflows`.
 {
   config,
   lib,

@@ -1,17 +1,18 @@
 # gui cap preset: machines expected to have GUI environments.
-{ lib, pkgs, ... }: {
+{ lib, pkgs, ... }:
+let
+  inherit (pkgs.stdenv.hostPlatform) isDarwin;
+in
+{
   dotfiles = {
+    locale.metric.enable = lib.mkDefault isDarwin;
     desktop.enable = lib.mkDefault true;
-    network.tailscale = {
-      # The home t3-pair client finds T3 Code servers on the tailnet.
-      enable = lib.mkDefault true;
-      # The Rex app's server on the tailnet, on Darwin, where the home gui cap
-      # installs the app. The dev cap covers NixOS.
-      rex.enable = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (lib.mkDefault true);
-    };
+    # The home t3-pair client finds T3 Code servers on the tailnet.
+    network.tailscale.enable = lib.mkDefault true;
+    terminal.rex.tailnet.enable = lib.mkIf isDarwin (lib.mkDefault true);
     fonts.enable = lib.mkDefault true;
     # Boot and shutdown progress on the console; only has an effect on NixOS.
-    system.bootvine.enable = lib.mkDefault true;
+    boot.bootvine.enable = lib.mkDefault true;
     # The home browser group follows this; on Darwin it also installs the
     # Firefox Homebrew cask.
     browser.firefox.enable = lib.mkDefault true;
@@ -25,14 +26,17 @@
       kanata.enable = lib.mkDefault true;
       # The home keyboard group configures whichever of these the platform
       # has: fcitx5 on Linux, the Karabiner-Elements Homebrew cask on macOS.
-      fcitx5.enable = lib.mkDefault (!pkgs.stdenv.hostPlatform.isDarwin);
+      fcitx5.enable = lib.mkDefault (!isDarwin);
       # Macs dictate with WeType itself.
-      dictation.enable = lib.mkDefault (!pkgs.stdenv.hostPlatform.isDarwin);
-      karabiner.enable = lib.mkDefault pkgs.stdenv.hostPlatform.isDarwin;
+      dictation.enable = lib.mkDefault (!isDarwin);
+      repeat.enable = lib.mkDefault isDarwin;
+      karabiner.enable = lib.mkDefault isDarwin;
     };
-    # Privileged helper for the Vicinae launcher's paste and snippet
-    # expansion; only has an effect on NixOS.
-    launcher.inputServer.enable = lib.mkDefault true;
+    launcher = {
+      alfred.enable = lib.mkDefault isDarwin;
+      inputServer.enable = lib.mkDefault true;
+    };
+    snipaste.enable = lib.mkDefault isDarwin;
     security = {
       # Desktop authentication services; only have an effect on NixOS.
       keyring.enable = lib.mkDefault true;

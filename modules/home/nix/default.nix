@@ -11,11 +11,7 @@
 let
   cfg = config.dotfiles.nix;
   tokenFile = "${config.xdg.configHome}/nix/gh-token.conf";
-  autoUpgrade =
-    if osConfig != null then
-      osConfig.dotfiles.system.autoUpgrade.enable
-    else
-      config.dotfiles.autoUpgrade.enable;
+  autoUpgrade = osConfig.dotfiles.autoUpgrade.enable or config.dotfiles.autoUpgrade.enable;
   cleanup = lib.getExe (
     pkgs.callPackage ../../../packages/nix-cleanup {
       nixPackage = lib.defaultTo pkgs.nix config.nix.package;
@@ -23,7 +19,10 @@ let
   );
 in
 {
-  imports = [ ./nh.nix ];
+  imports = [
+    inputs.nix-index-database.homeModules.default
+    ./nh.nix
+  ];
 
   options.dotfiles.nix = {
     caches.enable = lib.mkEnableOption "shared Nix client settings and binary caches (cache overrides require daemon trust)";
@@ -38,7 +37,7 @@ in
       lib.mkEnableOption "daily garbage collection keeping the current generation and one fallback per profile"
       // {
         default = autoUpgrade;
-        defaultText = lib.literalExpression "if osConfig != null then osConfig.dotfiles.system.autoUpgrade.enable else config.dotfiles.autoUpgrade.enable";
+        defaultText = lib.literalExpression "osConfig.dotfiles.autoUpgrade.enable or config.dotfiles.autoUpgrade.enable";
       };
 
     ghTokenFlakes = {

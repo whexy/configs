@@ -17,6 +17,7 @@
 
   services = {
     fstrim.enable = true;
+    fwupd.enable = true;
     btrfs.autoScrub = {
       enable = true;
       fileSystems = [ "/" ];
@@ -37,16 +38,11 @@
   };
 
   dotfiles = {
-    system = {
-      autoUpgrade.enable = true;
-      fwupd.enable = true;
-      # Nobody can reach the desk, so every failure has to recover on its
-      # own: a frozen kernel is reset by the hardware watchdog, and a
-      # generation that cannot come back online is rolled back at boot.
-      hardwareWatchdog.enable = true;
-      bootAssessment.enable = true;
-      diskHealth.enable = true;
-    };
+    autoUpgrade.enable = true;
+    storage.diskHealth.enable = true;
+    # Nobody can reach the desk to recover a frozen kernel or a bad boot.
+    power.hardwareWatchdog.enable = true;
+    boot.assessment.enable = true;
     # A lab desktop that serves as a headless server, on someone else's
     # power bill.
     power = {

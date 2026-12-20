@@ -1,6 +1,14 @@
 { config, lib, ... }:
+let
+  cfg = config.dotfiles.keyboard;
+in
 {
-  config = lib.mkIf config.dotfiles.keyboard.karabiner.enable {
-    homebrew.casks = [ "karabiner-elements" ];
+  config = {
+    homebrew.casks = lib.mkIf cfg.karabiner.enable [ "karabiner-elements" ];
+    system.defaults.NSGlobalDomain = lib.mkIf cfg.repeat.enable {
+      ApplePressAndHoldEnabled = false;
+      KeyRepeat = 2;
+      InitialKeyRepeat = 15;
+    };
   };
 }

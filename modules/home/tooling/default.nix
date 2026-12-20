@@ -5,7 +5,8 @@
 { lib, ... }:
 {
   options.dotfiles.tooling = {
-    cli.enable = lib.mkEnableOption "everyday CLI tools";
+    essentials.enable = lib.mkEnableOption "basic command-line tools for file transfer, archives and system administration";
+    cli.enable = lib.mkEnableOption "additional command-line tools for development and server administration";
     network.enable = lib.mkEnableOption "network diagnostic tools";
     extras.enable = lib.mkEnableOption "extra dev utilities";
     debug.enable = lib.mkEnableOption "Linux tracing, profiling, and fuzzing tools";
@@ -23,6 +24,7 @@
     appStoreConnect.enable = lib.mkEnableOption "asc, the App Store Connect CLI, with my API key for it and Apple's tools";
     aws.enable = lib.mkEnableOption "AWS CLI with my credentials from agenix";
     cloudflare = {
+      essentials.enable = lib.mkEnableOption "basic command-line tools for file transfer, archives and system administration";
       cli.enable = lib.mkEnableOption "cf, the Cloudflare CLI, and its agent skill";
       apiToken.enable = lib.mkEnableOption "my scoped Cloudflare API token for cf, read from agenix on each run";
       terraformToken.enable = lib.mkEnableOption "the Cloudflare API token that clusters-work's Terraform and terraform/tunnels read from the agenix directory";
@@ -48,6 +50,7 @@
     ./cloudflare/default.nix
     ./clusters-work.nix
     ./debug.nix
+    ./essentials.nix
     ./extras.nix
     ./kube.nix
     ./network.nix

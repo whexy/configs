@@ -31,5 +31,20 @@ in
       # pins the energy-performance preference to "performance".
       powerManagement.cpuFreqGovernor = "performance";
     })
+
+    (lib.mkIf cfg.hardwareWatchdog.enable {
+      systemd.settings.Manager = {
+        RuntimeWatchdogSec = "1min";
+        RebootWatchdogSec = "10min";
+      };
+      # A panic, oops or lockup reboots within seconds rather than waiting
+      # for the hardware watchdog to notice.
+      boot.kernel.sysctl = {
+        "kernel.panic" = 10;
+        "kernel.panic_on_oops" = 1;
+        "kernel.softlockup_panic" = 1;
+        "kernel.hardlockup_panic" = 1;
+      };
+    })
   ];
 }

@@ -18,8 +18,8 @@
   };
 
   dotfiles = {
-    system = {
-      autoUpgrade.enable = true;
+    autoUpgrade.enable = true;
+    memory = {
       earlyoom.enable = true;
       zramSwap.enable = true;
     };

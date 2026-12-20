@@ -14,7 +14,7 @@
   # personal VM there; each node needs its own WireGuard port so the host's
   # masquerade keeps preserving it. k8s-5 holds the default 41641.
   dotfiles = {
-    system.autoUpgrade.enable = true;
+    autoUpgrade.enable = true;
     network.tailscale.port = 41642;
     platform.incusContainer.nvidia.enable = true;
     # mars's A100s.

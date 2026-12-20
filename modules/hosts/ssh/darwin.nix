@@ -1,7 +1,6 @@
-# Services Darwin configuration: Apple's built-in OpenSSH server (Remote Login).
 { config, lib, ... }:
 let
-  cfg = config.dotfiles.services.openssh;
+  cfg = config.dotfiles.ssh.server;
 in
 {
   config = lib.mkIf cfg.enable {

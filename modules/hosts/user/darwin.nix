@@ -22,10 +22,5 @@ in
       shell = if config.dotfiles.shell.default == "nushell" then pkgs.nushell else pkgs.zsh;
       openssh.authorizedKeys.keys = flake.lib.sshKeys.authorized;
     };
-
-    nix.settings.trusted-users = [
-      "root"
-      username
-    ];
   };
 }

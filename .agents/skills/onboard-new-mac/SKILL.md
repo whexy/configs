@@ -21,7 +21,7 @@ Copy the Mac it should match and adjust its hardware:
 cp -R hosts/chicago hosts/<name>
 ```
 
-The host file must keep `dotfiles.system.autoUpgrade.enable = true;`. Add the
+The host file must keep `dotfiles.autoUpgrade.enable = true;`. Add the
 host wherever a feature it shares lists its hosts (video editing, iPhone
 automation; see their READMEs under `modules/home/agentic-tooling`), and to
 `docs/src/data/hosts.ts`. CI evaluates only one of

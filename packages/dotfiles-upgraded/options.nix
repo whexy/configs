@@ -1,7 +1,5 @@
-# The daemon's options, declared alike by the system group
-# (dotfiles.system.autoUpgrade) and the home (dotfiles.autoUpgrade). A plain
-# function: each caller supplies the options that differ, the configuration
-# it switches to and where the daemon keeps its state.
+# Hosts and standalone homes share dotfiles.autoUpgrade. Each supplies the
+# configuration to switch to and the directory for the daemon's state.
 {
   lib,
   # "host" or "home", what the daemon switches.

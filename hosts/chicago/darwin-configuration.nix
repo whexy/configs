@@ -1,6 +1,6 @@
 { flake, hostName, ... }:
 {
-  dotfiles.system.autoUpgrade.enable = true;
+  dotfiles.autoUpgrade.enable = true;
 
   imports = flake.lib.darwinHost {
     system = "aarch64-darwin";

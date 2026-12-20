@@ -89,8 +89,8 @@ in
     deviceHost.enable = lib.mkOption {
       type = lib.types.bool;
       # A Mac that manages Xcode has the simulators other T3 servers drive.
-      default = args.osConfig.dotfiles.system.xcodes.enable or false;
-      defaultText = lib.literalExpression "osConfig.dotfiles.system.xcodes.enable or false";
+      default = args.osConfig.dotfiles.tooling.xcodes.enable or false;
+      defaultText = lib.literalExpression "osConfig.dotfiles.tooling.xcodes.enable or false";
       description = ''
         Whether this machine serves as a T3 Code SSH device host, whose iOS
         simulators other T3 servers drive over SSH. Their probe and device
