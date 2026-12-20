@@ -60,7 +60,6 @@ let
   # files once its key is in keys/ and they are rekeyed.
   offline = [
     "ellison"
-    "root@nas"
     "whexy@ellison"
     "whexy@wsl"
     "wsl"
@@ -134,6 +133,7 @@ in
   "cloudflared/t3-deimos.age".publicKeys = tunnel "whexy@deimos";
   "cloudflared/t3-mars.age".publicKeys = tunnel "wenxuan@mars";
   "cloudflared/t3-mudd.age".publicKeys = tunnel "whexy@mudd";
+  "cloudflared/t3-nas.age".publicKeys = tunnel "root@nas";
   "cloudflared/t3-neith.age".publicKeys = tunnel "whexy@neith";
   "cloudflared/t3-phobos.age".publicKeys = tunnel "whexy@phobos";
   "cloudflared/t3-seeley.age".publicKeys = tunnel "whexy@seeley";

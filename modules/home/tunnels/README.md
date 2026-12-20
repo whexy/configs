@@ -15,7 +15,7 @@ which a standalone home sets itself.
 
 A home without its token file fails evaluation, naming the file, unless it
 sets `dotfiles.tunnels.enable = false`: its tunnels then exist but it runs
-none. Homes parked without a post-quantum key (ellison, wsl, nas) set it
+none. Homes parked without a post-quantum key (ellison, wsl) set it
 until their tokens are sealed.
 
 ## The tunnels in Cloudflare

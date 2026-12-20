@@ -13,12 +13,7 @@
     # nas is on the tailnet, and root is trusted by its Nix daemon.
     nix.ciCache.enable = true;
     llmGateways.tailnet.enable = true;
-    tunnels = {
-      hostName = "nas";
-      # No post-quantum key yet, so no tunnel token to run its tunnel with
-      # (secrets/secrets.nix offline).
-      enable = false;
-    };
+    tunnels.hostName = "nas";
     t3code = {
       server = {
         enable = true;
