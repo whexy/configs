@@ -87,8 +87,8 @@ in
     '';
     mldsa44Identity.enable = lib.mkEnableOption ''
       offering ~/.ssh/id_mldsa44_ed25519, the owner's mldsa44 login key, to
-      the NixOS hosts. Only mudd holds it; other homes log in with the RSA
-      key in 1Password
+      every host after the agent's keys. Only mudd holds it; other homes log
+      in with the RSA key in 1Password
     '';
     windowMultiplexing.enable = lib.mkEnableOption ''
       WM-scoped SSH terminal multiplexing (oh-my-ghostty): the wrapped ssh
@@ -148,16 +148,11 @@ in
 
               "*" = {
                 IdentityAgent = identityAgent;
+                # ssh offers agent keys before key files, so this key signs
+                # only where no agent key is accepted, or no agent is reachable.
+                IdentityFile = lib.mkIf cfg.mldsa44Identity.enable "~/.ssh/id_mldsa44_ed25519";
                 ServerAliveInterval = 25;
                 ServerAliveCountMax = 3;
-              };
-
-              # ssh offers agent keys before key files, so the mldsa44 key is
-              # offered alone. Until it exists, the agent's keys remain.
-              mldsa44 = lib.mkIf cfg.mldsa44Identity.enable {
-                header = "Match host ${lib.concatStringsSep "," nixosHosts} exec \"test -f %d/.ssh/id_mldsa44_ed25519\"";
-                IdentityFile = "~/.ssh/id_mldsa44_ed25519";
-                IdentitiesOnly = true;
               };
 
               # Naming the RSA key puts it ahead of the agent's other keys,
