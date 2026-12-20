@@ -44,7 +44,7 @@ let
 
   roots = members [
     "root@b3srv0"
-    "root@proxmox"
+    "root@nas"
   ];
 
   # Editors decrypt every file, which `agenix -r` needs to rekey from them.
@@ -60,7 +60,7 @@ let
   # files once its key is in keys/ and they are rekeyed.
   offline = [
     "ellison"
-    "root@proxmox"
+    "root@nas"
     "whexy@ellison"
     "whexy@wsl"
     "wsl"
@@ -103,7 +103,7 @@ in
         "wenxuan@mars"
         "wenxuan@venus"
         "root@b3srv0"
-        "root@proxmox"
+        "root@nas"
         ;
     }
   );

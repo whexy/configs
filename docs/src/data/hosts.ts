@@ -146,12 +146,12 @@ export const categories: Category[] = [
         note: "Root profile on the b3srv0 server, with AI agents. Auto-upgrading.",
       },
       {
-        label: "proxmox",
+        label: "nas",
         hardware: "root @ /root",
         caps: ["base", "sysadmin"],
-        cmd: "home-manager switch --flake github:whexy/dotfiles#root@proxmox",
+        cmd: "home-manager switch --flake github:whexy/dotfiles#root@nas",
         nhCmd:
-          "nh home switch github:whexy/dotfiles --no-nom -c root@proxmox -b backup",
+          "nh home switch github:whexy/dotfiles --no-nom -c root@nas -b backup",
         note: "Root profile on the Proxmox host, with AI agents. Auto-upgrading.",
       },
     ],

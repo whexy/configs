@@ -32,7 +32,7 @@ anyone a shell.
 Every Mac with the app declares the other homes as Rex hosts in
 `~/.config/rex/init.lua`, labelled with their host names, from each home's
 `dotfiles.terminal.rex.route`. That is the tailnet route above by default, or
-an `ssh://` alias a standalone home sets itself (proxmox). b3srv0 has no
+an `ssh://` alias a standalone home sets itself (nas). b3srv0 has no
 route on purpose, so no Mac's Rex knows it.
 
 A host added by hand in the app wins over a declared one with the same label

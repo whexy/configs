@@ -10,11 +10,11 @@
 
   dotfiles = {
     autoUpgrade.enable = true;
-    # proxmox is on the tailnet, and root is trusted by its Nix daemon.
+    # nas is on the tailnet, and root is trusted by its Nix daemon.
     nix.ciCache.enable = true;
     llmGateways.tailnet.enable = true;
     tunnels = {
-      hostName = "proxmox";
+      hostName = "nas";
       # No post-quantum key yet, so no tunnel token to run its tunnel with
       # (secrets/secrets.nix offline).
       enable = false;
@@ -27,8 +27,8 @@
       pair.enable = true;
     };
     # The Macs reach root's personal Rex server over ssh, as the ssh
-    # config's proxmox alias.
-    terminal.rex.route = "ssh://proxmox";
+    # config's nas alias.
+    terminal.rex.route = "ssh://nas";
   };
 
   home.homeDirectory = "/root";

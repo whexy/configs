@@ -90,7 +90,7 @@ in
           else
             null;
         defaultText = lib.literalExpression "the host's Rex route on the tailnet, if any";
-        example = "ssh://proxmox";
+        example = "ssh://nas";
         description = ''
           Address the Macs' Rex app reaches this user's Rex server at, in a
           form `rex -S` accepts, or null when they cannot. Every Mac with the

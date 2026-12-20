@@ -142,9 +142,9 @@ in
             offTailnetHosts
             // sharedNodeHosts
             // {
-              # proxmox has only a root home, which the Macs' Rex reaches
+              # nas has only a root home, which the Macs' Rex reaches
               # through this alias.
-              proxmox.User = "root";
+              nas.User = "root";
 
               "*" = {
                 IdentityAgent = identityAgent;

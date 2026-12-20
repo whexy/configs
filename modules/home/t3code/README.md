@@ -22,7 +22,7 @@ cross-origin requests would be redirected to its login page.
 
 Standalone homes have no `osConfig`, so a standalone host that runs the server
 enables it, its tailnet route and `dotfiles.tunnels.hostName` itself (b3srv0,
-mars and venus off the tailnet, proxmox on it). Their user services start at
+mars and venus off the tailnet, nas on it). Their user services start at
 boot only with lingering, which the server turns on.
 
 ## Pair a client
