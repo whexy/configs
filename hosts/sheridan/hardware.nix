@@ -7,7 +7,13 @@ _: {
         vendorId = 12815;
         productId = 20565;
         isPointingDevice = true;
-        description = "VGN V98pro BT1";
+        description = "VGN V98Pro V3";
+      }
+      {
+        vendorId = 1118;
+        productId = 64;
+        isPointingDevice = true;
+        description = "VGN V98Pro V3 BT1";
       }
     ];
   };
