@@ -1,9 +1,12 @@
-# Add nixpkgs-unstable as pkgs.unstable
-# Requires: inputs.nixpkgs-unstable
-{ nixpkgs-unstable }:
-_final: prev: {
-  unstable = import nixpkgs-unstable {
-    inherit (prev.stdenv.hostPlatform) system;
+{ nixpkgs-unstable, nixpkgs-darwin-unstable }:
+_final: prev:
+let
+  inherit (prev.stdenv.hostPlatform) isDarwin system;
+  nixpkgs = if isDarwin then nixpkgs-darwin-unstable else nixpkgs-unstable;
+in
+{
+  unstable = import nixpkgs {
+    inherit system;
     inherit (prev) config;
   };
 }
