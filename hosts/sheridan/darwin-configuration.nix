@@ -11,8 +11,6 @@
       t3codeRunner.enable = true;
     };
     network = {
-      # The campus network leases only to this registered address.
-      macAddresses.en0 = "90:09:d0:27:f6:fa";
       # Ethernet (en0) gives sheridan a public campus address; en1 is Wi-Fi.
       tailscaleOnly.interfaces = [
         "en0"
