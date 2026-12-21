@@ -11,10 +11,22 @@ Inside a project that depends on `cf`, the global command hands off to the
 project's npm-installed copy. On NixOS its prebuilt workerd (`cf dev`) runs
 through nix-ld, which the `dev` cap enables.
 
+## Account token names
+
+Use `FAMILY-NN label`. Assign the next number in the family, starting at
+`01`. Keep the number when rotating a key. Use the exact bucket name for
+R2 and a short lowercase, hyphenated consumer name for other tokens.
+
+| Family | Purpose         | Example                  |
+| ------ | --------------- | ------------------------ |
+| CI     | Deployment jobs | `CI-03 proxdesk-docs`    |
+| OPS    | Shared tools    | `OPS-02 dotfiles-cli`    |
+| R2     | Bucket access   | `R2-03 dotfiles-tfstate` |
+
 ## Provision the token
 
 1. In the Cloudflare dashboard, under Manage Account → Account API Tokens,
-   create a custom token for the account named in `default.nix`. Grant only
+   create `OPS-02 dotfiles-cli` for the account named in `default.nix`. Grant only
    what agents should do; reading is enough to start: Account Settings Read,
    Zone Read, DNS Read, and Workers Scripts Read, on all zones in the account.
    Editing the token's permissions later keeps its value, so the secret does
@@ -34,8 +46,8 @@ To rotate, roll the token in the dashboard and repeat step 2.
 ## Terraform's token
 
 clusters-work's Terraform and this repository's
-[`terraform/tunnels`](../../../../terraform/tunnels) use a token of their own,
-`secrets/cloudflare-terraform-token.age`, which
+[`terraform/tunnels`](../../../../terraform/tunnels) share `OPS-01 terraform`.
+Its value lives in `secrets/cloudflare-terraform-token.age`, which
 `dotfiles.tooling.cloudflare.terraformToken` decrypts to
 `cloudflare-terraform-token` in the home's agenix directory. Only mudd's home
 enables it.

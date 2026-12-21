@@ -33,9 +33,9 @@ and the state's credentials:
 - State is `tunnels/terraform.tfstate` in the private R2 bucket
   `dotfiles-tfstate`, locked with a lock file. It holds every tunnel's token.
 - `secrets/terraform-state.age` holds the S3 credentials of the Account API
-  Token `dotfiles terraform state (R2 dotfiles-tfstate)`, which may only read
-  and write objects in that bucket. R2 derives them from the token: the
-  access key ID is the token ID, the secret the SHA-256 of its value.
+  Token `R2-03 dotfiles-tfstate`, which may only read and write objects in that
+  bucket. R2 uses the token ID as the access key ID and the SHA-256 hash
+  of the token value as the secret access key.
 
 ## Publish a new tunnel
 

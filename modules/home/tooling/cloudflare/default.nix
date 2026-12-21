@@ -60,10 +60,8 @@ in
         file = ../../../../secrets/cloudflare-api-token.age;
       };
     })
-    # clusters-work's scripts/cloudflare-terraform.sh reads this file from the
-    # agenix directory by name. cf's token is read-only; Terraform's can edit
-    # tunnels, Access, R2, DNS and API tokens, so it lives only where
-    # Terraform runs.
+    # Both Terraform wrappers look up this agenix file by name. Only
+    # the home that runs Terraform needs this credential.
     (lib.mkIf cfg.terraformToken.enable {
       age.secrets.cloudflare-terraform-token.file = ../../../../secrets/cloudflare-terraform-token.age;
     })
