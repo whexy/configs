@@ -26,7 +26,8 @@ variables:
       from_secret: ci_cache_secret_key
     NIX_CACHE_SIGNING_KEY:
       from_secret: nix_cache_signing_key
-  # GitHub App credentials and the build cache, which the update lane needs.
+  # GitHub App credentials and the build cache, which the update lane and the
+  # checks need.
   - &github_app
     <<: *ci_cache
     GITHUB_APP_ID:
@@ -96,8 +97,8 @@ steps:
     when:
       event: push
     depends_on: []
-    environment: &check_environment
-      <<: *ci_cache
+    # The App fetches the private craft input (ci/check.sh).
+    environment: *github_app
     commands:
       - bash ci/check.sh checks darwin home
   check-nixos:
@@ -106,7 +107,7 @@ steps:
     when:
       event: push
     depends_on: []
-    environment: *check_environment
+    environment: *github_app
     commands:
       - bash ci/check.sh nixos
   # Build docs (astro) only when docs/ changes on master
