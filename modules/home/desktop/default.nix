@@ -18,6 +18,7 @@
     };
     wallpaper.enable = lib.mkEnableOption "desktop wallpaper";
     macbookScreenDensity.enable = lib.mkEnableOption "GTK text-scaling compensation on MacBook Retina panels";
+    liveTranslate.enable = lib.mkEnableOption "live-translate, live speech translation into Chinese with my OpenAI key";
   };
 
   imports = [
@@ -27,6 +28,7 @@
     ./udiskie.nix
     ./wallpaper.nix
     ./macbook-screen-density.nix
+    ./live-translate.nix
   ];
 
   config = lib.mkIf config.dotfiles.desktop.xdg.enable {

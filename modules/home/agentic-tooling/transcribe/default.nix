@@ -36,7 +36,7 @@ in
             exec ${lib.getExe perSystem.self.transcribe} "$@"
           '')
         ];
-        # whisper-1, for word timing; a key restricted to the Audio API.
+        # whisper-1, for word timing.
         age.secrets.openai-api-key.file = ../../../../secrets/openai-api-key.age;
         # wetype-asr, the default backend.
         age.secrets.wetype-asr-transcribe-token.file = ../../../../secrets/wetype-asr-transcribe-token.age;
