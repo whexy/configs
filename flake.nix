@@ -99,7 +99,7 @@
     # commit the fork's CI built and cached, never to the branch, which the
     # fork rebases onto each upstream nightly; Woodpecker's pin-t3code-fork
     # step moves it.
-    t3code-fork.url = "github:whexy/t3code/0acd916dd344a46bdb54b1c6d2533459ef786cd7";
+    t3code-fork.url = "github:whexy/t3code/3ebb5a60eb63496a42b69791145b0db5a730abb5";
 
     paneru = {
       # Paneru's Lua layout API is newer than v0.4.4; flake.lock pins the
