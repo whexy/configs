@@ -101,6 +101,15 @@
     # step moves it.
     t3code-fork.url = "github:whexy/t3code/3ebb5a60eb63496a42b69791145b0db5a730abb5";
 
+    # craft's CLI and skill (modules/home/tooling/craft). The repository is
+    # private: ci/check.sh fetches it, and hosts substitute it from the CI
+    # cache. Pinned to a release, so the CLI matches the controller that
+    # clusters-work runs; move it when that one moves.
+    craft = {
+      url = "github:whexy/craft/v0.1.0-alpha.1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     paneru = {
       # Paneru's Lua layout API is newer than v0.4.4; flake.lock pins the
       # tested main revision until the next release includes it.

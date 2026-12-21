@@ -67,6 +67,8 @@ in
         apiToken.enable = lib.mkDefault true;
       };
       celld.enable = lib.mkDefault true;
+      # Sandboxes are reached only through the kubeconfig.
+      craft.enable = lib.mkDefault config.dotfiles.tooling.kube.enable;
       clustersWorkKey.enable = lib.mkDefault true;
     };
   };

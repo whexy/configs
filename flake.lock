@@ -70,6 +70,27 @@
         "type": "github"
       }
     },
+    "craft": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797823964,
+        "narHash": "sha256-TbpAozllt9udT7fs4lEmxO2moTxVbv0CkRyo9I4nTxQ=",
+        "owner": "whexy",
+        "repo": "craft",
+        "rev": "dcccd46303c0db872a7c56abfb103964e024c35a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "whexy",
+        "ref": "v0.1.0-alpha.1",
+        "repo": "craft",
+        "type": "github"
+      }
+    },
     "crane": {
       "locked": {
         "lastModified": 1785541369,
@@ -793,6 +814,7 @@
       "inputs": {
         "agenix": "agenix",
         "blueprint": "blueprint",
+        "craft": "craft",
         "direnv-instant": "direnv-instant",
         "disko": "disko",
         "git-hooks": "git-hooks",
