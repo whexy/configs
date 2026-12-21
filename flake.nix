@@ -106,7 +106,7 @@
     # cache. Pinned to a release, so the CLI matches the controller that
     # clusters-work runs; move it when that one moves.
     craft = {
-      url = "github:whexy/craft/v0.1.0-alpha.1";
+      url = "github:whexy/craft/v0.1.0-alpha.2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
