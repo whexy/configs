@@ -1,5 +1,5 @@
-# A persistent GitHub Actions runner for whexy/t3code's ios-testflight job,
-# so the archive keeps its caches between releases. The repository is public
+# A persistent runner shares the Mac's Nix store and keeps Xcode caches
+# between releases. The repository is public
 # and a pull request can rewrite any workflow, so the workflow's own `if:` and
 # `runs-on` guard nothing here; the job-started hook below is the boundary.
 {
@@ -31,10 +31,10 @@ let
     if [[ "$GITHUB_REPOSITORY" == whexy/t3code \
       && ("$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch) \
       && "$GITHUB_WORKFLOW_REF" == ${lib.escapeShellArg workflowRef} \
-      && "$GITHUB_JOB" == ios-testflight ]]; then
+      && ("$GITHUB_JOB" == ios-testflight || "$GITHUB_JOB" == nix-darwin) ]]; then
       exit 0
     fi
-    echo "This runner takes only ios-testflight from ${workflowRef}, on push or dispatch;" \
+    echo "This runner takes only ios-testflight and nix-darwin from ${workflowRef}, on push or dispatch;" \
       "refused $GITHUB_JOB from $GITHUB_WORKFLOW_REF on $GITHUB_EVENT_NAME." >&2
     exit 1
   '';
@@ -107,6 +107,8 @@ in
       replace = true;
       extraLabels = [ "t3-testflight" ];
       extraPackages = with pkgs; [
+        config.nix.package
+        cachix
         ccache
         cocoapods
         gh

@@ -1,6 +1,6 @@
 { lib, ... }:
 {
   options.dotfiles.t3code.testflightRunner.enable = lib.mkEnableOption ''
-    a GitHub Actions runner for whexy/t3code's ios-testflight job (Darwin
-    only), labelled t3-testflight'';
+    a Darwin runner for whexy/t3code's nix-darwin and ios-testflight jobs,
+    labelled t3-testflight'';
 }
