@@ -1,6 +1,7 @@
 # Rex terminal multiplexer: the Rex app (macOS) with Ghostty's font and
 # themes and the flake's Rex hosts, the xterm-rex terminfo entry its terminals
-# announce, and Rex's personal server for Linux homes.
+# announce, Rex's personal server for Linux homes, and the AI quota block
+# plugin on every home with a Rex server.
 args@{
   config,
   lib,
@@ -94,12 +95,33 @@ let
     exec "${appRex}" "$@"
   '';
 
-  # The app's server reads init.lua, so its host list declares the flake's
-  # hosts. A host that fails Rex's check would be left out without a word.
-  hosts = import ./rex-hosts.nix {
-    inherit lib flake;
-    self = osConfig.dotfiles.host.hostName or null;
-  };
+  # The app's server reads init.lua, so on macOS its host list declares the
+  # flake's hosts. A host that fails Rex's check would be left out without a
+  # word.
+  hosts = lib.optionals pkgs.stdenv.hostPlatform.isDarwin (
+    import ./rex-hosts.nix {
+      inherit lib flake;
+      self = osConfig.dotfiles.host.hostName or null;
+    }
+  );
+
+  # The AI quota dashboard is a block plugin, so every server that should
+  # show it in its sessions declares it. Keys and actions come from the
+  # client's own server on macOS, so the Macs' binding is the one that counts;
+  # elsewhere it serves Rex for iOS.
+  aiQuota = perSystem.self.rex-ai-quota;
+  aiQuotaLua = ''
+    rex.plugin(${
+      lib.generators.toLua { } {
+        name = "ai-quota";
+        module = "ai-quota";
+        inherit (aiQuota) settings;
+      }
+    })
+    require("ai-quota.action")
+    rex.bind("shift+cmd+a", "ai_quota")
+  '';
+
   initLua =
     pkgs.runCommand "rex-init.lua"
       {
@@ -107,11 +129,14 @@ let
           rex
           pkgs.jq
         ];
-        text = lib.concatMapStrings (host: "rex.host(${lib.generators.toLua { } host})\n") hosts;
+        text =
+          lib.concatMapStrings (host: "rex.host(${lib.generators.toLua { } host})\n") hosts + aiQuotaLua;
         passAsFile = [ "text" ];
       }
       ''
         cp "$textPath" init.lua
+        # Rex resolves the plugin module and the action beside the file.
+        ln -s ${aiQuota}/share/rex-ai-quota ai-quota
         HOME=$TMPDIR rex --autostart=false config check --json init.lua > check.json
         if ! jq -e '.diagnostics // [] | length == 0' check.json >/dev/null; then
           jq . check.json >&2
@@ -200,20 +225,30 @@ in
     })
 
     (lib.mkIf (cfg.rex.enable && pkgs.stdenv.hostPlatform.isDarwin) {
-      home = {
-        # T3 Code's server and other programs outside Rex's terminals find
-        # the app's CLI on the profile.
-        packages = [ appCli ];
-        # Rex reads init.lua only at start and on `rex config reload`.
-        activation.rexConfigReload = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-          if ${lib.getExe appCli} --autostart=false server status >/dev/null 2>&1; then
-            run ${lib.getExe appCli} --autostart=false config reload >/dev/null \
+      # T3 Code's server and other programs outside Rex's terminals find the
+      # app's CLI on the profile.
+      home.packages = [ appCli ];
+    })
+
+    (lib.mkIf cfg.rex.local (
+      let
+        cli = if pkgs.stdenv.hostPlatform.isDarwin then appCli else rex;
+      in
+      {
+        # Rex reads init.lua only at start and on `rex config reload`, which
+        # also restarts block plugins whose files changed.
+        home.activation.rexConfigReload = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+          if ${lib.getExe cli} --autostart=false server status >/dev/null 2>&1; then
+            run ${lib.getExe cli} --autostart=false config reload >/dev/null \
               || warnEcho "Rex did not reload init.lua; run rex config reload"
           fi
         '';
-      };
-      xdg.configFile."rex/init.lua".source = initLua;
-    })
+        xdg.configFile = {
+          "rex/init.lua".source = initLua;
+          "rex/ai-quota".source = "${aiQuota}/share/rex-ai-quota";
+        };
+      }
+    ))
 
     (lib.mkIf cfg.rex.terminfo.enable {
       # `sudo` keeps TERMINFO_DIRS, which finds the profile copy. Everything

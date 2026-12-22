@@ -6,6 +6,13 @@ Home Manager supplies the Rex skill wherever `dotfiles.terminal.rex.local`
 is true. Leave “Integrate with available agents” off in the app. The skill
 reads its guide from the installed CLI and works without session hooks.
 
+Those homes also get `~/.config/rex/init.lua`, which declares the
+[AI quota block](../../../packages/rex-ai-quota/README.md) and binds
+`shift+cmd+a` to it. The Mac app takes keys and actions from its own server's
+file, but each session's server creates the block, so every server declares
+the plugin. Activation runs `rex config reload` so a running server picks up
+the change.
+
 ## Rex remote access
 
 Rex clients reach a host at `https://<MagicDNS name>:7297`, the port they try
