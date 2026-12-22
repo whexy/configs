@@ -27,14 +27,15 @@ let
   workflowRef = "whexy/t3code/.github/workflows/self-hosted-build.yml@refs/heads/self-hosted-nightly";
   # The runner runs this before any step of every job it takes, and fails the
   # job when it fails. Only promoted code can reach self-hosted-nightly.
+  # The reusable desktop workflow exposes its own job ID (build) under the caller workflow ref.
   admit = pkgs.writeShellScript "t3code-runner-admit.sh" ''
     if [[ "$GITHUB_REPOSITORY" == whexy/t3code \
       && ("$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch) \
       && "$GITHUB_WORKFLOW_REF" == ${lib.escapeShellArg workflowRef} \
-      && ("$GITHUB_JOB" == ios-testflight || "$GITHUB_JOB" == nix-darwin) ]]; then
+      && ("$GITHUB_JOB" == ios-testflight || "$GITHUB_JOB" == nix-darwin || "$GITHUB_JOB" == build) ]]; then
       exit 0
     fi
-    echo "This runner takes only ios-testflight and nix-darwin from ${workflowRef}, on push or dispatch;" \
+    echo "This runner takes only ios-testflight, nix-darwin and build from ${workflowRef}, on push or dispatch;" \
       "refused $GITHUB_JOB from $GITHUB_WORKFLOW_REF on $GITHUB_EVENT_NAME." >&2
     exit 1
   '';
@@ -109,6 +110,8 @@ in
       extraPackages = with pkgs; [
         config.nix.package
         cachix
+        cargo
+        rustc
         ccache
         cocoapods
         gh
