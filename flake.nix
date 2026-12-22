@@ -103,10 +103,9 @@
 
     # craft's CLI and skill (modules/home/tooling/craft). The repository is
     # private: ci/check.sh fetches it, and hosts substitute it from the CI
-    # cache. Pinned to a release, so the CLI matches the controller that
-    # clusters-work runs; move it when that one moves.
+    # cache.
     craft = {
-      url = "github:whexy/craft/v0.1.0-alpha.3";
+      url = "github:whexy/craft";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
