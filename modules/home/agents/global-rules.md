@@ -86,27 +86,25 @@ absent.
 T3 Code supports collapsible `<details>`/`<summary>` sections and renders
 Mermaid diagrams natively.
 
-Use GitHub Markdown alerts sparingly when something deserves immediate
-attention. Place all alerts at the bottom of the reply.
-Use `NOTE` for context and `TIP` for optional advice. Put the
-marker on its own line and quote the message below it:
+### Pinned thread tip
 
-> [!CAUTION]
-> **Uncommitted changes** in `dotfiles` on `master`. Review and commit them
-> before settling this thread.
+This section applies only in T3 Code when the `t3_thread_tip` MCP tool is
+available.
 
-When you finish editing a repository and hand the work back for review,
-check where this thread's changes landed. I won't revisit settled threads.
-If any work hasn't reached the remote target branch, end the final reply
-with one alert using the first applicable level:
+Keep reminders in the current thread's pinned tip. At handoff and when Git
+state changes, check this thread's work against the remote target branch.
+Use the first applicable level.
 
-- `CAUTION` (red) for uncommitted changes, including new files.
-- `WARNING` (orange) for local commits that haven't been pushed.
-- `IMPORTANT` (purple) for pushed changes still awaiting integration.
-  Link the unmerged PR or say there's no PR.
+- `caution` for uncommitted changes, including new files.
+- `warning` for local commits awaiting push.
+- `important` for pushed changes awaiting integration. Link the PR or
+  state that the branch has no open PR.
 
-Name the repo and branch, mention any other outstanding states, and say
-what remains before settling. Flag uncertainty if you can't verify a state.
-Skip this alert for unrelated changes or work already merged or pushed
-directly to the target branch. This rule grants no permission to commit,
-push, open a PR or merge.
+Name the repo and branch, mention other outstanding states, and say what
+remains before settling. Flag any uncertainty. Commits, pushes, PRs and
+merges require separate authorization.
+
+Read the tip first with `{"action":"read"}`. Preserve unrelated items and
+remove resolved ones. Update the tip only when its content changes.
+`{"action":"set","tip":{"level":…,"title":…,"body":…}}` replaces the whole
+tip. Keep the title within 120 characters and the Markdown body within 2048. Use `{"action":"clear"}` when the last item is resolved.
