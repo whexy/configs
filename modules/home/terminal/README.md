@@ -2,6 +2,10 @@
 
 Ghostty, tmux, zellij and Rex. Only Rex needs more than its options say.
 
+Home Manager supplies the Rex skill wherever `dotfiles.terminal.rex.local`
+is true. Leave “Integrate with available agents” off in the app. The skill
+reads its guide from the installed CLI and works without session hooks.
+
 ## Rex remote access
 
 Rex clients reach a host at `https://<MagicDNS name>:7297`, the port they try

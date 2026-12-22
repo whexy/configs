@@ -146,6 +146,10 @@ let
 in
 {
   config = lib.mkMerge [
+    (lib.mkIf cfg.rex.local {
+      dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem; };
+    })
+
     (lib.mkIf (cfg.rex.enable && pkgs.stdenv.hostPlatform.isDarwin) {
       # Superlogical ships the app only as a DMG, and its Sparkle updater
       # replaces the bundle itself, so activation installs it only when it is
