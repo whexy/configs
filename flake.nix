@@ -99,7 +99,7 @@
     # commit the fork's CI built and cached, never to the branch, which the
     # fork rebases onto each upstream nightly; Woodpecker's pin-t3code-fork
     # step moves it.
-    t3code-fork.url = "github:whexy/t3code/a24e492a9d6aca717ac46e8983969c05ed460f2a";
+    t3code-fork.url = "github:whexy/t3code/a6eca13a0ecc9c0bab6bd5f1c157ca7ec5642279";
 
     # craft's CLI and skill (modules/home/tooling/craft). The repository is
     # private: ci/check.sh fetches it, and hosts substitute it from the CI
