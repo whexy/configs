@@ -19,10 +19,17 @@ let
   # while Node keeps it, and expo-widgets' generated imports then miss.
   workDir = "/opt/github-runners/${name}";
   home = "/Users/${config.system.primaryUser}";
-  # Apple's intermediate for development and distribution certificates.
-  wwdrG3 = pkgs.fetchurl {
-    url = "https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer";
-    hash = "sha256-3PIYeMd/QZjktGFPA9aW2JxmxmAI1CROG5kWGqyRYB8=";
+  # Apple's intermediates, by SHA-1 fingerprint: WWDR G3 for development and
+  # distribution certificates, Developer ID G2 for the desktop app's.
+  intermediates = {
+    "06EC06599F4ED0027CC58956B4D3AC1255114F35" = pkgs.fetchurl {
+      url = "https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer";
+      hash = "sha256-3PIYeMd/QZjktGFPA9aW2JxmxmAI1CROG5kWGqyRYB8=";
+    };
+    "5B45F61068B29FCC8FFFF1A7E99B78DA9E9C4635" = pkgs.fetchurl {
+      url = "https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer";
+      hash = "sha256-8WzTxUx/g86kvxo+aggZyKqo5KFSj9FEcV81BkPS3zo=";
+    };
   };
   workflowRef = "whexy/t3code/.github/workflows/self-hosted-build.yml@refs/heads/self-hosted-nightly";
   # The runner runs this before any step of every job it takes, and fails the
@@ -77,9 +84,14 @@ in
       # A daemon's codesign finds chain certificates in the System keychain,
       # not in the job's own keychain, and fails with errSecInternalComponent
       # when the intermediate is missing there.
-      if ! /usr/bin/security find-certificate -a -Z /Library/Keychains/System.keychain | grep -q 06EC06599F4ED0027CC58956B4D3AC1255114F35; then
-        /usr/bin/security add-certificates -k /Library/Keychains/System.keychain ${wwdrG3}
-      fi
+      system_certs="$(/usr/bin/security find-certificate -a -Z /Library/Keychains/System.keychain)"
+      ${lib.concatStrings (
+        lib.mapAttrsToList (sha1: cert: ''
+          if ! grep -q ${sha1} <<<"$system_certs"; then
+            /usr/bin/security add-certificates -k /Library/Keychains/System.keychain ${cert}
+          fi
+        '') intermediates
+      )}
     '';
 
     users = {
