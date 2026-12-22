@@ -100,6 +100,12 @@ Use the first applicable level.
 - `important` for pushed changes awaiting integration. Link the PR or
   state that the branch has no open PR.
 
+The tip must stay true at every moment, not only at handoff. As soon as a
+request or your own action makes an item outdated, update or clear it before
+continuing with the work. An item I have just asked you to resolve is already
+outdated. If that work fails or stops partway, put the item back with what
+failed and the state it left.
+
 Name the repo and branch, mention other outstanding states, and say what
 remains before settling. Flag any uncertainty. Commits, pushes, PRs and
 merges require separate authorization.
