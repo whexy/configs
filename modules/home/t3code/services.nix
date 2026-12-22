@@ -132,7 +132,7 @@ userService.units (
       environment.XDG_STATE_HOME = stateHome;
       log = "t3code-policy";
       interval = {
-        seconds = 120;
+        seconds = 600;
         description = "Check the T3 Code policy for changes";
       };
     };

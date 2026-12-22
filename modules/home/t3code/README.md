@@ -69,7 +69,7 @@ editor at `https://t3-policy.at-basking.ts.net/` publishes.
   30 s), checks it with the `t3` about to run, and keeps it as the last good
   copy in `~/.local/state/t3code-policy/policy.json`. When the URL fails, the
   server loads that copy; with no valid policy at all, it runs with none.
-- Every 2 minutes `t3code-policy update` asks for a changed policy and
+- Every 10 minutes `t3code-policy update` asks for a changed policy and
   restarts a running server when a new one passes the check. It never starts
   a stopped server.
 - An invalid policy (`stale-invalid`) or a 404/410 (`stale-missing`) restarts

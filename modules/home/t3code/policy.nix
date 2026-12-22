@@ -57,7 +57,7 @@ in
       default = "https://t3-policy.clusters.work/dotfiles.json";
       description = ''
         The managed policy this host's T3 Code server follows. The server
-        fetches it at each start; a timer checks it every 2 minutes and
+        fetches it at each start; a timer checks it every 10 minutes and
         restarts the server when it changes.
       '';
     };
