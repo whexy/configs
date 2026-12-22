@@ -80,3 +80,33 @@ happened. Do not mention the rejected approach anywhere (e.g., comments, commit
 messages, PR) unless its history is materially necessary. Do not add code or
 explanation whose only purpose is to document why the rejected approach is
 absent.
+
+### Markdown replies
+
+T3 Code supports collapsible `<details>`/`<summary>` sections and renders
+Mermaid diagrams natively.
+
+Use GitHub Markdown alerts sparingly when something deserves immediate
+attention. Place all alerts at the bottom of the reply.
+Use `NOTE` for context and `TIP` for optional advice. Put the
+marker on its own line and quote the message below it:
+
+> [!CAUTION]
+> **Uncommitted changes** in `dotfiles` on `master`. Review and commit them
+> before settling this thread.
+
+When you finish editing a repository and hand the work back for review,
+check where this thread's changes landed. I won't revisit settled threads.
+If any work hasn't reached the remote target branch, end the final reply
+with one alert using the first applicable level:
+
+- `CAUTION` (red) for uncommitted changes, including new files.
+- `WARNING` (orange) for local commits that haven't been pushed.
+- `IMPORTANT` (purple) for pushed changes still awaiting integration.
+  Link the unmerged PR or say there's no PR.
+
+Name the repo and branch, mention any other outstanding states, and say
+what remains before settling. Flag uncertainty if you can't verify a state.
+Skip this alert for unrelated changes or work already merged or pushed
+directly to the target branch. This rule grants no permission to commit,
+push, open a PR or merge.
