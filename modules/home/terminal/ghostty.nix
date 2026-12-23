@@ -100,7 +100,8 @@ in
       # Mutable includes keep runtime mode switches outside Home Manager's
       # immutable Ghostty config while preserving the selected mode on rebuild.
       home.activation.ghosttyMutableConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        if [ ! -f "${themeFile}" ]; then
+        # A theme that is no longer one of the pair falls back to the dark one.
+        if ! grep -qxF -e "theme = ${darkTheme}" -e "theme = ${lightTheme}" "${themeFile}" 2>/dev/null; then
           mkdir -p "$(dirname "${themeFile}")"
           echo "theme = ${darkTheme}" > "${themeFile}"
         fi
@@ -109,6 +110,8 @@ in
           echo "font-family = ${modernFont}" > "${modeFile}"
         fi
       '';
+
+      xdg.configFile."ghostty/themes/${lightTheme}".source = ./themes + "/${lightTheme}";
 
       programs.ghostty = {
         enable = true;

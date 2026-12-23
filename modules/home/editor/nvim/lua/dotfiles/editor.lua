@@ -148,7 +148,7 @@ end
 local function ui()
 	local map = vim.keymap.set
 
-	require("gruvbox").setup({})
+	require("dracula").setup({})
 	require("nvim-web-devicons").setup({})
 	require("lualine").setup({})
 

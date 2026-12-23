@@ -83,9 +83,10 @@ let
         ];
       }
       ''
-        python3 ${./rex-themes.py} \
-          ${pkgs.ghostty-bin}/Applications/Ghostty.app/Contents/Resources/ghostty/themes \
-          "$specs" > $out
+        mkdir themes
+        ln -s ${pkgs.ghostty-bin}/Applications/Ghostty.app/Contents/Resources/ghostty/themes/* themes/
+        ln -sf ${./themes}/* themes/
+        python3 ${./rex-themes.py} themes "$specs" > $out
       '';
 
   # The app installs its server, with the CLI, under Application Support and

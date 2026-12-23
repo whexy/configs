@@ -1,26 +1,26 @@
 # The UI font of the bars, notifications and lock screen, and the Linux
-# desktop's Gruvbox palette, shared by Waybar, mako and swaylock. Vicinae
-# uses its bundled gruvbox themes to match.
+# desktop's Dracula palette, shared by Waybar, mako and swaylock. Vicinae
+# uses its bundled Dracula theme to match.
 {
   font = "JetBrainsMono Nerd Font";
 
-  # Gruvbox dark: neutral (dark) and bright (light) tones of each hue.
+  # Hues are named by ANSI slot, as Dracula's terminal palette assigns them:
+  # blue is its purple, purple its pink and aqua its cyan.
   colors = {
-    bg0 = "#282828";
-    bg1 = "#3c3836";
-    bg2 = "#504945";
-    fg = "#ebdbb2";
-    fg4 = "#a89984";
-    gray = "#928374";
-    red = "#cc241d";
-    redBright = "#fb4934";
-    green = "#98971a";
-    greenBright = "#b8bb26";
-    yellow = "#d79921";
-    blue = "#458588";
-    blueBright = "#83a598";
-    purple = "#b16286";
-    purpleBright = "#d3869b";
-    aqua = "#689d6a";
+    bg0 = "#282a36";
+    bg1 = "#343746";
+    bg2 = "#44475a";
+    fg = "#f8f8f2";
+    gray = "#6272a4";
+    red = "#ff5555";
+    redBright = "#ff6e6e";
+    green = "#50fa7b";
+    greenBright = "#69ff94";
+    yellow = "#f1fa8c";
+    blue = "#bd93f9";
+    blueBright = "#d6acff";
+    purple = "#ff79c6";
+    purpleBright = "#ff92df";
+    aqua = "#8be9fd";
   };
 }

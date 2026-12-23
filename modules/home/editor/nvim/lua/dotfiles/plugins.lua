@@ -27,7 +27,7 @@ M.full = vim.list_extend(vim.deepcopy(M.editing), {
 	{ src = gh("nvim-tree/nvim-web-devicons") },
 
 	-- Interface
-	{ src = gh("ellisonleao/gruvbox.nvim") },
+	{ src = gh("Mofiqul/dracula.nvim") },
 	{ src = gh("letorbi/vim-colors-modern-borland") },
 	{ src = gh("nvim-lualine/lualine.nvim") },
 	{ src = gh("akinsho/bufferline.nvim"), version = releases },

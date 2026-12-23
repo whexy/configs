@@ -123,7 +123,7 @@ local function apply_colors()
 		end
 	end
 	vim.g.BorlandStyle = nil
-	if not (full and pcall(vim.cmd.colorscheme, "gruvbox")) then
+	if not (full and pcall(vim.cmd.colorscheme, "dracula")) then
 		vim.cmd.colorscheme("default")
 	end
 end

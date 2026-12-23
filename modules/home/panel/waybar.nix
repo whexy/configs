@@ -140,7 +140,7 @@ in
         };
       };
 
-      # Gruvbox pill styling (../desktop/style.nix)
+      # Dracula pill styling (../desktop/style.nix)
       style = ''
         * {
           font-family: "${font}", monospace;
@@ -149,7 +149,7 @@ in
         }
 
         window#waybar {
-          background-color: rgba(40, 40, 40, 0.9);
+          background-color: rgba(40, 42, 54, 0.9);
           color: ${colors.fg};
         }
 

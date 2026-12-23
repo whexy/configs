@@ -96,7 +96,7 @@ in
         border-radius: 10px;
         background-color: ${colors.bg1};
         transition: all 0.3s ease;
-        color: ${colors.fg4};
+        color: ${colors.fg};
         font-style: italic;
       }
 
@@ -105,8 +105,8 @@ in
         margin: 3px 2px;
         border-radius: 10px;
         color: ${colors.greenBright};
-        background-color: rgba(184, 187, 38, 0.14);
-        border: 1px solid rgba(184, 187, 38, 0.5);
+        background-color: rgba(105, 255, 148, 0.14);
+        border: 1px solid rgba(105, 255, 148, 0.5);
         font-style: normal;
       }
     '';
