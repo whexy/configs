@@ -106,11 +106,27 @@ continuing with the work. An item I have just asked you to resolve is already
 outdated. If that work fails or stops partway, put the item back with what
 failed and the state it left.
 
-Name the repo and branch, mention other outstanding states, and say what
-remains before settling. Flag any uncertainty. Commits, pushes, PRs and
-merges require separate authorization.
+I read the tip at a glance, when I have not been following the chat. Write it
+like one person telling another where things stand:
+
+- The title says the single most important thing: what I must not do right
+  now, else what I need to do or decide next, else where things stand. For
+  example, "Don't restart the NAS yet".
+- The body is one to three short, plain sentences: what the work is, in terms
+  of what it does for me, and what is left before settling. Name the repo and
+  branch only when there is Git work still to commit, push or merge. Give
+  other outstanding states a few words each.
+- While a task is running or waiting, say when it should finish as a clock time
+  in my local time zone, such as "done around 3:40 PM", never as a duration,
+  which goes stale. Add the date if it is not today. Update the tip when the
+  estimate moves noticeably, and say so if you have no basis for one.
+- Leave out jargon, commit hashes, file lists, how the work was done, and your
+  own to-do details.
+- Say so plainly when you are unsure of something.
+
+Commits, pushes, PRs and merges require separate authorization.
 
 Read the tip first with `{"action":"read"}`. Preserve unrelated items and
 remove resolved ones. Update the tip only when its content changes.
 `{"action":"set","tip":{"level":…,"title":…,"body":…}}` replaces the whole
-tip. Keep the title within 120 characters and the Markdown body within 2048. Use `{"action":"clear"}` when the last item is resolved.
+tip. Use `{"action":"clear"}` when the last item is resolved.
