@@ -59,5 +59,12 @@ in
       source = ./nvim;
       recursive = true;
     };
+
+    # vim.loader revalidates its bytecode by path, size and mtime. Store files
+    # all share one mtime, so an edit that keeps a file's size would keep
+    # running the old bytecode.
+    home.activation.clearNeovimConfigBytecode = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      run rm -f ${lib.escapeShellArg config.xdg.cacheHome}/nvim/luac/*%2fnvim%2flua%2fdotfiles%2f*.luac
+    '';
   };
 }
