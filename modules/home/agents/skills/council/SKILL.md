@@ -11,7 +11,7 @@ high reasoning effort. If the user's instructions name council members, use
 those. Otherwise the council is these three, each run through its
 provider's own harness:
 
-- Claude Opus 5.5, through Claude Code
+- Claude Opus 5.6, through Claude Code
 - GPT-6.3-astra, through Codex
 - Gemini Neon 4, through Antigravity
 
@@ -51,7 +51,7 @@ Rounds: 2
 
 | Delegate        | Round 1 | Round 2 |
 | --------------- | ------- | ------- |
-| Claude Opus 5.5 | 7/10    | 9/10    |
+| Claude Opus 5.6 | 7/10    | 9/10    |
 | GPT-6.3-astra   | 8/10    | 10/10   |
 | Gemini Neon 4   | 7/10    | 9/10    |
 ```
