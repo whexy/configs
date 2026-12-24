@@ -88,8 +88,10 @@ Mermaid diagrams natively.
 
 ### Pinned thread tip
 
-This section applies only in T3 Code when the `t3_thread_tip` MCP tool is
-available.
+This section applies whenever you run in T3 Code, which T3 Code's own
+instructions to you say. There, the `t3_thread_tip` tool always exists, but
+your harness may list it as deferred or unloaded: load it (for example with
+tool search) before first use, and never treat an unloaded tool as absent.
 
 Keep reminders in the current thread's pinned tip. At handoff and when Git
 state changes, check this thread's work against the remote target branch.
