@@ -78,6 +78,8 @@ class Recording:
         self.proc = subprocess.Popen(command, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
         self.chunks = queue.Queue()
         self.pcm = bytearray()
+        self.limited = False
+        self.stopped = threading.Event()
         self.done = threading.Event()
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -85,19 +87,22 @@ class Recording:
         while chunk := self.proc.stdout.read1(3200):
             room = MAX_BYTES - len(self.pcm)
             chunk = chunk[:room]
-            if chunk:
-                self.pcm += chunk
-                self.chunks.put(chunk)
+            self.pcm += chunk
+            self.chunks.put(chunk)
             if room <= len(chunk):
-                emit("status", "5 minute limit reached")
-                self.stop()
+                self.limited = True
+                emit("status", "5 minute limit reached, press the key to finish")
+                self.proc.terminate()
+                # The user may still be talking. Finishing now would take the
+                # notice away and make their next press start a new dictation.
+                self.stopped.wait()
                 break
         self.chunks.put(None)
         self.done.set()
 
     def stop(self):
-        with contextlib.suppress(ProcessLookupError):
-            self.proc.terminate()
+        self.stopped.set()
+        self.proc.terminate()
 
     def wav(self):
         buf = io.BytesIO()
@@ -229,7 +234,7 @@ def main():
         return 0
     except Exception as err:
         print(f"wetype-dictate: stream failed: {err}", file=sys.stderr)
-        if not rec.done.is_set():
+        if not rec.done.is_set() and not rec.limited:
             emit("status", "Connection lost, still recording…")
     rec.done.wait()
     if not rec.pcm:
