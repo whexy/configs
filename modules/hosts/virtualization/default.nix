@@ -14,7 +14,20 @@
       autoPrune = lib.mkEnableOption ''
         a weekly `docker system prune` of stopped containers, unused
         networks, dangling images and dangling build cache; tagged images
-        and volumes are kept'';
+        and volumes are kept, unless `pruneImagesAfter` is set'';
+
+      pruneImagesAfter = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "336h";
+        description = ''
+          Make the weekly prune also remove tagged images that no container
+          uses and that were built longer ago than this; null keeps them.
+          The age is the image's build date, not when it was pulled, so an
+          old upstream image goes at the first prune that finds it unused.
+          Stopped containers and networks younger than this are then kept.
+        '';
+      };
 
       publishAddress = lib.mkOption {
         type = lib.types.nullOr lib.types.str;

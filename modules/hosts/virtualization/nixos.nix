@@ -18,7 +18,13 @@ in
         docker = {
           enable = true;
           enableOnBoot = !cfg.docker.onDemand;
-          autoPrune.enable = cfg.docker.autoPrune;
+          autoPrune = {
+            enable = cfg.docker.autoPrune;
+            flags = lib.optionals (cfg.docker.pruneImagesAfter != null) [
+              "--all"
+              "--filter=until=${cfg.docker.pruneImagesAfter}"
+            ];
+          };
           # Update 2026-01-08: enabling gVisor runtime (company contract needs it)
           extraPackages = lib.optional cfg.docker.gvisor pkgs.gvisor;
           daemon.settings = lib.mkMerge [

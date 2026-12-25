@@ -17,6 +17,7 @@
     autoUpgrade.enable = true;
     network.tailscale.port = 41642;
     platform.incusContainer.nvidia.enable = true;
+    virtualization.docker.pruneImagesAfter = "336h";
   };
 
   system.stateVersion = "26.05";
