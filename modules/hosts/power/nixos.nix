@@ -15,7 +15,6 @@ in
       };
 
       services.logind.settings.Login = {
-        IdleAction = "ignore";
         HandleSuspendKey = "ignore";
         HandleHibernateKey = "ignore";
         HandleLidSwitch = "ignore";
@@ -31,10 +30,8 @@ in
     })
 
     (lib.mkIf cfg.hardwareWatchdog.enable {
-      systemd.settings.Manager = {
-        RuntimeWatchdogSec = "1min";
-        RebootWatchdogSec = "10min";
-      };
+      # systemd's own default forces a hung reboot after 10 minutes.
+      systemd.settings.Manager.RuntimeWatchdogSec = "1min";
       # A panic, oops or lockup reboots within seconds rather than waiting
       # for the hardware watchdog to notice.
       boot.kernel.sysctl = {
