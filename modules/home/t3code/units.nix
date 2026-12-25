@@ -1,6 +1,5 @@
-# Names of the server's user services, which the policy command restarts.
+# Name of the server's user service, which the policy command tests and
+# restarts.
 {
   server = "t3code";
-  tailnet = "t3code-tailnet";
-  policyUpdate = "t3code-policy-update";
 }

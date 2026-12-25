@@ -61,9 +61,8 @@ rejects.
 
 ## Managed policy
 
-No policy lives in this repository. Each server follows `policy.url`, by
-default `https://t3-policy.clusters.work/dotfiles.json`, which the policy
-editor at `https://t3-policy.at-basking.ts.net/` publishes.
+No policy lives in this repository. Each server follows
+`https://t3-policy.clusters.work/dotfiles.json`, which the policy editor at `https://t3-policy.at-basking.ts.net/` publishes.
 
 - Each start runs `t3code-policy resolve`: it fetches the policy (retrying for
   30 s), checks it with the `t3` about to run, and keeps it as the last good
@@ -97,8 +96,7 @@ original ID reversed), so thread metadata shows those slugs.
 ## Push notifications
 
 Every server publishes agent activity to `https://t3-push.clusters.work`,
-which sends the fork iOS app's notifications and Live Activity
-(`server.push.enable`). Without a readable `t3-push-host-token` the server
+which sends the fork iOS app's notifications and Live Activity. Without a readable `t3-push-host-token` the server
 starts without push and logs `t3-push: host token unreadable`.
 
 ## Desktop app
@@ -110,8 +108,7 @@ The `gui` cap installs the desktop app (`desktop.enable`):
   nightly, the previous pin stays.
 - macOS: activation installs the fork's signed app at
   `/Applications/T3 Code (Nightly).app` when it is missing or not the fork's;
-  it then updates itself. Secrets upstream's app kept in the keychain are
-  entered again once.
+  it then updates itself.
 
 Wherever the server service runs, the app is only its client. Pair it once:
 run `t3-pair` and paste the link under Settings → Connections → Add

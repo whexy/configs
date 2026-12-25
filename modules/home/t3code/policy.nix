@@ -1,6 +1,6 @@
 # The managed policy the T3 Code server applies. No policy lives here: the
 # server's wrapper runs `t3code-policy resolve` at each start, which fetches
-# it from `policy.url`, checks it with the server's own binary, and keeps the
+# it from `flake.lib.t3.policy`, checks it with the server's own binary, and keeps the
 # last good copy for when the URL is unreachable. A timer runs
 # `t3code-policy update`, which restarts the server when the policy changes.
 {
@@ -37,40 +37,39 @@ let
   # set to a file that cannot exist means no policy at all.
   none = "${pkgs.emptyDirectory}/policy.json";
 
-  command = import ./policy-command.nix {
-    inherit
-      pkgs
-      lib
-      none
-      server
-      ;
-    inherit (cfg.policy) url;
-    t3 = lib.getExe' cfg.finalPackage "t3";
-    editorUrl = flake.lib.t3.policyEditor;
-    alertUrl = flake.lib.t3.alertWebhook;
+  command = pkgs.writeShellApplication {
+    name = "t3code-policy";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.flock
+      pkgs.gnugrep
+      pkgs.jq
+    ];
+    text = ''
+      t3=${lib.getExe' cfg.finalPackage "t3"}
+      no_policy=${none}
+      editor_url=${lib.escapeShellArg flake.lib.t3.policyEditor}
+      policy_url=${lib.escapeShellArg flake.lib.t3.policy}
+      alert_url=${lib.escapeShellArg flake.lib.t3.alertWebhook}
+      # Nix's curl knows no CA bundle on macOS or non-NixOS Linux.
+      export CURL_CA_BUNDLE=''${CURL_CA_BUNDLE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}
+      server_running() { ${server.running}; }
+      restart_server() { ${server.restart}; }
+    ''
+    + builtins.readFile ./policy.sh;
   };
 in
 {
-  options.dotfiles.t3code.policy = {
-    url = lib.mkOption {
-      type = lib.types.str;
-      default = "https://t3-policy.clusters.work/dotfiles.json";
-      description = ''
-        The managed policy this host's T3 Code server follows. The server
-        fetches it at each start; a timer checks it every 10 minutes and
-        restarts the server when it changes.
-      '';
+  options.dotfiles.t3code.policy.resolver = lib.mkOption {
+    type = lib.types.attrsOf lib.types.str;
+    internal = true;
+    readOnly = true;
+    default = {
+      command = lib.getExe command;
+      inherit none;
     };
-    resolver = lib.mkOption {
-      type = lib.types.attrsOf lib.types.str;
-      internal = true;
-      readOnly = true;
-      default = {
-        command = lib.getExe command;
-        inherit none;
-      };
-      description = "The policy command the server's wrapper and updater run, and the path that means no policy.";
-    };
+    description = "The policy command the server's wrapper and updater run, and the path that means no policy.";
   };
 
   config = lib.mkIf (cfg.enable && cfg.server.enable) {

@@ -2,8 +2,9 @@
 # the desktop app, the t3-pair helper, the t3-mesh links between servers, and
 # the SSH device host.
 #
-# This file declares the options and installs the package; each part has its
-# own file beside it.
+# This file declares the options and installs the package, the t3-pair helper
+# and the device host's Node.js; the server, the desktop app, the mesh and the
+# policy each have a file beside it.
 args@{
   config,
   lib,
@@ -15,6 +16,12 @@ let
   cfg = config.dotfiles.t3code;
 
   privacy = import ./privacy.nix { inherit lib pkgs; };
+
+  # The server package contains only T3's server runtime. Provider CLIs
+  # remain on the Home Manager profile PATH with their existing wrappers.
+  server =
+    perSystem.self.t3code-fork
+      or (throw "dotfiles.t3code: whexy/t3code builds no T3 server for ${pkgs.stdenv.hostPlatform.system}");
 in
 {
   imports = [
@@ -26,21 +33,11 @@ in
 
   options.dotfiles.t3code = {
     enable = lib.mkEnableOption "T3 Code, the web GUI for coding agents";
-    package = lib.mkOption {
-      type = lib.types.package;
-      # The server package contains only T3's server runtime. Provider CLIs
-      # remain on the Home Manager profile PATH with their existing wrappers.
-      default =
-        perSystem.self.t3code-fork
-          or (throw "dotfiles.t3code: whexy/t3code builds no T3 server for ${pkgs.stdenv.hostPlatform.system}");
-      defaultText = lib.literalExpression "perSystem.self.t3code-fork";
-      description = "T3 Code package.";
-    };
     finalPackage = lib.mkOption {
       type = lib.types.package;
       internal = true;
       readOnly = true;
-      default = privacy.wrap cfg.package;
+      default = privacy.wrap server;
       description = "The package with the privacy environment bound to its programs; what the home installs and runs.";
     };
     server = {
@@ -75,28 +72,6 @@ in
           its clients as its tailnet route.
         '';
       };
-      push.enable = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = ''
-          Whether the server publishes agent activity to the fork's t3-push
-          relay at `https://t3-push.clusters.work`, which sends the fork iOS
-          app's notifications and Live Activity. The host reads the shared
-          `t3-push-host-token` secret.
-        '';
-      };
-    };
-    deviceHost.enable = lib.mkOption {
-      type = lib.types.bool;
-      # A Mac that manages Xcode has the simulators other T3 servers drive.
-      default = args.osConfig.dotfiles.tooling.xcodes.enable or false;
-      defaultText = lib.literalExpression "osConfig.dotfiles.tooling.xcodes.enable or false";
-      description = ''
-        Whether this machine serves as a T3 Code SSH device host, whose iOS
-        simulators other T3 servers drive over SSH. Their probe and device
-        tools run `node` from the non-interactive SSH PATH, so this puts
-        Node.js on the profile.
-      '';
     };
     pair.enable = lib.mkEnableOption "the t3-pair helper, which mints pairing URLs for T3 Code servers";
     desktop.enable = lib.mkEnableOption ''
@@ -111,8 +86,11 @@ in
       cfg.finalPackage
     ]
     ++ lib.optional cfg.pair.enable perSystem.self.t3-pair
-    # pkgs.nodejs rather than a pinned major: editor.javascript installs it
-    # too, and two different nodes would collide in the profile.
-    ++ lib.optional cfg.deviceHost.enable pkgs.nodejs;
+    # A Mac that manages Xcode has the iOS simulators other T3 servers drive
+    # over SSH: their probe and device tools run `node` from the
+    # non-interactive SSH PATH. pkgs.nodejs rather than a pinned major:
+    # editor.javascript installs it too, and two different nodes would collide
+    # in the profile.
+    ++ lib.optional (args.osConfig.dotfiles.tooling.xcodes.enable or false) pkgs.nodejs;
   };
 }

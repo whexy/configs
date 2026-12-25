@@ -9,25 +9,23 @@
   tailnetPort,
   t3,
   # The policy command that picks the managed policy at each start and
-  # restarts the server when it changes (dotfiles.t3code.policy.resolver),
-  # or null for none.
-  policy ? null,
+  # restarts the server when it changes (dotfiles.t3code.policy.resolver).
+  policy,
   # The server's public origin, which it builds webhook URLs on, or null for none.
-  publicUrl ? null,
+  publicUrl,
   # The server's tailnet origin when something other than Tailscale Serve
   # publishes it, which the server reports to clients; null for none.
-  tailnetUrl ? null,
+  tailnetUrl,
   profileDirectory,
   homeDirectory,
   # Where the wrapper's resolve keeps status.json, given to the updater too.
   stateHome,
   gitConfig,
-  # The t3-push host token's decrypted path, or null to publish nowhere. Home
-  # Manager's agenix path holds a variable the shell expands at start.
-  pushTokenPath ? null,
+  # The t3-push host token's decrypted path, which holds a variable the shell
+  # expands at start.
+  pushTokenPath,
 }:
 let
-  names = import ./units.nix;
   userService = import ../../../lib/user-service.nix { inherit lib isDarwin homeDirectory; };
 
   # Service managers start with a bare environment; source the same session
@@ -52,10 +50,9 @@ let
     cd ${lib.escapeShellArg homeDirectory}
   '';
 
-  # The server reads its policy only at startup, and with the path unset it
-  # would look for the machine's own. Whatever the resolver does, the server
-  # starts, with no policy if none was checked.
-  applyPolicy = lib.optionalString (policy != null) ''
+  # The server reads its policy only at startup. Whatever the resolver does,
+  # the server starts, with no policy if none was checked.
+  applyPolicy = ''
     if ! T3CODE_DEV_MANAGED_POLICY_PATH=$(${lib.getExe' pkgs.coreutils "timeout"} 120 ${policy.command} resolve) ||
       [ -z "$T3CODE_DEV_MANAGED_POLICY_PATH" ]; then
       echo "t3code-policy: state=none sha= http=none err=resolver failed; status.json is stale" >&2
@@ -65,13 +62,12 @@ let
   '';
 
   # A missing or unreadable token starts the server without push.
-  applyPush = lib.optionalString (pushTokenPath != null) ''
+  applyPush = ''
     if T3CODE_PUSH_TOKEN=$(${lib.getExe' pkgs.coreutils "cat"} "${pushTokenPath}" 2>/dev/null) &&
       [ -n "$T3CODE_PUSH_TOKEN" ]; then
       export T3CODE_PUSH_URL=https://t3-push.clusters.work T3CODE_PUSH_TOKEN
     else
       echo "t3-push: host token unreadable; publishing nowhere" >&2
-      unset T3CODE_PUSH_TOKEN
     fi
   '';
 
@@ -100,8 +96,6 @@ let
           pkgs.jq
         ]
       }:"$PATH"
-    ''
-    + ''
       backend=http://127.0.0.1:${toString port}
       serve_port=${toString tailnetPort}
     ''
@@ -109,21 +103,12 @@ let
   );
 in
 userService.units (
-  lib.optionalAttrs cfg.server.enable {
-    ${names.server} = {
+  {
+    ${(import ./units.nix).server} = {
       description = "T3 Code server";
       argv = [ "${serve}" ];
     };
-  }
-  // lib.optionalAttrs (cfg.server.enable && cfg.server.tailnet.enable) {
-    ${names.tailnet} = {
-      description = "T3 Code Tailscale route";
-      argv = [ "${tailnet}" ];
-      stopTimeout = 30;
-    };
-  }
-  // lib.optionalAttrs (cfg.server.enable && policy != null) {
-    ${names.policyUpdate} = {
+    t3code-policy-update = {
       description = "Restart the T3 Code server when its policy changes";
       argv = [
         policy.command
@@ -135,6 +120,13 @@ userService.units (
         seconds = 600;
         description = "Check the T3 Code policy for changes";
       };
+    };
+  }
+  // lib.optionalAttrs cfg.server.tailnet.enable {
+    t3code-tailnet = {
+      description = "T3 Code Tailscale route";
+      argv = [ "${tailnet}" ];
+      stopTimeout = 30;
     };
   }
 )

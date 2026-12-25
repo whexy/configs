@@ -1,6 +1,5 @@
-# t3-mesh links every T3 Code server in flake.lib.t3.mesh to every other one
-# and renews each link before its 30-day session runs out. One host runs it
-# weekly and reaches the others over Tailscale SSH.
+# t3-mesh, which reaches the other servers over Tailscale SSH. A link's session
+# runs out after 30 days.
 {
   config,
   lib,
@@ -31,8 +30,6 @@ let
       ${urls "tailnet_url" (host: "https://${flake.lib.tailnetHost host}:${toString tailnetPort}")}
       ${urls "public_url" (host: "https://${flake.lib.publicHost "t3" host}")}
       alert_url=${lib.escapeShellArg flake.lib.t3.alertWebhook}
-      # Nix's curl knows no CA bundle on macOS or non-NixOS Linux.
-      export CURL_CA_BUNDLE=''${CURL_CA_BUNDLE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}
     ''
     + builtins.readFile ./mesh.sh;
   };

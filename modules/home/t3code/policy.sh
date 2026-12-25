@@ -1,11 +1,13 @@
-# The preamble from policy-command.nix sets t3, no_policy, policy_url,
+# The preamble from policy.nix sets t3, no_policy, policy_url,
 # alert_url and editor_url, and defines server_running and restart_server.
 
 state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/t3code-policy
 last_good=$state_dir/policy.json
 status_file=$state_dir/status.json
-lock_wait=${T3CODE_POLICY_LOCK_WAIT:-60}
+lock_wait=60
 check_timeout=20
+
+sha_of() { sha256sum "$1" | cut -d ' ' -f 1; }
 
 log() { printf 't3code-policy: %s\n' "$*" >&2; }
 
@@ -110,15 +112,14 @@ resolve() {
     applied=$no_policy
     if [ -e "$last_good" ] && check "$last_good"; then
       applied=$last_good
-      sha=$(sha256sum "$last_good")
-      sha=${sha%% *}
+      sha=$(sha_of "$last_good")
     fi
     log "state=locked sha=${sha:0:12} http=none err=status.json is locked; loaded the last good copy without updating it"
     printf '%s\n' "$applied"
     return 0
   fi
-  previous=$(jq -r '.state // ""' "$status_file" 2>/dev/null) || previous=
-  last_success=$(jq -r '.last_success_at // ""' "$status_file" 2>/dev/null) || last_success=
+  previous=$(status_field .state)
+  last_success=$(status_field .last_success_at)
   candidate=$(mktemp "$state_dir/.candidate.XXXXXX")
   # shellcheck disable=SC2064
   trap "rm -f '$candidate'" EXIT
@@ -156,8 +157,7 @@ resolve() {
     applied=$no_policy
   else
     applied=$last_good
-    sha=$(sha256sum "$last_good")
-    sha=${sha%% *}
+    sha=$(sha_of "$last_good")
   fi
 
   # shellcheck disable=SC2016 # a jq program
@@ -165,7 +165,7 @@ resolve() {
     --arg http "$http_status" --arg error "$error" --arg version "$("$t3" --version 2>/dev/null)" --arg at "$(now)" \
     'def blank: if . == "" then null else . end;
      {state: $state, applied_sha256: ($sha | blank), last_success_at: ($last_success | blank),
-      http_status: ($http | tonumber? // null | if . == 0 then null else . end), error: ($error | blank),
+      http_status: ($http | tonumber? // null), error: ($error | blank),
       checked_with: ($version | blank), checked_at: $at}
      + (if .update then {update} else {} end)'
 
@@ -223,8 +223,7 @@ update() {
       sha=$applied
       ;;
     200)
-      sha=$(sha256sum "$candidate")
-      sha=${sha%% *}
+      sha=$(sha_of "$candidate")
       if [ "$sha" = "$applied" ]; then
         result=unchanged
       elif [ "$sha" = "$previous_sha" ] && [ "$previous_result" = invalid ]; then
