@@ -44,7 +44,7 @@ iphone-wda launch iphone-17-pro
 
 1. On the phone, turn on Developer Mode and Settings → Developer → Enable UI
    Automation, install Tailscale, and pair it with a Mac in Xcode. Let the
-   agent hosts reach it on TCP 8100 in the tailnet ACL.
+   agent hosts reach it on TCP 8100 and 9100 in the tailnet ACL.
 2. Add it to [`phones.nix`](phones.nix) (`iphone-wda devices` on the Mac shows
    its device name) and switch.
 3. In a terminal on that Mac, not over SSH (SSH sessions cannot sign), run:
