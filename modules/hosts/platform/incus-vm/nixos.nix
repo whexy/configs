@@ -77,7 +77,7 @@ in
 
     # Read once at agent startup; applies after incus-agent restart or reboot.
     environment.etc."incus-agent.yml".text = ''
-      # Managed by NixOS via dotfiles.platform.incusVm.agent.features.
+      # Managed by NixOS (dotfiles.platform.incusVm).
       features:
       ${lib.concatMapAttrsStringSep "\n" (
         name: value: "  ${name}: ${lib.boolToString value}"
