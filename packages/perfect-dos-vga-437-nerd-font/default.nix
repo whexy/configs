@@ -11,10 +11,7 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
     hash = "sha256-vhp790fgXiZp4pwWBZBTNabke0DOtM/bUHM/Q+y65ps=";
   };
 
-  nativeBuildInputs = [
-    pkgs.fontforge
-    pkgs.nerd-font-patcher
-  ];
+  nativeBuildInputs = [ pkgs.nerd-font-patcher ];
 
   buildPhase = ''
     runHook preBuild
