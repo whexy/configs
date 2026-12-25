@@ -19,8 +19,7 @@ def load(path: Path) -> configparser.ConfigParser:
     parser = configparser.ConfigParser(interpolation=None, delimiters=("=",), strict=False)
     # Qt's keys are case-sensitive.
     parser.optionxform = str  # type: ignore[assignment, method-assign]
-    if path.exists():
-        parser.read(path, encoding="utf-8")
+    parser.read(path, encoding="utf-8")
     return parser
 
 

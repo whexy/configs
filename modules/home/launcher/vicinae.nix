@@ -1,6 +1,5 @@
 # Vicinae: native command palette (app search, clipboard history, emoji,
-# calculator, window switcher) replacing the fuzzel launcher and the
-# cliphist clipboard picker.
+# calculator, window switcher).
 #
 # The daemon holds the search index and the clipboard history, so it runs as a
 # session service; the niri binds in wm/niri.nix only send IPC commands to it.
@@ -21,10 +20,7 @@ in
   config = lib.mkIf (cfg.vicinae.enable && pkgs.stdenv.hostPlatform.isLinux) {
     programs.vicinae = {
       enable = true;
-      systemd = {
-        enable = true;
-        target = "graphical-session.target";
-      };
+      systemd.enable = true;
 
       settings = {
         # Theme ids are the file stems of the .toml themes bundled in the
@@ -34,11 +30,6 @@ in
           dark.name = "dracula";
           light.name = "alucard";
         };
-
-        # Root search only lists apps, commands and clipboard entries. The
-        # file index is still reachable through the dedicated file search
-        # command, without paying for an index query on every keystroke.
-        search_files_in_root = false;
       };
 
       # Dracula's official light variant, which Vicinae does not bundle.

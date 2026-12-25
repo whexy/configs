@@ -1,4 +1,3 @@
-# Clipboard group: clipboard history.
 { lib, ... }:
 {
   options.dotfiles.clipboard = {

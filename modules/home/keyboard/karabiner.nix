@@ -13,10 +13,9 @@ args@{
 }:
 let
   osConfig = args.osConfig or null;
-  cfg = config.dotfiles.keyboard;
 in
 {
-  config = lib.mkIf cfg.karabiner.enable (
+  config = lib.mkIf (osConfig.dotfiles.keyboard.karabiner.enable or false) (
     let
       keyboards = osConfig.dotfiles.hardware.keyboards or [ ];
       configFile = "${config.xdg.configHome}/karabiner/karabiner.json";
@@ -41,7 +40,6 @@ in
               complex_modifications = {
                 parameters = {
                   "basic.to_if_alone_timeout_milliseconds" = 200;
-                  "basic.to_if_held_down_threshold_milliseconds" = 200;
                 };
                 rules = [
                   {

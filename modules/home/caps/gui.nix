@@ -1,8 +1,6 @@
-# Integrated homes follow the system switches for apps installed by Homebrew.
-args@{ pkgs, lib, ... }:
+{ pkgs, lib, ... }:
 let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
-  standalone = (args.osConfig or null) == null;
 in
 {
   dotfiles = {
@@ -14,7 +12,6 @@ in
       renpho.enable = lib.mkDefault true;
       sketchybar.enable = lib.mkDefault isDarwin;
     };
-    editor.neovide.enable = lib.mkIf standalone (lib.mkDefault true);
     editor.vscode.enable = lib.mkDefault true;
     clipboard.history.enable = lib.mkDefault true;
     desktop = {
@@ -32,7 +29,5 @@ in
     wm.niri.enable = lib.mkDefault (!isDarwin);
     wm.darwin.enable = lib.mkDefault isDarwin;
     launcher.vicinae.enable = lib.mkDefault (!isDarwin);
-    launcher.alfred.enable = lib.mkIf standalone (lib.mkDefault isDarwin);
-    snipaste.enable = lib.mkIf standalone (lib.mkDefault isDarwin);
   };
 }

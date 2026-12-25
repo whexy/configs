@@ -2,23 +2,21 @@
 # are in the Neovim config (nvim/lua/dotfiles/neovide.lua), since Neovide
 # also attaches to Neovim on other machines.
 args@{
-  config,
   lib,
   pkgs,
   ...
 }:
 let
   osConfig = args.osConfig or null;
-  cfg = config.dotfiles.editor;
   style = import ../terminal/style.nix;
   macbookScreen = osConfig.dotfiles.hardware.display.macbookScreen or false;
 in
 {
-  config = lib.mkIf cfg.neovide.enable {
+  config = lib.mkIf (osConfig.dotfiles.editor.neovide.enable or false) {
     programs.neovide = {
       enable = true;
       # The system editor group installs the app as a Homebrew cask.
-      package = lib.mkIf (osConfig != null && pkgs.stdenv.hostPlatform.isDarwin) null;
+      package = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin null;
       settings = {
         font = {
           normal = [ style.font ];

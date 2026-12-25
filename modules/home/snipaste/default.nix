@@ -5,8 +5,6 @@ args@{
   ...
 }:
 let
-  cfg = config.dotfiles.snipaste;
-  inherit (lib) types;
   configFile = "${config.home.homeDirectory}/.snipaste/config.ini";
   narrowNoBreakSpace = builtins.fromJSON ''" "'';
 
@@ -14,60 +12,32 @@ let
   # or an outer space.
   qtValue =
     value:
-    if builtins.isBool value then
-      lib.boolToString value
-    else if builtins.isInt value then
+    if builtins.isInt value then
       toString value
     else if builtins.match ''(.*[,;="\\].*|[[:space:]].*|.*[[:space:]])'' value != null then
       ''"${lib.escape [ "\\" "\"" ] value}"''
     else
       value;
 
+  settings = {
+    # Hyper+A, as Snipaste's hotkey editor records it: Qt's code for A with
+    # all four modifiers, then the modifiers alone.
+    Hotkey.snip = "503316545, 503316480";
+    # Enter quick-saves the snip: Snipaste's output flag for Quick Save
+    # (copying is 4, pinning 16).
+    Snip.enter_key_output = 512;
+    # Named as macOS names a screenshot in en_US, e.g.
+    # "Screenshot 2026-11-28 at 9.08.55 PM.png" with a narrow no-break
+    # space before PM.
+    Output.quick_save_path = "${config.home.homeDirectory}/Downloads/Screenshot $yyyy-MM-dd 'at' h.mm.ss${narrowNoBreakSpace}AP$.png";
+  };
   settingsFile = pkgs.writeText "snipaste-settings.json" (
-    builtins.toJSON (lib.mapAttrs (_: lib.mapAttrs (_: qtValue)) cfg.settings)
+    builtins.toJSON (lib.mapAttrs (_: lib.mapAttrs (_: qtValue)) settings)
   );
   merge = "${pkgs.python3.interpreter} -I ${./merge-ini.py}";
 in
 {
-  options.dotfiles.snipaste = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = args.osConfig.dotfiles.snipaste.enable or false;
-      defaultText = lib.literalExpression "osConfig.dotfiles.snipaste.enable or false";
-      description = "Whether to enable Snipaste's settings (macOS).";
-    };
-    settings = lib.mkOption {
-      type = types.attrsOf (
-        types.attrsOf (
-          types.oneOf [
-            types.bool
-            types.int
-            types.str
-          ]
-        )
-      );
-      default = { };
-      description = ''
-        Keys to set in Snipaste's config.ini, by section. Keys not named here
-        keep the value Snipaste stores.
-      '';
-    };
-  };
-
-  config = lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isDarwin) {
-    dotfiles.snipaste.settings = lib.mapAttrs (_: lib.mapAttrs (_: lib.mkDefault)) {
-      # Hyper+A, as Snipaste's hotkey editor records it: Qt's code for A with
-      # all four modifiers, then the modifiers alone.
-      Hotkey.snip = "503316545, 503316480";
-      # Enter quick-saves the snip: Snipaste's output flag for Quick Save
-      # (copying is 4, pinning 16).
-      Snip.enter_key_output = 512;
-      # Named as macOS names a screenshot in en_US, e.g.
-      # "Screenshot 2026-11-28 at 9.08.55 PM.png" with a narrow no-break
-      # space before PM.
-      Output.quick_save_path = "${config.home.homeDirectory}/Downloads/Screenshot $yyyy-MM-dd 'at' h.mm.ss${narrowNoBreakSpace}AP$.png";
-    };
-
+  config = lib.mkIf (args.osConfig.dotfiles.snipaste.enable or false) {
     # Snipaste reads config.ini only when it starts, so a running Snipaste
     # quits before the file changes and starts again after.
     home.activation.snipasteConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
