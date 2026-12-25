@@ -1,7 +1,6 @@
 -- Draws the view model (model.lua) into a Rex terminal frame.
 --
--- This is the only module that knows about cells and rex.tui. A renderer for
--- native graphical blocks would take the same view model and replace it.
+-- This is the only module that knows about cells and rex.tui.
 local M = {}
 
 local style = rex.tui.style
@@ -26,7 +25,7 @@ local function cached(fg, bg, bold)
 	local key = tostring(fg) .. "|" .. tostring(bg) .. "|" .. tostring(bold)
 	local s = styles[key]
 	if not s then
-		s = style({ fg = fg, bg = bg, bold = bold or nil })
+		s = style({ fg = fg, bg = bg, bold = bold })
 		styles[key] = s
 	end
 	return s
@@ -34,19 +33,15 @@ end
 
 local dim = cached(PALETTE.dim)
 
-local function state_color(state, accent)
-	return PALETTE[state] or accent
-end
-
 -- Spans for a bar `width` cells wide, filled to `fraction` with ⅛-cell
 -- steps. `pace` (0..1) puts a marker where the fill would end if the quota
 -- were spent evenly across the window: fill past the marker means headroom,
 -- fill short of it means burning faster than time passes.
 function M.bar_cells(width, fraction, pace)
-	local units = math.floor(width * 8 * math.max(0, math.min(1, fraction)) + 0.5)
+	local units = math.floor(width * 8 * fraction + 0.5)
 	local marker
 	if pace then
-		marker = math.min(width - 1, math.floor(width * math.max(0, math.min(1, pace))))
+		marker = math.min(width - 1, math.floor(width * pace))
 	end
 	local cells = {}
 	for i = 0, width - 1 do
@@ -91,7 +86,7 @@ end
 local function draw_logo(frame, x, y, mask, color)
 	local ink = cached(color)
 	for row = 1, #mask, 2 do
-		local top, bottom = mask[row], mask[row + 1] or ""
+		local top, bottom = mask[row], mask[row + 1]
 		local cells = {}
 		for col = 1, #top do
 			local t, b = top:sub(col, col) == "#", bottom:sub(col, col) == "#"
@@ -139,7 +134,7 @@ end
 local TAIL = 22
 
 local function draw_window(frame, x, y, width, labels, window, accent)
-	local color = state_color(window.state, accent)
+	local color = PALETTE[window.state] or accent
 	local bar_width = width - labels - 1 - TAIL
 	local spans = { dim(rex.text.pad(rex.text.truncate(window.label, labels), labels) .. " ") }
 	if bar_width >= 6 then

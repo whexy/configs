@@ -35,8 +35,7 @@ local function read_json(path)
 	local text = file:read("*a")
 	file:close()
 	-- The fixture is plain JSON; a few rewrites make it a Lua table literal.
-	text = text:gsub('"([^"]-)"%s*:', '["%1"]='):gsub("%[", "{"):gsub("%]", "}")
-	text = text:gsub('{"([^"]-)"}=', '["%1"]='):gsub("null", "nil")
+	text = text:gsub("%[", "{"):gsub("%]", "}"):gsub('"([^"]-)"%s*:', '["%1"]='):gsub("null", "nil")
 	return assert(loadstring("return " .. text))()
 end
 
@@ -60,7 +59,7 @@ test("window labels", function()
 	eq(model.window_label("90-minute"), "90m")
 end)
 
-test("countdowns match summary.jq", function()
+test("countdowns", function()
 	eq(model.countdown(nil), "—")
 	eq(model.countdown(-5), "now")
 	eq(model.countdown(3 * 3600 + 7 * 60 + 59), "3:07")
@@ -80,10 +79,7 @@ test("fixture: windows sorted by span, pace from reset time", function()
 	eq(claude.windows[1].countdown, "4:51")
 	-- 4h51m of a 5h window left: 9 minutes, 3%, gone.
 	eq(string.format("%.2f", claude.windows[1].elapsed), "0.03")
-	eq(claude.state, "ok")
 	eq(codex.windows[2].remaining, 66)
-	eq(codex.remaining, 66, "binding window")
-	eq(view.updated_at, now)
 end)
 
 test("best account is the one with the most headroom", function()
@@ -92,13 +88,20 @@ test("best account is the one with the most headroom", function()
 			{
 				provider = "codex",
 				accounts = {
-					{ name = "a", plan = "Plus", meters = { { label = "weekly", pct = 90, reset_in = 60 } } },
+					{
+						name = "a",
+						plan = "Plus",
+						meters = {
+							{ label = "weekly", percent = 90, reset_in = 60 },
+							{ label = "5-hour", percent = 5 },
+						},
+					},
 					{
 						name = "b",
 						plan = "Pro",
 						meters = {
-							{ label = "weekly", pct = 30, reset_in = 60 },
-							{ label = "review", pct = 99 },
+							{ label = "weekly", percent = 60, reset_in = 60 },
+							{ label = "review", percent = 99 },
 						},
 					},
 					{ name = "c", error = "token expired", meters = {} },
@@ -107,11 +110,11 @@ test("best account is the one with the most headroom", function()
 		},
 	}
 	local codex = model.build(doc, SPECS, 0).providers[2]
-	eq(codex.account, "b")
+	eq(codex.plan, "Pro")
 	eq(codex.accounts, 2)
 	eq(#codex.windows, 1, "review pool left out")
-	eq(codex.state, "ok")
-	eq(codex.windows[1].reset_in, 60, "reset_in used without reset_at")
+	eq(codex.windows[1].state, "warning")
+	eq(codex.windows[1].countdown, "0:01", "reset_in used without reset_at")
 end)
 
 test("states and errors", function()
@@ -120,7 +123,6 @@ test("states and errors", function()
 	eq(model.state(51), "ok")
 	local doc = { providers = { { provider = "claude", accounts = { { name = "x", error = "401", meters = {} } } } } }
 	local view = model.build(doc, SPECS, 0)
-	eq(view.providers[1].state, "error")
 	eq(view.providers[1].error, "x: 401")
 	eq(view.providers[2].error, "not in the quota report")
 	eq(#model.build(nil, SPECS, 0).providers, 2, "no document yet")
@@ -136,6 +138,7 @@ test("bar cells: eighths and pace marker", function()
 	-- 5.5 cells filled: five full, one half, marker over the fill at cell 4.
 	eq(table.concat(glyphs), "   │ ▌    ")
 	eq(cells[4].bg, "fill", "marker over fill")
+	eq(cells[5].bg, "fill")
 	eq(cells[7].bg, "track")
 	eq(tui.bar_cells(10, 0.2, 1)[10].glyph, "│", "marker stays inside the bar")
 	eq(tui.bar_cells(10, 0.2, 0.9)[10].bg, "track", "marker over the track")

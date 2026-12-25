@@ -20,9 +20,7 @@ THRESHOLD = 0.4
 
 def mask(path: Path) -> list[str]:
     image = Image.open(path).convert("RGBA")
-    bbox = image.getchannel("A").getbbox()
-    if bbox:
-        image = image.crop(bbox)
+    image = image.crop(image.getchannel("A").getbbox())
     # Pad to a square so wide marks are not stretched to fill the grid.
     side = max(image.size)
     square = Image.new("RGBA", (side, side))

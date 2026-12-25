@@ -2,7 +2,7 @@
 -- the focused pane.
 --
 --   require("ai-quota.action")
---   rex.bind("cmd+shift+u", "ai_quota")
+--   rex.bind("shift+cmd+a", "ai_quota")
 --
 -- The action runs on the client's server (the app's own on macOS) but creates
 -- the block on the server that owns the session. A server without this

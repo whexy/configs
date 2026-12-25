@@ -53,10 +53,8 @@ end
 -- "5-hour" -> "5h", "weekly fable" -> "Weekly fable", "90-minute" -> "90m".
 function M.window_label(label)
 	local lower = label:lower()
-	for name in pairs(SPANS) do
-		if lower == name then
-			return name:sub(1, 1):upper() .. name:sub(2)
-		end
+	if SPANS[lower] then
+		return lower:sub(1, 1):upper() .. lower:sub(2)
 	end
 	if lower:match("^weekly ") then
 		return "Weekly " .. label:sub(8)
@@ -73,7 +71,7 @@ function M.window_label(label)
 	return label
 end
 
--- Matches summary.jq: "h:mm" under 48 hours, then "Nd Hh".
+-- "h:mm" under 48 hours, then "Nd Hh".
 function M.countdown(seconds)
 	if seconds == nil then
 		return "—"
@@ -81,7 +79,6 @@ function M.countdown(seconds)
 	if seconds <= 0 then
 		return "now"
 	end
-	seconds = math.floor(seconds)
 	local hours = math.floor(seconds / 3600)
 	if hours >= 48 then
 		return string.format("%dd %dh", math.floor(hours / 24), hours % 24)
@@ -99,7 +96,7 @@ function M.state(remaining)
 end
 
 local function used(meter)
-	return meter.pct or meter.percent or 0
+	return meter.percent or 0
 end
 
 -- The code-review pool never blocks normal work, so it is left out.
@@ -125,13 +122,11 @@ local function window(meter, now)
 	return {
 		label = M.window_label(meter.label),
 		remaining = remaining,
-		reset_in = reset_in,
 		countdown = M.countdown(reset_in),
 		-- Share of the window already gone; at an even pace, remaining quota
 		-- would be 1 - elapsed.
 		elapsed = elapsed,
 		state = M.state(remaining),
-		span = length,
 	}
 end
 
@@ -145,7 +140,7 @@ end
 local function provider_view(spec, record, now)
 	local view = { id = spec.id, title = spec.title, accent = spec.accent, windows = {} }
 	if not record then
-		view.state, view.error = "error", "not in the quota report"
+		view.error = "not in the quota report"
 		return view
 	end
 
@@ -169,7 +164,7 @@ local function provider_view(spec, record, now)
 	end
 
 	if not best then
-		view.state, view.error = "error", first_error or "no usable coding-quota windows"
+		view.error = first_error or "no usable coding-quota windows"
 		return view
 	end
 
@@ -179,15 +174,12 @@ local function provider_view(spec, record, now)
 		view.windows[#view.windows + 1] = window(meter, now)
 	end
 	view.plan = best.plan
-	view.account = best.name
 	view.accounts = healthy
-	view.remaining = math.max(0, 100 - best_binding)
-	view.state = M.state(view.remaining)
 	return view
 end
 
 -- doc: the decoded API document, or nil. specs: the providers to show, as
--- { id, title, accent, aliases? }. now: seconds since the epoch.
+-- { id, title, accent }. now: seconds since the epoch.
 function M.build(doc, specs, now)
 	local records = {}
 	for _, record in ipairs(doc and doc.providers or {}) do
@@ -195,13 +187,9 @@ function M.build(doc, specs, now)
 	end
 	local providers = {}
 	for _, spec in ipairs(specs) do
-		local record = records[spec.id]
-		for _, alias in ipairs(spec.aliases or {}) do
-			record = record or records[alias]
-		end
-		providers[#providers + 1] = provider_view(spec, record, now)
+		providers[#providers + 1] = provider_view(spec, records[spec.id], now)
 	end
-	return { updated_at = doc and M.parse_time(doc.updated_at), providers = providers }
+	return { providers = providers }
 end
 
 return M

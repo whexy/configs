@@ -20,13 +20,13 @@ local source = require("aiquota.source")
 local tui = require("aiquota.render.tui")
 local logos = require("aiquota.logos")
 
-local settings = rex.settings or {}
+local settings = rex.settings
 local FETCH = {
-	curl = settings.curl or "curl",
-	url = assert(settings.api_url, "ai-quota: settings.api_url is required"),
-	interval = tonumber(settings.interval) or 30,
+	curl = settings.curl,
+	url = settings.api_url,
+	interval = settings.interval,
 }
-local PROVIDERS = settings.providers or {}
+local PROVIDERS = settings.providers
 
 local function refresh(block, force)
 	if source.refresh(FETCH, force) then

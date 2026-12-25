@@ -22,8 +22,7 @@ window runs dry before it resets.
 - `plugin/init.lua` declares the block type; `plugin/action.lua` the action.
 - `plugin/lib/aiquota/source.lua` fetches the report, the only I/O.
 - `plugin/lib/aiquota/model.lua` builds the view model. Pure Lua.
-- `plugin/lib/aiquota/render/tui.lua` draws it in a terminal frame. A native
-  graphical block would replace only this file.
+- `plugin/lib/aiquota/render/tui.lua` draws it in a terminal frame.
 - `logos.lua` is generated at build time by `gen-logos.py`.
 
 `tests.lua` runs in the build. Locally, from this folder:
@@ -33,10 +32,12 @@ window runs dry before it resets.
 To try a change without switching, link `plugin` as `~/.config/rex/ai-quota`
 (with `logos.lua` from a build) and run `rex config reload`.
 
-## Rex Lua block API (server 1.1.0-preview.2, API revision 64)
+## Rex Lua block API (server 1.1.0-preview.4, API revision 69)
 
 Undocumented upstream. Everything here comes from probing a running server
-and reading error messages; re-check it after each Rex upgrade. Showing a
+and reading error messages; re-check it after each Rex upgrade. The
+`rex.block_type` and frame sections were last checked on 1.1.0-preview.2.
+Showing a
 plugin block needs Rex for Mac 1.0.2-preview.1 or later; 1.0.1 shows the
 pane as unsupported and never asks the plugin to draw.
 
@@ -65,17 +66,19 @@ In the server's init.lua (on Linux, `~/.config/rex/init.lua`):
 ### Globals in a plugin
 
 `rex`: action, after, bind, bindings, block, block_type, call, client, every,
-exec, invoke, json, layout, lock, log, mode, modes, on, server, servers,
-session, settings, sleep, text, time, time_left, tui, unbind. There is no
-`rex.fs` here (only `rex do` scripts have it); plain `io` works.
+exec, fs, invoke, json, layout, lock, log, mode, modes, on, profile, server,
+servers, session, settings, sleep, text, time, time_left, tui, unbind. Plain
+`io` works too.
 
 - `rex.exec{argv}` runs a program and waits: `{ ok, code, stdout, stderr }`.
   A string instead of a table is an error.
 - `rex.exec.start{argv}` returns a handle with `:wait()` (same result),
   `:kill()` and `.pid`. `:wait()` suspends only the calling callback; it
   cannot be called inside `pcall`, a metamethod or an iterator.
-- `rex.time.now()` (float epoch seconds), `rex.time.parse(iso)`,
-  `rex.time.format(t)`.
+- `rex.time.now()` (float epoch seconds), `rex.time.monotonic()`,
+  `rex.time.parse(iso)`, `rex.time.format(t)`.
+- `rex.fs`: exists, home_dir, list, mkdir, read, realpath, remove, script_dir,
+  stat, symlink, write.
 - `rex.text.width`, `rex.text.pad(text, cells)`, `rex.text.truncate(text,
 cells)` (no ellipsis), `rex.text.truncate_left`, `rex.text.wrap`, all
   counting terminal cells.
