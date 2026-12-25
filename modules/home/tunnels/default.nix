@@ -77,7 +77,9 @@ in
               tunnel = lib.mkOption {
                 type = lib.types.str;
                 readOnly = true;
-                default = "${config.service}-${cfg.hostName}";
+                # Forced while assertions are collected, so a null hostName
+                # must reach the assertion below.
+                default = "${config.service}-${toString cfg.hostName}";
                 description = "Cloudflare tunnel name.";
               };
               hostname = lib.mkOption {
