@@ -926,11 +926,8 @@ def main():
                 )
                 return EXIT_NOKEY
             if args.backend == "wetype" and not backend["url"]:
-                raise ApiError(
-                    "no route to the WeType API: the tailnet relay does not hold its "
-                    "forward (run `tailnet-relay-check` on it to see why), or pass "
-                    "--backend whisper"
-                )
+                reason = os.environ.get("WETYPE_ASR_NO_ROUTE") or "WETYPE_ASR_URL is empty"
+                raise ApiError(f"no route to the WeType API: {reason}; or pass --backend whisper")
             if args.backend == "wetype":
                 eprint("sending the audio to WeType, Tencent's cloud ASR")
             elif sys.stderr.isatty() and not args.yes:

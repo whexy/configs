@@ -27,10 +27,10 @@ in
             ${lib.optionalString relay.enable ''
               # The token must not reach a listener another user put on the
               # forward's port; an empty URL tells transcribe there is no route.
-              if ${relay.checker} ${relay.forwards.wetype-asr.address} 2>/dev/null; then
+              if WETYPE_ASR_NO_ROUTE=$(${relay.checker} ${relay.forwards.wetype-asr.address} 2>&1); then
                 export WETYPE_ASR_URL=${relay.forwards.wetype-asr.url}/v1
               else
-                export WETYPE_ASR_URL=
+                export WETYPE_ASR_URL= WETYPE_ASR_NO_ROUTE
               fi
             ''}
             exec ${lib.getExe perSystem.self.transcribe} "$@"
@@ -40,7 +40,7 @@ in
         age.secrets.openai-api-key.file = ../../../../secrets/openai-api-key.age;
         # wetype-asr, the default backend.
         age.secrets.wetype-asr-transcribe-token.file = ../../../../secrets/wetype-asr-transcribe-token.age;
-        dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem flake; };
+        dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem; };
       }
       (lib.mkIf relay.enable {
         dotfiles.tailnetRelay.forwards.wetype-asr = {
