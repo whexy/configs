@@ -19,6 +19,7 @@
 
   dotfiles = {
     autoUpgrade.enable = true;
+    virtualization.docker.pruneImagesAfter = "336h";
     memory = {
       earlyoom.enable = true;
       zramSwap.enable = true;
