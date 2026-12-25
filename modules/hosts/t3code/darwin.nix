@@ -59,16 +59,9 @@ in
       mode = "0400";
     };
 
-    # The runner keeps the work folder it registered with in .runner, so a new
-    # workDir has to be written there before launchd restarts it.
+    # The work folder has to exist before launchd restarts the runner.
     system.activationScripts.launchd.text = lib.mkBefore ''
       install -d -o ${user} -g ${user} -m 0750 ${workDir}
-      runner=${stateDir}/.runner
-      if [ -f "$runner" ] && [ "$(${lib.getExe pkgs.jq} -r .workFolder "$runner")" != ${workDir} ]; then
-        ${lib.getExe pkgs.jq} --arg w ${workDir} '.workFolder = $w' "$runner" > "$runner.new"
-        chown ${user}:${user} "$runner.new"
-        mv "$runner.new" "$runner"
-      fi
     '';
 
     system.activationScripts.postActivation.text = ''
@@ -99,7 +92,6 @@ in
         uid = id;
         gid = id;
         home = stateDir;
-        createHome = false;
         shell = "/bin/bash";
         description = "GitHub Actions runner for whexy/t3code";
       };
@@ -113,14 +105,13 @@ in
 
     services.github-runners.${name} = {
       enable = true;
-      inherit name user workDir;
+      inherit user workDir;
       group = user;
       url = "https://github.com/whexy/t3code";
       tokenFile = config.age.secrets.github-runner-t3code.path;
       replace = true;
       extraLabels = [ "t3-testflight" ];
       extraPackages = with pkgs; [
-        config.nix.package
         cachix
         cargo
         rustc
