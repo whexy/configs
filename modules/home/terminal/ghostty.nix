@@ -1,4 +1,3 @@
-# Ghostty terminal configuration
 args@{
   pkgs,
   lib,
@@ -14,7 +13,6 @@ in
 {
   config = lib.mkIf cfg.ghostty.enable (
     let
-      ghostty-pkg = cfg.ghostty.package;
       macbookScreen = osConfig.dotfiles.hardware.display.macbookScreen or false;
 
       # Ghostty has no action to switch themes, and its built-in light/dark
@@ -30,15 +28,15 @@ in
       modernFont = style.font;
       nostalgiaFont = "Perfect DOS VGA 437 Nerd Font";
 
-      reloadGhostty = ''
-        if [ "$(uname)" = "Darwin" ]; then
-          if ! osascript -e 'tell application "System Events" to tell (first process whose bundle identifier is "com.mitchellh.ghostty") to keystroke "," using {command down, shift down}' 2>/dev/null; then
-            echo "press cmd+shift+, in Ghostty to apply the new mode" >&2
-          fi
+      reloadGhostty =
+        if isDarwin then
+          ''
+            if ! osascript -e 'tell application "System Events" to tell (first process whose bundle identifier is "com.mitchellh.ghostty") to keystroke "," using {command down, shift down}' 2>/dev/null; then
+              echo "press cmd+shift+, in Ghostty to apply the new mode" >&2
+            fi
+          ''
         else
-          systemctl reload --user app-com.mitchellh.ghostty.service
-        fi
-      '';
+          "systemctl reload --user app-com.mitchellh.ghostty.service";
 
       # Neovim's default socket is nvim.<pid>.<counter>, in XDG_RUNTIME_DIR or,
       # without one, as on macOS, in $TMPDIR/nvim.<user>/<random>.
@@ -57,8 +55,8 @@ in
       ghosttyMode =
         name: font: setState:
         pkgs.writeShellScriptBin "ghostty-${name}" ''
-          mode_file="''${GHOSTTY_MODE_FILE:-${modeFile}}"
-          state_file="''${NOSTALGIA_MODE_FILE:-${nostalgiaModeFile}}"
+          mode_file="${modeFile}"
+          state_file="${nostalgiaModeFile}"
 
           mkdir -p "$(dirname "$mode_file")" "$(dirname "$state_file")"
           printf 'font-family = %s\n' "${font}" > "$mode_file"
@@ -72,7 +70,7 @@ in
       ghostty-modern = ghosttyMode "modern" modernFont ''rm -f "$state_file"'';
 
       ghostty-toggle-theme = pkgs.writeShellScriptBin "ghostty-toggle-theme" ''
-        theme_file="''${GHOSTTY_THEME_FILE:-${themeFile}}"
+        theme_file="${themeFile}"
         dark="${darkTheme}"
         light="${lightTheme}"
 
@@ -115,7 +113,7 @@ in
 
       programs.ghostty = {
         enable = true;
-        package = ghostty-pkg;
+        package = cfg.ghostty.package;
         systemd.enable = !isDarwin;
 
         settings = {
@@ -127,10 +125,6 @@ in
           background-opacity = style.opacity;
           background-blur = true;
 
-          # Allow OSC 9 / OSC 777 sequences (emitted by tools like OpenCode over SSH)
-          # to trigger desktop notifications in Ghostty.
-          desktop-notifications = true;
-
           notify-on-command-finish = "unfocused";
           notify-on-command-finish-action = "bell,notify";
 
@@ -139,8 +133,6 @@ in
               "ctrl+shift+zero=set_font_size:23"
               "ctrl+shift+r=reset"
               "ctrl+shift+e=write_screen_file:open"
-              "ctrl+shift+arrow_down=jump_to_prompt:1"
-              "ctrl+shift+arrow_up=jump_to_prompt:-1"
               "ctrl+alt+t=text:ghostty-toggle-theme\\n"
             ]
             ++ lib.optionals isDarwin [
@@ -149,15 +141,12 @@ in
               "cmd+shift+zero=set_font_size:23"
               "cmd+shift+r=reset"
               "cmd+shift+e=write_screen_file:open"
-              "cmd+shift+arrow_down=jump_to_prompt:1"
-              "cmd+shift+arrow_up=jump_to_prompt:-1"
               "cmd+shift+comma=reload_config"
               "cmd+shift+t=text:ghostty-toggle-theme\\n"
             ];
         }
         // lib.optionalAttrs isDarwin {
           macos-option-as-alt = true;
-          window-decoration = "auto";
         }
         // lib.optionalAttrs (!isDarwin) {
           window-decoration = "none";

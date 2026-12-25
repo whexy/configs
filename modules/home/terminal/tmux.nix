@@ -1,4 +1,3 @@
-# Tmux configuration
 {
   config,
   lib,
@@ -12,7 +11,6 @@ in
   config = lib.mkIf cfg.tmux.enable {
     programs.tmux = {
       enable = true;
-      prefix = "C-b";
       baseIndex = 1;
       clock24 = true;
       escapeTime = 0;
@@ -27,14 +25,11 @@ in
         set -g extended-keys on
         set -g extended-keys-format csi-u
 
-        bind C-b send-prefix
         bind C-k clear-history
         bind -n M-g display-popup -d "#{pane_current_path}" -E "tmux new-session -A -s scratch"
 
         set -g renumber-windows on
-        set-option -g focus-events on
         set -g set-clipboard on
-        set -g status-position bottom
         set -g status-right-length 200
         set -g status-left-length 100
       '';
@@ -50,15 +45,11 @@ in
         {
           plugin = catppuccin;
           extraConfig = ''
-            set -g @catppuccin_flavor 'mocha'
             set -g @catppuccin_window_status_style 'rounded'
             set -g @catppuccin_window_number_position 'right'
-            set -g @catppuccin_window_status 'no'
             set -g @catppuccin_window_text '#W'
-            set -g @catppuccin_window_current_fill 'number'
             set -g @catppuccin_window_current_text '#W'
             set -g @catppuccin_window_current_text_color '#{E:@thm_surface_2}'
-            set -g @catppuccin_date_time_text '%d.%m. %H:%M'
             set -g @catppuccin_status_module_text_bg '#{E:@thm_mantle}'
 
             set -g status-left '#{E:@catppuccin_status_session}'
