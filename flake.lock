@@ -77,11 +77,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798162485,
-        "narHash": "sha256-GOtEHnHICu7OfurR/GGSq2NrSwVZYmPIxwYWmCOULcw=",
+        "lastModified": 1798174083,
+        "narHash": "sha256-+TsyalLcKzmIdkg/BD9klirJbgYchMTOXc9c2BcgRTk=",
         "owner": "whexy",
         "repo": "craft",
-        "rev": "230747dc6a3e5fc31986c3cc599e12898edcd833",
+        "rev": "3ed5c7eef1b1ca7e8e37061f42302ef53de84f46",
         "type": "github"
       },
       "original": {
