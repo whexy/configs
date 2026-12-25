@@ -170,11 +170,18 @@ steps:
         from_secret: ntfy_rollout_token
     commands:
       - |
-        head=$(git ls-remote --exit-code https://github.com/whexy/dotfiles refs/heads/master | cut -f1)
-        if [ "$head" != "$CI_COMMIT_SHA" ]; then
-          echo "SUPERSEDED - $CI_COMMIT_SHA is no longer the tip of master"
-          exit 0
+        # Failing to read the tip is a failure, not a newer commit.
+        if ! head=$(git ls-remote --exit-code https://github.com/whexy/dotfiles refs/heads/master); then
+          echo "cannot read the tip of master" >&2
+          exit 1
         fi
+        case $head in
+          "$CI_COMMIT_SHA"[[:space:]]*) ;;
+          *)
+            echo "SUPERSEDED - $CI_COMMIT_SHA is no longer the tip of master"
+            exit 0
+            ;;
+        esac
         # ci/check.sh recorded these, so this Pod evaluates nothing; the
         # program's check put it in the CI cache.
         read -r topic mldsa_keys upgraded <"$(git rev-parse --git-dir)/ci-rollout"
