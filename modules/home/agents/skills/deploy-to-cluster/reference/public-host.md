@@ -15,10 +15,13 @@ Its `docs/network-exposure.md` is binding: read it before publishing anything.
 - **NetworkPolicy:** add the public Gateway to the app's allow policy in
   `networkpolicy.yaml`; the block is in `docs/network-exposure.md`.
 - **Authentication:** a public host is reachable from the whole internet.
-  Either the app authenticates every public path itself, or Wenxuan puts a
-  Cloudflare Access application in front of it. Access lives in the Zero
-  Trust dashboard, not in git, and it blocks webhooks and machine clients.
-  Add the hostname to Access before the route exists.
+  Either the app authenticates every public path itself, or, if Wenxuan
+  chooses it, a Cloudflare Access application stands in front. An owner-login
+  application blocks webhooks and machine clients. Terraform owns the
+  cluster's applications: add the hostname to an application's `domains` in
+  `terraform/cloudflare/access.tf`, never in the dashboard, where the next
+  apply removes it and leaves the host public without its gate. Plan and
+  apply as `docs/cloudflare.md` says before the HTTPRoute merges.
 - **Matching:** `PathPrefix` matches whole path segments, a
   `RegularExpression` must match the entire path, and matching is
   case-sensitive. Add `method: POST` to a webhook path.
