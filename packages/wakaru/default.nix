@@ -49,7 +49,7 @@ stdenv.mkDerivation (finalAttrs: {
     description = "JavaScript decompiler and unpacker for bundled code";
     homepage = "https://github.com/pionxzh/wakaru";
     changelog = "https://github.com/pionxzh/wakaru/releases/tag/v${finalAttrs.version}";
-    license = lib.licenses.mit;
+    license = lib.licenses.asl20;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     mainProgram = "wakaru";
     platforms = binary.metaPlatforms;
