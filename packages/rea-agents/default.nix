@@ -81,6 +81,8 @@ pkgs.buildNpmPackage (finalAttrs: {
           "EVM"
           "FIRMWARE"
           "JAVASCRIPT"
+          "SIGROK"
+          "TSHARK"
         ]
         + " --suffix PATH : ${lib.makeBinPath [ pkgs.procps ]}"
       );
