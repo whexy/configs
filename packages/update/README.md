@@ -36,16 +36,13 @@ The kinds, cheapest first:
 | `platform-binaries` | one prebuilt archive per platform, downloaded to hash it                                          |
 | `script`            | whatever the package's own `update.py` `main()` writes, with the `updater` library and `settings` |
 
-`github-branch` and `platform-binaries` write `sources.json` (`npm` only its
-prebuilds' pins, `script` if its `main()` does), which the package reads with
-`lib.importJSON`; `flake.lib.platformBinary` fetches a per-platform pin from it
-with the `urlTemplate` and `platforms` the updater gets.
+`github-branch` and `platform-binaries` write `sources.json` (`script` does if
+its `main()` does), which the package reads with `lib.importJSON`;
+`flake.lib.platformBinary` fetches a per-platform pin from it with the
+`urlTemplate` and `platforms` the updater gets.
 
 - `npm`: `flake.lib.npmTarball` sets up `lockfileFilter`, the jq filter that
   both the package's `postPatch` and the lockfile regeneration apply.
-  `prebuilds` names dependencies whose install script downloads a prebuilt
-  archive; their pins follow each dependency's version in the lockfile, and
-  the package hands the archive to the install script.
 - `script`: an `UpdateError` raised in `update.py` fails that package. This
   package's typecheck and tests cover every `update.py`.
 

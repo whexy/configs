@@ -40,19 +40,6 @@ def pypi_release(package: str, version: str | None = None) -> dict[str, Any]:
     return net.fetch_json(f"https://pypi.org/pypi/{path}/json")
 
 
-def _pin_platforms(config: dict[str, Any], version: str, pins: dict[str, Any]) -> dict[str, Any]:
-    """Pin ``version`` of one prebuilt archive per platform, downloading each
-    to hash it, unless ``pins`` already holds them."""
-    platforms: dict[str, str] = config["platforms"]
-    if pins.get("version") == version and set(pins.get("hashes", {})) == set(platforms):
-        return pins
-    hashes = {
-        system: nix.prefetch(interpolate(config["urlTemplate"], version=version, platform=token))
-        for system, token in sorted(platforms.items())
-    }
-    return {"version": version, "hashes": hashes}
-
-
 def nix_update(pkg: Package, config: dict[str, Any]) -> None:
     nix.run(["nix-update", "--flake", pkg.name, *config.get("args", [])], cwd=pkg.root)
 
@@ -88,26 +75,6 @@ def npm(pkg: Package, config: dict[str, Any]) -> None:
         tarball = nix.build(pkg.attr("src"))
         generate_lockfile(Path(tarball), config["lockfileFilter"], pkg.dir / "package-lock.json")
         pkg.refresh_hash("npmDeps")
-    if "prebuilds" in config:
-        pin_prebuilds(pkg.dir, config["prebuilds"])
-
-
-def pin_prebuilds(pkg_dir: Path, prebuilds: dict[str, dict[str, Any]]) -> None:
-    """Pin the archives dependencies' install scripts would download.
-
-    Each follows its dependency's version in the vendored lockfile, so the
-    pins move whenever the lock does.
-    """
-    lock = json.loads((pkg_dir / "package-lock.json").read_text())["packages"]
-    sources = read_sources(pkg_dir)
-    pinned = {}
-    for dependency, config in sorted(prebuilds.items()):
-        entry = lock.get(f"node_modules/{dependency}")
-        if entry is None:
-            raise UpdateError(f"prebuilds names {dependency}, which the lockfile lacks")
-        pinned[dependency] = _pin_platforms(config, entry["version"], sources.get(dependency, {}))
-    if pinned != sources:
-        write_sources(pkg_dir, pinned)
 
 
 def generate_lockfile(tarball: Path, jq_filter: str, dest: Path) -> None:
@@ -146,11 +113,18 @@ def generate_lockfile(tarball: Path, jq_filter: str, dest: Path) -> None:
 
 
 def platform_binaries(pkg: Package, config: dict[str, Any]) -> None:
-    """Pin the upstream's current version of one prebuilt archive per platform."""
-    sources = read_sources(pkg.dir)
-    pinned = _pin_platforms(config, latest_version(config["versionSource"]), sources)
-    if pinned != sources:
-        write_sources(pkg.dir, pinned)
+    """Pin the upstream's current version of one prebuilt archive per platform,
+    downloading each to hash it, unless ``sources.json`` already holds them."""
+    version = latest_version(config["versionSource"])
+    platforms: dict[str, str] = config["platforms"]
+    pins = read_sources(pkg.dir)
+    if pins.get("version") == version and set(pins.get("hashes", {})) == set(platforms):
+        return
+    hashes = {
+        system: nix.prefetch(interpolate(config["urlTemplate"], version=version, platform=token))
+        for system, token in sorted(platforms.items())
+    }
+    write_sources(pkg.dir, {"version": version, "hashes": hashes})
 
 
 def script(pkg: Package, _config: dict[str, Any]) -> None:

@@ -16,11 +16,7 @@ let
     };
     npm = {
       required = [ "lockfileFilter" ];
-      optional = [
-        # Dependencies whose install script downloads a prebuilt archive:
-        # each name maps to its `urlTemplate` and `platforms`.
-        "prebuilds"
-      ];
+      optional = [ ];
     };
     platform-binaries = {
       required = [
@@ -57,11 +53,6 @@ let
       "repo"
     ];
   };
-
-  prebuildFields = [
-    "urlTemplate"
-    "platforms"
-  ];
 
   fail = msg: throw "passthru.updater: ${msg}";
 
@@ -102,10 +93,5 @@ builtins.seq checked (
   config
   // lib.optionalAttrs (config ? versionSource) {
     versionSource = checkVersionSource config.versionSource;
-  }
-  // lib.optionalAttrs (config ? prebuilds) {
-    prebuilds = lib.mapAttrs (
-      name: checkFields "prebuild '${name}'" prebuildFields prebuildFields
-    ) config.prebuilds;
   }
 )
