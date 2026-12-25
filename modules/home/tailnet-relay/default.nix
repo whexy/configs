@@ -18,6 +18,8 @@
 let
   cfg = config.dotfiles.tailnetRelay;
 
+  proxyPort = 47300;
+
   socketUnit = name: "tailnet-relay-${name}";
   # What each socket unit listens on, by the name the relay knows it by.
   listeners =
@@ -47,12 +49,9 @@ let
       proxy = cfg.proxy.address;
       serves = lib.mapAttrsToList (name: serve: {
         inherit name;
-        inherit (serve)
-          port
-          target
-          tls
-          http
-          ;
+        inherit (serve) port target;
+        tls = serve.https;
+        http = serve.https;
       }) cfg.serves;
     }
   );
@@ -69,6 +68,7 @@ in
 
     tags = lib.mkOption {
       type = lib.types.listOf lib.types.str;
+      readOnly = true;
       default = [ "tag:tailnet-relay" ];
       description = ''
         Tags the node joins with. The OAuth client must be allowed to
@@ -81,7 +81,8 @@ in
       description = ''
         Tailnet HTTPS origins relayed from loopback ports, as plain HTTP. A
         feature adds its own while `enable` is set, and runs `checker` before
-        each client connects.
+        each client connects, unless the client authenticates what it
+        receives and sends nothing secret.
       '';
       type = lib.types.attrsOf (
         lib.types.submodule (
@@ -131,7 +132,7 @@ in
         Ports of the node's tailnet addresses, each relayed to a loopback
         service of this host. The tailnet policy is the only gate in front of
         the service, so it authenticates callers itself, as sshd does. It
-        sees every caller as loopback unless `http` names the caller's
+        sees every caller as loopback unless `https` names the caller's
         address; the relay's log names the node.
       '';
       type = lib.types.attrsOf (
@@ -146,25 +147,17 @@ in
               example = "127.0.0.1:22";
               description = "Loopback address of this host connections are relayed to.";
             };
-            tls = lib.mkOption {
+            https = lib.mkOption {
               type = lib.types.bool;
               default = false;
               description = ''
                 Whether to end TLS on the port with the node's MagicDNS
-                certificate and relay the plaintext, so a plain HTTP service
-                is reached at `https://<hostName>.<tailnet>:<port>`. The
-                tailnet needs MagicDNS and HTTPS certificates enabled.
-              '';
-            };
-            http = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-              description = ''
-                Whether to relay HTTP requests rather than bytes, keeping the
-                Host the caller asked for and setting `X-Forwarded-Proto`,
-                `-Host` and `-For` from the connection, as Tailscale Serve
-                does. A service that builds its own URLs from them, such as
-                T3 Code, needs it behind `tls`.
+                certificate and relay HTTP requests rather than bytes, as
+                Tailscale Serve does. A plain HTTP service is then reached at
+                `https://<hostName>.<tailnet>:<port>`, and gets the Host the
+                caller asked for and `X-Forwarded-Proto`, `-Host` and `-For`
+                from the connection. The tailnet needs MagicDNS and HTTPS
+                certificates enabled.
               '';
             };
           };
@@ -173,21 +166,16 @@ in
     };
 
     proxy = {
-      port = lib.mkOption {
-        type = lib.types.port;
-        default = 47300;
-        description = ''
-          Loopback port of the relay's SOCKS5 proxy, which connects to any
-          tailnet address the node's tags reach. Clients whose protocol does
-          not authenticate the far end run `checker` on its address first;
-          `connect` does for ssh.
-        '';
-      };
       address = lib.mkOption {
         type = lib.types.str;
         readOnly = true;
-        default = "127.0.0.1:${toString cfg.proxy.port}";
-        description = "Address SOCKS5 clients connect to.";
+        default = "127.0.0.1:${toString proxyPort}";
+        description = ''
+          Address of the relay's SOCKS5 proxy, which connects to any tailnet
+          address the node's tags reach. Clients whose protocol does not
+          authenticate the far end run `checker` on it first; `connect` does
+          for ssh.
+        '';
       };
       url = lib.mkOption {
         type = lib.types.str;
@@ -217,8 +205,8 @@ in
       description = ''
         Command that exits non-zero unless this user holds every forward or
         proxy address it is given. Any port is free for another user to take while
-        the relay does not hold it, so every client runs this before it sends
-        anything to a forward.
+        the relay does not hold it, so every client whose protocol does not
+        authenticate the far end runs this before it sends anything.
       '';
     };
   };
@@ -243,7 +231,7 @@ in
       }
       {
         assertion = lib.allUnique (
-          [ cfg.proxy.port ] ++ lib.mapAttrsToList (_: forward: forward.port) cfg.forwards
+          [ proxyPort ] ++ lib.mapAttrsToList (_: forward: forward.port) cfg.forwards
         );
         message = "dotfiles.tailnetRelay's forwards and proxy share a port.";
       }
@@ -272,7 +260,7 @@ in
       Unit = {
         Description = "Userspace tailnet relay";
         Requires = sockets;
-        After = [ "agenix.service" ] ++ sockets;
+        After = [ "agenix.service" ];
         Wants = [ "agenix.service" ];
       };
       Service = {

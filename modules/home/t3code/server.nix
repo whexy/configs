@@ -54,8 +54,7 @@ in
       tailnetRelay.serves.t3code = lib.mkIf cfg.server.relay.enable {
         port = flake.lib.t3.tailnetPort;
         target = "127.0.0.1:${toString flake.lib.t3.port}";
-        tls = true;
-        http = true;
+        https = true;
       };
 
       # The server's own pairing is the only gate in front of its public name.
