@@ -25,8 +25,6 @@ let
   tailnetNode = host: { wsl = "whexygamemaster"; }.${host} or host;
 
   overlays = {
-    container-darwin = import ../overlays/container-darwin.nix;
-    direnv-darwin = import ../overlays/direnv-darwin.nix;
     docker-runc-lxc = import ../overlays/docker-runc-lxc.nix;
     neovim-connect = import ../overlays/neovim-connect.nix;
     op-wsl = import ../overlays/op-wsl.nix;
@@ -38,14 +36,11 @@ let
     llm-tools = import ../overlays/llm-tools.nix { inherit (inputs) llm-agents; };
   };
 
-  # Overlays every host and standalone home applies. The Darwin workarounds
-  # gate themselves on the platform, so they are inert elsewhere.
+  # Overlays every host and standalone home applies.
   commonOverlays = [
     overlays.unstable
     overlays.neovim-connect
     overlays.llm-tools
-    overlays.container-darwin
-    overlays.direnv-darwin
   ];
 
   # Caps are preset modules, not options. They assign feature options with
