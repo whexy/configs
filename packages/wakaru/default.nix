@@ -1,7 +1,8 @@
 { pkgs, flake }:
 
 # Wakaru: JavaScript decompiler and unpacker, which REA drives to recover
-# modules from bundles. Upstream ships prebuilt Linux binaries only.
+# modules from bundles. REA runs it on Linux only, so only the Linux builds
+# are pinned.
 let
   inherit (pkgs) lib stdenv;
   sources = lib.importJSON ./sources.json;
@@ -27,7 +28,6 @@ stdenv.mkDerivation (finalAttrs: {
   sourceRoot = ".";
 
   nativeBuildInputs = [ pkgs.autoPatchelfHook ];
-  buildInputs = [ stdenv.cc.cc.lib ];
 
   installPhase = ''
     runHook preInstall
