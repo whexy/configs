@@ -52,6 +52,7 @@ in
         gvisor = lib.mkDefault true;
         onDemand = lib.mkDefault true;
         autoPrune = lib.mkDefault true;
+        buildCacheLimit = lib.mkDefault "50GB";
       };
       podman.enable = lib.mkDefault true;
       incus = {

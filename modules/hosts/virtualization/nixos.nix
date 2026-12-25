@@ -25,6 +25,16 @@ in
             (lib.mkIf cfg.docker.gvisor {
               runtimes.runsc.path = "${pkgs.gvisor}/bin/runsc";
             })
+            (lib.mkIf (cfg.docker.buildCacheLimit != null) {
+              # Docker drops all of its defaults once one is set, and sizes the
+              # allowance for cache mounts, such as cargo's, from the reserved
+              # space.
+              builder.gc = {
+                enabled = true;
+                defaultReservedSpace = cfg.docker.buildCacheLimit;
+                defaultMaxUsedSpace = cfg.docker.buildCacheLimit;
+              };
+            })
             (lib.mkIf (cfg.docker.publishAddress != null) {
               ip = cfg.docker.publishAddress;
             })
