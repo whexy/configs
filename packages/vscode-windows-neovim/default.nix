@@ -10,16 +10,17 @@ pkgs.writeShellApplication {
       echo "error: WSL_DISTRO_NAME unset - run this inside WSL" >&2
       exit 1
     fi
-    if ! command -v powershell.exe >/dev/null; then
-      echo "error: powershell.exe not on PATH - enable WSL interop" >&2
-      exit 1
-    fi
     if ! command -v nvim >/dev/null; then
       echo "error: nvim not found - switch this host first" >&2
       exit 1
     fi
-    appdata=$(powershell.exe -NoProfile -Command '[Environment]::GetFolderPath("ApplicationData")' | tr -d '\r')
-    dir=$(/bin/wslpath -u "$appdata")/Code/User
+    # shellcheck source=/dev/null
+    source ${../../lib/wsl-interop.bash}
+    appdata=$(win_env_path APPDATA) || {
+      echo "error: cannot read Windows' APPDATA - enable WSL interop" >&2
+      exit 1
+    }
+    dir=$appdata/Code/User
     if [[ ! -d "$dir" ]]; then
       echo "error: $dir not found - start Windows VS Code once first" >&2
       exit 1

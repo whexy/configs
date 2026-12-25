@@ -85,12 +85,11 @@ def main():
         print(f"{path} already has vscode-neovim's settings")
         return
 
-    settings = updated
     if original:
         Path(path + ".bak").write_text(original, encoding="utf-8")
     tmp = Path(path + ".tmp")
     with tmp.open("w", encoding="utf-8") as f:
-        json.dump(settings, f, indent=4, ensure_ascii=False)
+        json.dump(updated, f, indent=4, ensure_ascii=False)
         f.write("\n")
     tmp.replace(path)
     print(f"Updated {path}; reload VS Code windows to restart vscode-neovim.")
