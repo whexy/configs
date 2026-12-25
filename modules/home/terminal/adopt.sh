@@ -66,6 +66,9 @@ while [ $# -gt 0 ]; do
     ;;
   --timeout)
     [ $# -ge 2 ] || die "--timeout needs an argument"
+    case "$2" in
+    '' | *[!0-9]*) die "--timeout needs a number of seconds" ;;
+    esac
     timeout=$2
     shift
     ;;
@@ -164,7 +167,7 @@ flags=""
 cat >"$runner" <<EOF
 #!/usr/bin/env bash
 $reptyr$flags $pid 2>"$err_file"
-printf '%s' "\$?" >"$rc_file" 2>/dev/null || true
+{ printf '%s' "\$?" >"$rc_file"; } 2>/dev/null
 exec "\${SHELL:-/bin/sh}"
 EOF
 chmod +x "$runner"
