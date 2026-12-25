@@ -10,7 +10,7 @@ let
   # Runs the command it is given, if any, so launchd can prepend it to the
   # agent's program.
   clearStaleGeneration = pkgs.writeShellScript "agenix-clear-stale-generation" ''
-    generation=$(${pkgs.coreutils}/bin/basename "$(${pkgs.coreutils}/bin/readlink "${config.age.secretsDir}")" 2>/dev/null) || true
+    generation=$(${pkgs.coreutils}/bin/basename "$(${pkgs.coreutils}/bin/readlink "${config.age.secretsDir}")")
     case $generation in "" | *[!0-9]*) generation=0 ;; esac
     ${pkgs.coreutils}/bin/rm -rf "${config.age.secretsMountPoint}/$((generation + 1))"
     if [ "$#" -gt 0 ]; then exec "$@"; fi
@@ -23,7 +23,8 @@ in
   ];
 
   # Every secret is encrypted to post-quantum recipients only, so agenix's
-  # default, ~/.ssh/id_ed25519, a personal login key, has nothing to open.
+  # defaults, the personal login keys ~/.ssh/id_ed25519 and id_rsa, have
+  # nothing to open.
   age.identityPaths = [ config.age.key.path ];
 
   # agenix's agent sets KeepAlive.Crashed = false, which launchd reads as
