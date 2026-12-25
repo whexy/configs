@@ -70,15 +70,20 @@ let
     # The cache is only ever replaced, so inode and mtime identify a response.
     identify() { stat -c '%i %Y' "$cache" 2>/dev/null || stat -f '%i %m' "$cache" 2>/dev/null; }
     fresh=0
-    if [ -s "$cache" ]; then
+    if [ -e "$cache" ]; then
       read -r ino mtime < <(identify)
       [ $(($(date +%s) - mtime)) -lt ${toString updateInterval} ] && fresh=1
     fi
     # curl -o follows a symlink planted at a predictable name; download into
-    # a fresh file and rename it over the cache instead.
+    # a fresh file and rename it over the cache instead. A failed or unreadable
+    # reply renews the old response, so a broken API is asked only once per
+    # interval too.
     if [ "$fresh" = 0 ] && tmp="$(mktemp "$cache.XXXXXX")"; then
-      ${curl} -fsS --max-time 10 ${lib.escapeShellArg apiUrl} -o "$tmp" 2>/dev/null &&
-        mv "$tmp" "$cache" || rm -f "$tmp"
+      if ! { ${curl} -fsS --max-time 10 ${lib.escapeShellArg apiUrl} -o "$tmp" &&
+        ${jq} -e '.providers | arrays' "$tmp" >/dev/null; }; then
+        cat "$cache" 2>/dev/null >"$tmp"
+      fi
+      mv "$tmp" "$cache"
       read -r ino mtime < <(identify)
     fi
     [ -s "$cache" ] || exit 0
@@ -110,7 +115,7 @@ let
       printf -v pill '#[fg=%s,bg=%s]%s#[fg=%s,bg=%s,bold]%s#[nobold] #[bg=%s] %s#[fg=%s,bg=%s]%s' \
         "$name_bg" "$bg" "$lcap" "$name_fg" "$name_bg" "$title" "$pct_bg" "$body" "$pct_bg" "$bg" "$rcap"
       pills="''${pills:+$pills }$pill"
-    done < <(${jq} -r -f ${pillFilter} --args ${providerArgs} < "$cache" 2>/dev/null)
+    done < <(${jq} -r -f ${pillFilter} --args ${providerArgs} < "$cache")
 
     printf '%s' "$pills"
     if tmp="$(mktemp "$rendered.XXXXXX")"; then
