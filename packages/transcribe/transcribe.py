@@ -18,9 +18,7 @@ A result's `timing` says which it holds, `word` or `segment`; segment
 results have no `words`, so nothing downstream can mistake them for
 word-timed. Default output is a compact transcript; `--format json`
 gives the full data, and `--from-json` re-renders that data in any
-format without the API or ffmpeg. Exit codes: 0 ok, 2 usage (including
-a `--from-json` file that is not transcribe JSON), 3 media/ffmpeg, 4 API,
-5 missing API key or token.
+format without the API or ffmpeg.
 """
 
 import argparse
@@ -42,6 +40,9 @@ from pathlib import Path
 
 AUDIO_FORMATS = {"mp3", "mp4", "mpeg", "mpga", "m4a", "wav", "webm"}
 MAX_FILE = 24 * 1000 * 1000  # API limit is 25 MB; leave multipart headroom
+# 64 kbps mono keeps a 10-minute chunk well under the API file limit
+# while staying transparent for speech recognition.
+SPEECH_MP3 = ["-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "64k"]
 # Pauses sit a few dB above the recording's noise floor, which varies by
 # mic and room: a USB mic with a -44.5 dB floor has pauses at -38 to -42 dB.
 FLOOR_MARGIN_DB = 9.0
@@ -127,8 +128,8 @@ def eprint(*args):
     print("transcribe:", *args, file=sys.stderr)
 
 
-def run(cmd, **kwargs):
-    result = subprocess.run(cmd, capture_output=True, text=True, **kwargs)
+def run(cmd):
+    result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         tail = result.stderr.strip().splitlines()[-5:]
         raise MediaError(f"{cmd[0]} failed: {' '.join(tail)}")
@@ -163,28 +164,7 @@ def probe(path):
 
 
 def extract_audio(path, out):
-    # 64 kbps mono keeps a 10-minute chunk well under the API file limit
-    # while staying transparent for speech recognition.
-    run(
-        [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-i",
-            str(path),
-            "-vn",
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
-            "-c:a",
-            "libmp3lame",
-            "-b:a",
-            "64k",
-            str(out),
-        ]
-    )
+    run(["ffmpeg", "-y", "-v", "error", "-i", str(path), "-vn", *SPEECH_MP3, str(out)])
 
 
 def noise_floor(path):
@@ -242,7 +222,7 @@ def silence_settings(path, requested):
 
 def detect_silences(path, settings, duration):
     """Sorted [(start, end), ...] silence intervals from ffmpeg silencedetect."""
-    result = subprocess.run(
+    result = run(
         [
             "ffmpeg",
             "-v",
@@ -255,9 +235,7 @@ def detect_silences(path, settings, duration):
             "-f",
             "null",
             "-",
-        ],
-        capture_output=True,
-        text=True,
+        ]
     )
     # A silence at t=0 can be reported slightly negative, and one still
     # running at EOF may never get its silence_end.
@@ -277,7 +255,7 @@ def plan_chunks(duration, silences, target, limit):
     """Split [0, duration] into chunks of at most `limit` seconds, each cut
     at the silence midpoint nearest `target` seconds in, or at `target`
     when no silence is near."""
-    mids = sorted((s + e) / 2 for s, e in silences if 0 < s < duration)
+    mids = [(s + e) / 2 for s, e in silences if 0 < s < duration]
     cuts, start = [], 0.0
     while duration - start > limit:
         ideal = start + target
@@ -307,24 +285,15 @@ def split_audio(audio, chunks, workdir):
                 f"{end:.3f}",
                 "-i",
                 str(audio),
-                "-ac",
-                "1",
-                "-ar",
-                "16000",
-                "-c:a",
-                "libmp3lame",
-                "-b:a",
-                "64k",
+                *SPEECH_MP3,
                 str(out),
             ]
         )
-        if out.stat().st_size > MAX_FILE:
-            raise MediaError(f"chunk {i} exceeds the API file limit")
         files.append(out)
     return files
 
 
-def multipart(fields, file_field, filename, data):
+def multipart(fields, path):
     boundary = f"transcribe-{uuid.uuid4().hex}"
     body = bytearray()
     for name, value in fields:
@@ -333,20 +302,22 @@ def multipart(fields, file_field, filename, data):
         body += f"{value}\r\n".encode()
     body += f"--{boundary}\r\n".encode()
     body += (
-        f'Content-Disposition: form-data; name="{file_field}"; '
-        f'filename="{filename}"\r\nContent-Type: audio/mpeg\r\n\r\n'
+        # The APIs read only the extension, and the user's own name for the
+        # file may hold characters this header cannot carry.
+        f'Content-Disposition: form-data; name="file"; filename="audio{path.suffix}"\r\n'
+        "Content-Type: audio/mpeg\r\n\r\n"
     ).encode()
-    body += data
+    body += path.read_bytes()
     body += f"\r\n--{boundary}--\r\n".encode()
     return bytes(body), f"multipart/form-data; boundary={boundary}"
 
 
-def transcribe_chunk(client, path, args):
+def transcribe_chunk(api_key, path, args):
     backend = BACKENDS[args.backend]
     fields = [("model", backend["model"]), ("response_format", "verbose_json")]
     if args.backend == "wetype":
         # wetype-asr ignores language and prompt, and has no word timing.
-        return client(fields, path.name, path.read_bytes())
+        return request(backend, api_key, fields, path)
     fields += [
         ("timestamp_granularities[]", "word"),
         ("timestamp_granularities[]", "segment"),
@@ -357,18 +328,18 @@ def transcribe_chunk(client, path, args):
         # Whisper's prompt window is 224 tokens; pass it through untouched
         # rather than silently truncating a glossary the user chose.
         fields.append(("prompt", args.context))
-    return client(fields, path.name, path.read_bytes())
+    return request(backend, api_key, fields, path)
 
 
 def retry_after(headers, fallback):
     """The 429/503 response's Retry-After in seconds, capped at a minute."""
     try:
         return min(float(headers["Retry-After"]), 60.0)
-    except (KeyError, TypeError, ValueError):
+    except (TypeError, ValueError):
         return fallback
 
 
-def post(url, headers, body, timeout):
+def post(url, headers, body):
     """(status, headers, body) of one POST.
 
     wetype-asr answers 401 and 413 before it reads the upload and closes
@@ -377,7 +348,7 @@ def post(url, headers, body, timeout):
     parts = urllib.parse.urlsplit(url)
     connection = (
         http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
-    )(parts.netloc, timeout=timeout)
+    )(parts.netloc, timeout=600)
     try:
         with contextlib.suppress(BrokenPipeError, ConnectionResetError):
             connection.request("POST", parts.path, body, headers)
@@ -387,36 +358,34 @@ def post(url, headers, body, timeout):
         connection.close()
 
 
-def make_client(backend, api_key):
+def request(backend, api_key, fields, path):
+    """The JSON reply to one upload of `path`, retried while the API is busy."""
     url = backend["url"].rstrip("/") + "/audio/transcriptions"
-
-    def call(fields, filename, data):
-        delay = 2.0
-        last = None
-        for _ in range(6):
-            body, content_type = multipart(fields, "file", filename, data)
-            headers = {"Authorization": f"Bearer {api_key}", "Content-Type": content_type}
-            try:
-                status, reply_headers, reply = post(url, headers, body, timeout=600)
-            except (OSError, http.client.HTTPException) as err:
-                last = err
-                time.sleep(delay)
-                delay = min(delay * 2, 30.0)
-                continue
-            if status == 200:
-                return json.loads(reply.decode("utf-8"))
+    for wait in (2.0, 4.0, 8.0, 16.0, 30.0, None):
+        body, content_type = multipart(fields, path)
+        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": content_type}
+        delay = wait
+        try:
+            status, reply_headers, reply = post(url, headers, body)
+        except (OSError, http.client.HTTPException) as err:
+            last = err
+        else:
             detail = reply.decode("utf-8", "replace").strip()[:500]
-            if status in (429, 500, 502, 503, 504):
-                last = f"HTTP {status}: {detail}"
-                time.sleep(retry_after(reply_headers, delay))
-                delay = min(delay * 2, 30.0)
-                continue
+            if status == 200:
+                try:
+                    return json.loads(reply)
+                except ValueError as err:
+                    raise ApiError(f"{url} answered without JSON: {detail}") from err
             if status == 401:
                 detail += f" (the key from {backend['secret']} was rejected)"
-            raise ApiError(f"HTTP {status}: {detail}")
-        raise ApiError(f"request failed after retries: {last}")
-
-    return call
+            if status not in (429, 500, 502, 503, 504):
+                raise ApiError(f"HTTP {status}: {detail}")
+            last = f"HTTP {status}: {detail}"
+            if wait is not None:
+                delay = retry_after(reply_headers, wait)
+        if delay is not None:
+            time.sleep(delay)
+    raise ApiError(f"request failed after retries: {last}")
 
 
 def norm_key(word):
@@ -471,12 +440,11 @@ def annotate(words):
                 ):
                     for i in first + second:
                         words[i]["stumble"] = True
-    return words
 
 
 def is_filler(word):
     key = norm_key(word)
-    return key in FILLERS_EN or word in FILLERS_ZH or key in FILLERS_ZH
+    return key in FILLERS_EN or key in FILLERS_ZH
 
 
 def collapse_silences(silences, words):
@@ -494,15 +462,43 @@ def collapse_silences(silences, words):
     ]
 
 
-def group_segments(words, pause_min):
+def mark_spacing(words, text):
+    """Attach space_before to each word that `text`, the reply they came from, holds.
+
+    whisper-1 lists words without the spaces between them, so 我|们 and
+    sk|ills look like separate words until compared with its text.
+    """
+    end = 0
+    for word in words:
+        # A word the text spells differently must not match far ahead.
+        start = text.find(word["word"], end, end + len(word["word"]) + 20)
+        if start < 0:
+            continue
+        if end:
+            word["space_before"] = any(map(str.isspace, text[end:start]))
+        end = start + len(word["word"])
+
+
+def join_words(words):
+    text = ""
+    for word in words:
+        piece = word["word"]
+        # Without a mark, only Chinese is known to go without spaces.
+        spaced = word.get(
+            "space_before", bool(text) and not (is_hanzi(text[-1]) or is_hanzi(piece[0]))
+        )
+        text += " " + piece if text and spaced else piece
+    return text
+
+
+def group_segments(words, pause):
+    pause_min = DEFAULT_PAUSE if pause is None else pause
     segments, current = [], []
     for word in words:
         current.append(word)
         if word["gap_after"] is None or word["gap_after"] >= pause_min:
             segments.append(current)
             current = []
-    if current:
-        segments.append(current)
     out = []
     for i, seg in enumerate(segments):
         out.append(
@@ -515,7 +511,7 @@ def group_segments(words, pause_min):
                     if i
                     else round(seg[0]["start"], 3)
                 ),
-                "text": " ".join(w["word"] for w in seg),
+                "text": join_words(seg),
                 "flags": [name for name in ("filler", "stumble") if any(w[name] for w in seg)],
                 "words": seg,
             }
@@ -531,7 +527,9 @@ def stitch_segments(chunks, results, duration):
     """
     segments = []
     for (offset, _), timed in zip(chunks, results, strict=True):
-        for seg in timed.get("segments", []):
+        if "segments" not in timed:
+            raise ApiError("the reply has no segments; is WETYPE_ASR_URL a wetype-asr?")
+        for seg in timed["segments"]:
             text = str(seg.get("text", "")).strip()
             if text:
                 segments.append(
@@ -565,7 +563,7 @@ def render_segment_text(result):
 
 
 def render_text(result):
-    if result.get("timing") == "segment":
+    if result["timing"] == "segment":
         return render_segment_text(result)
     lines = [
         f"# transcribe {result['source']} "
@@ -617,7 +615,7 @@ def render(result, fmt):
     return render_text(result)
 
 
-def process(args, client):
+def process(args, api_key):
     backend = BACKENDS[args.backend]
     source = Path(args.file)
     if not source.is_file():
@@ -650,7 +648,7 @@ def process(args, client):
 
         started = time.monotonic()
         with ThreadPoolExecutor(max_workers=backend["workers"]) as pool:
-            results = list(pool.map(lambda f: transcribe_chunk(client, f, args), files))
+            results = list(pool.map(lambda f: transcribe_chunk(api_key, f, args), files))
         timings["api_seconds"] = round(time.monotonic() - started, 2)
 
     header = {
@@ -659,16 +657,15 @@ def process(args, client):
         "backend": args.backend,
         "model": backend["model"],
         "timing": backend["timing"],
+        "estimated_cost_usd": round(duration / 60 * backend["price_per_min"], 4),
+        "timings": timings,
+        "silence": silence,
     }
-    cost = round(duration / 60 * backend["price_per_min"], 4)
     if backend["timing"] == "segment":
         return {
             **header,
             "languages": [],
-            "estimated_cost_usd": cost,
-            "timings": timings,
             "segments": stitch_segments(chunks, results, duration),
-            "silence": silence,
             # With no word gaps to explain them, every detected silence stays.
             "silences": silences,
         }
@@ -678,26 +675,24 @@ def process(args, client):
         code = timed.get("language")
         if code and code not in languages:
             languages.append(code)
-        words += [
+        chunk_words = [
             {
-                "word": w.get("word", ""),
+                "word": w["word"],
                 "start": round(offset + w["start"], 3),
                 "end": round(offset + w["end"], 3),
             }
             for w in timed.get("words", [])
             if w.get("word")
         ]
+        mark_spacing(chunk_words, timed.get("text", ""))
+        words += chunk_words
 
     words.sort(key=lambda w: w["start"])
     annotate(words)
-    segments = group_segments(words, args.pause or DEFAULT_PAUSE)
     return {
         **header,
         "languages": languages,
-        "estimated_cost_usd": cost,
-        "timings": timings,
-        "segments": segments,
-        "silence": silence,
+        "segments": group_segments(words, args.pause),
         "silences": collapse_silences(silences, words),
     }
 
@@ -735,7 +730,9 @@ def load_transcript(path):
         if timing == "word":
             timed = all(all(map(word, seg["words"])) for seg in data["segments"])
         else:
-            timed = timing == "segment" and all(map(segment, data["segments"]))
+            timed = (
+                timing == "segment" and "backend" in data and all(map(segment, data["segments"]))
+            )
         valid = (
             {"source", "model"} <= data.keys()
             and number(data["duration"])
@@ -752,30 +749,24 @@ def load_transcript(path):
 def rerender(data, args):
     """Rebuild a loaded result for this run's --pause and --no-silence.
 
-    Only word text and timings are read back; gaps, flags and segments
+    Only word text, spacing and timings are read back; gaps, flags and segments
     are re-derived the way `process` derives them. Stored silences are
     already collapsed against those words, so they carry over as-is.
     """
+    result = dict(data)
+    if args.no_silence:
+        result.update(silence=None, silences=[])
     if data["timing"] == "segment":
         if args.pause is not None:
             raise UsageError(f"{args.file} has segment timing only; --pause needs word timing")
-        result = {**data, "silences": [] if args.no_silence else data["silences"]}
-        if args.no_silence:
-            result["silence"] = None
         return result
     words = [
-        {"word": w["word"], "start": w["start"], "end": w["end"]}
+        {key: w[key] for key in ("word", "start", "end", "space_before") if key in w}
         for seg in data["segments"]
         for w in seg["words"]
     ]
     annotate(words)
-    result = {
-        **data,
-        "segments": group_segments(words, args.pause or DEFAULT_PAUSE),
-        "silences": [] if args.no_silence else data["silences"],
-    }
-    if args.no_silence:
-        result["silence"] = None
+    result["segments"] = group_segments(words, args.pause)
     return result
 
 
@@ -809,7 +800,7 @@ def silence_db(value):
     return db
 
 
-def parse_args(argv=None):
+def parse_args():
     parser = argparse.ArgumentParser(
         description=__doc__.splitlines()[0],
         epilog="stdout carries only the transcript; progress goes to stderr. "
@@ -826,7 +817,8 @@ def parse_args(argv=None):
         "--backend",
         choices=list(BACKENDS),
         help="wetype (default): free, audio goes to Tencent, segment timing only; "
-        "whisper: OpenAI whisper-1, $0.006/min, word timing with filler and "
+        f"whisper: OpenAI whisper-1, ${BACKENDS['whisper']['price_per_min']}/min, "
+        "word timing with filler and "
         "stumble marks, needed for cut planning",
     )
     parser.add_argument(
@@ -881,9 +873,9 @@ def parse_args(argv=None):
     parser.add_argument(
         "--yes",
         action="store_true",
-        help="skip the cost confirmation prompt on a TTY",
+        help="whisper only: skip the cost notice and the 1.5 s to abort in on a TTY",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args()
     if args.from_json and (
         args.estimate or args.backend or args.language or args.context or args.silence_db
     ):
@@ -906,9 +898,18 @@ def parse_args(argv=None):
     return args
 
 
-def main(argv=None):
-    args = parse_args(argv)
+def check_output(path):
+    """Refuse an unwritable --output before anything is transcribed or billed."""
+    target = Path(path)
+    if not os.access(target if target.exists() else target.parent, os.W_OK) or target.is_dir():
+        raise UsageError(f"cannot write to {path}")
+
+
+def main():
+    args = parse_args()
     try:
+        if args.output:
+            check_output(args.output)
         if args.estimate:
             estimate(args)
             return EXIT_OK
@@ -940,7 +941,7 @@ def main(argv=None):
                     f"({duration:.0f}s, ~${cost:.2f}). Ctrl-C to abort."
                 )
                 time.sleep(1.5)
-            result = process(args, make_client(backend, api_key))
+            result = process(args, api_key)
     except UsageError as err:
         eprint(err)
         return EXIT_USAGE
@@ -956,7 +957,12 @@ def main(argv=None):
 
     rendered = render(result, args.format)
     if args.output:
-        Path(args.output).write_text(rendered, encoding="utf-8")
+        try:
+            Path(args.output).write_text(rendered, encoding="utf-8")
+        except OSError as err:
+            sys.stdout.write(rendered)
+            eprint(f"cannot write {args.output}, so the transcript is on stdout: {err}")
+            return EXIT_USAGE
         eprint(f"wrote {args.output}")
     else:
         sys.stdout.write(rendered)
