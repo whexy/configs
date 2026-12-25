@@ -1,4 +1,3 @@
-# SSH configuration
 args@{
   config,
   lib,
@@ -10,6 +9,7 @@ args@{
 let
   osConfig = args.osConfig or null;
   cfg = config.dotfiles.ssh;
+  inherit (flake.lib) hostNames;
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
   isWsl = osConfig != null && osConfig.dotfiles.platform.wsl.enable;
 
@@ -29,18 +29,17 @@ let
     else
       "auto";
 
+  # Each host by its bare name and its tailnet name.
+  withTailnetNames = lib.concatMap (host: [
+    host
+    (flake.lib.tailnetHost (flake.lib.tailnetNode host))
+  ]);
+
   # Every home in this flake installs xterm-rex (base cap), so Rex terminals
   # keep it for these destinations. Other hosts get xterm-256color, unless
   # `rex terminfo host` recorded them, the same rule as Rex's own guard.
-  hostNames = lib.attrNames (
-    lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../../../hosts)
-  );
   flakeHosts =
-    lib.concatMap (host: [
-      host
-      (flake.lib.tailnetHost (flake.lib.tailnetNode host))
-    ]) hostNames
-    ++ lib.mapAttrsToList (_: block: block.HostName) offTailnetHosts;
+    withTailnetNames hostNames ++ lib.mapAttrsToList (_: block: block.HostName) offTailnetHosts;
 
   # Flake hosts on a node of another name (wsl, on its Windows host's), by
   # their flake names.
@@ -54,10 +53,7 @@ let
   # The hosts that authorize the owner's login keys (modules/hosts/user).
   loginHosts =
     file:
-    lib.concatMap (host: [
-      host
-      (flake.lib.tailnetHost (flake.lib.tailnetNode host))
-    ]) (lib.filter (host: builtins.pathExists ../../../hosts/${host}/${file}) hostNames);
+    withTailnetNames (lib.filter (host: builtins.pathExists ../../../hosts/${host}/${file}) hostNames);
   nixosHosts = loginHosts "configuration.nix";
   darwinHosts = loginHosts "darwin-configuration.nix";
   # Apple's sshd names mldsa44 differently and cannot read the key, so the
@@ -132,8 +128,8 @@ in
           text = flake.lib.sshKeys.rsa + "\n";
         };
 
-        # On WSL, ssh is aliased to ssh.exe which uses Windows SSH config,
-        # so this config is only relevant for native Linux and macOS
+        # Under WSL the ssh on PATH is Windows' ssh.exe (openssh-wsl), which
+        # reads the Windows config.
         programs.ssh = {
           enable = !isWsl;
           enableDefaultConfig = false;
@@ -152,7 +148,6 @@ in
                 # only where no agent key is accepted, or no agent is reachable.
                 IdentityFile = lib.mkIf cfg.mldsa44Identity.enable "~/.ssh/id_mldsa44_ed25519";
                 ServerAliveInterval = 25;
-                ServerAliveCountMax = 3;
               };
 
               # Naming the RSA key puts it ahead of the agent's other keys,

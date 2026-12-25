@@ -5,18 +5,11 @@
   ...
 }:
 let
-  cfg = config.dotfiles.ssh.agentRouter;
   package = perSystem.self.ssh-agent-router;
   router = "${package}/bin/ssh-agent-router";
 in
 {
-  options.dotfiles.ssh.agentRouter.enable = lib.mkOption {
-    type = lib.types.bool;
-    default = config.dotfiles.ssh.enable;
-    description = "Route persistent SSH terminal sessions to the newest live forwarded agent.";
-  };
-
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf config.dotfiles.ssh.enable {
     home.packages = [ package ];
 
     # SSH_AUTH_SOCK wins when present; local desktop shells retain the
@@ -32,7 +25,7 @@ in
       # the daemon runs. The exported marker lets child shells, such as the
       # `$SHELL -c` behind OpenSSH's Match exec, skip it; a new SSH login or
       # multiplexer pane still routes.
-      zsh.envExtra = lib.mkIf config.dotfiles.shell.zsh.enable ''
+      zsh.envExtra = ''
         if [[ -n "$SSH_CONNECTION" && "$_SSH_AGENT_ROUTED" != "$TMUX$ZELLIJ:$SSH_AUTH_SOCK" ]]; then
           if _agent_socket="$(${router} shell)"; then
             if [[ -n "$_agent_socket" ]]; then
@@ -44,7 +37,7 @@ in
         fi
       '';
 
-      nushell.extraEnv = lib.mkIf config.dotfiles.shell.nushell.enable ''
+      nushell.extraEnv = ''
         if ($env.SSH_CONNECTION? | default "") != "" {
           let context = $"($env.TMUX? | default "")($env.ZELLIJ? | default ""):"
           if ($env._SSH_AGENT_ROUTED? | default "") != $"($context)($env.SSH_AUTH_SOCK? | default "")" {
