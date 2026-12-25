@@ -23,7 +23,7 @@ let
   wslRoute =
     if
       osConfig != null
-      && osConfig.dotfiles.host.wsl
+      && osConfig.dotfiles.platform.wsl.enable
       && config.home.username == osConfig.dotfiles.host.username
     then
       osConfig.dotfiles.network.wslServe.rex or null

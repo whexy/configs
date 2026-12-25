@@ -18,7 +18,8 @@ in
         # Resolve's MCP server is the macOS app's own, or a Windows program
         # reached through WSL interop. Standalone homes have no osConfig to
         # say this is WSL.
-        assertion = pkgs.stdenv.hostPlatform.isDarwin || args.osConfig.dotfiles.host.wsl or false;
+        assertion =
+          pkgs.stdenv.hostPlatform.isDarwin || args.osConfig.dotfiles.platform.wsl.enable or false;
         message = "dotfiles.agenticTooling.video.editing.enable requires a macOS or WSL host.";
       }
       {

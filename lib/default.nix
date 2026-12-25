@@ -127,7 +127,6 @@ in
       agenixPq.system
       ../modules/hosts/nixos.nix
       {
-        dotfiles.host.wsl = wsl;
         nixpkgs = {
           hostPlatform = system;
           # op-wsl swaps 1Password's CLI for the Windows one, so these apply

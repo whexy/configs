@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.dotfiles.terminal.rex.tailnet;
-  inherit (config.dotfiles.host) wsl;
+  wsl = config.dotfiles.platform.wsl.enable;
 in
 {
   imports = [ inputs.rex.nixosModules.default ];

@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.dotfiles.compat;
-  wsl = config.dotfiles.host.wsl;
+  wsl = config.dotfiles.platform.wsl.enable;
 
   host = pkgs.stdenv.hostPlatform.system;
   universe = [

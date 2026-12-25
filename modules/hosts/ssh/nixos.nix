@@ -7,7 +7,7 @@ in
     dotfiles.network.wslServe.ssh =
       lib.mkIf
         (
-          config.dotfiles.host.wsl
+          config.dotfiles.platform.wsl.enable
           && config.dotfiles.network.tailscale.enable
           && config.services.openssh.enable
         )

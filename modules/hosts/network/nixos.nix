@@ -9,7 +9,7 @@ let
   cfg = config.dotfiles.network;
   # WSL shares the Windows network stack, so the Windows client owns the
   # tailnet node; a Linux tailscaled there would register a second one.
-  inherit (config.dotfiles.host) wsl;
+  wsl = config.dotfiles.platform.wsl.enable;
 in
 {
   config = lib.mkMerge [

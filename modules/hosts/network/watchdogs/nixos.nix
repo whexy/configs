@@ -6,6 +6,7 @@
 }:
 let
   cfg = config.dotfiles.network;
+  inherit (config.dotfiles.platform) wsl;
 in
 {
   config = lib.mkMerge [
@@ -197,7 +198,7 @@ in
       };
     })
 
-    (lib.mkIf (cfg.tailscale.enable && cfg.tailscale.watchdog.enable && !config.dotfiles.host.wsl) {
+    (lib.mkIf (cfg.tailscale.enable && cfg.tailscale.watchdog.enable && !wsl.enable) {
       systemd.services.tailscale-watchdog = {
         description = "Restart tailscaled, then reboot, while the internet works but the tailnet does not";
         wantedBy = [ "multi-user.target" ];

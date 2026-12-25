@@ -15,10 +15,11 @@ let
   # host's primary user only.
   systemRoute =
     let
-      inherit (osConfig.dotfiles) host network;
+      inherit (osConfig.dotfiles) host network platform;
       route = osConfig.dotfiles.terminal.rex.tailnet;
       account = "${host.username}@${flake.lib.tailnetHost (flake.lib.tailnetNode host.hostName)}";
-      served = if host.wsl then network.wslServe ? rex && cfg.rex.server.enable else route.enable;
+      served =
+        if platform.wsl.enable then network.wslServe ? rex && cfg.rex.server.enable else route.enable;
     in
     if network.tailscale.enable && served && config.home.username == host.username then
       # Rex clients try HTTPS on 7297 for a bare host name.

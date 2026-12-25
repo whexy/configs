@@ -14,7 +14,7 @@ in
       {
         assertions = [
           {
-            assertion = config.dotfiles.host.wsl;
+            assertion = options ? wsl;
             message = "dotfiles.platform.wsl needs the NixOS-WSL module; set wsl = true in flake.lib.nixosHost.";
           }
         ];

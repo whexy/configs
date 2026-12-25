@@ -11,7 +11,7 @@ let
   osConfig = args.osConfig or null;
   cfg = config.dotfiles.ssh;
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
-  isWsl = osConfig != null && osConfig.dotfiles.host.wsl;
+  isWsl = osConfig != null && osConfig.dotfiles.platform.wsl.enable;
 
   # Flake hosts off the tailnet, the shared servers, reached through their
   # tailnet relays, which relay ssh to them (dotfiles.tailnetRelay.serves).

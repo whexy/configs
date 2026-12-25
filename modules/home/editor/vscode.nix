@@ -9,7 +9,7 @@
 }@args:
 let
   cfg = config.dotfiles.editor;
-  isWsl = args.osConfig.dotfiles.host.wsl or false;
+  isWsl = args.osConfig.dotfiles.platform.wsl.enable or false;
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
   platform = if isDarwin then "darwin" else "linux";
   # Ghostty's and Neovide's paste key.

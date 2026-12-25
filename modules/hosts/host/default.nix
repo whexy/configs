@@ -1,5 +1,4 @@
-# Host metadata. flake.lib.nixosHost and darwinHost assign it from their
-# arguments; Home Manager modules read it as osConfig.dotfiles.host.
+# Host metadata, which Home Manager modules read as osConfig.dotfiles.host.
 { config, lib, ... }:
 {
   options.dotfiles.host = {
@@ -19,11 +18,6 @@
       type = lib.types.str;
       default = "whexy";
       description = "Primary user for this host.";
-    };
-    wsl = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Whether this host runs under WSL.";
     };
   };
 }
