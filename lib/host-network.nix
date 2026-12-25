@@ -1,47 +1,15 @@
 # How each home is reached, read from its evaluated configuration: its tailnet
 # node, who can reach its sshd, its T3 Code server's routes, how its agents
 # reach the model gateways, its Rex route, and its public tunnels.
-# `nix eval --raw .#lib.hostNetwork.table` prints it. Standalone homes are
-# read from x86_64-linux, the only system they run on.
+# `nix eval --raw .#lib.hostNetwork.table` prints it.
 {
   lib,
-  self,
+  homes,
   tailnetHost,
   tailnetNode,
   t3,
 }:
 let
-  systemHomes =
-    kind: configurations:
-    lib.concatLists (
-      lib.mapAttrsToList (
-        host: system:
-        lib.mapAttrsToList (user: home: {
-          inherit
-            host
-            user
-            kind
-            home
-            ;
-          os = system.config;
-        }) (system.config.home-manager.users or { })
-      ) configurations
-    );
-
-  standaloneHomes = lib.mapAttrsToList (
-    name: configuration:
-    let
-      parts = lib.splitString "@" name;
-    in
-    {
-      host = lib.last parts;
-      user = lib.head parts;
-      kind = "standalone";
-      home = configuration.config;
-      os = null;
-    }
-  ) self.legacyPackages.x86_64-linux.homeConfigurations;
-
   describe =
     {
       host,
@@ -121,12 +89,6 @@ let
       publicRunning = d.tunnels.enable;
     };
 
-  homes = map describe (
-    systemHomes "nixos" self.nixosConfigurations
-    ++ systemHomes "darwin" self.darwinConfigurations
-    ++ standaloneHomes
-  );
-
   columns = [
     {
       title = "HOME";
@@ -159,7 +121,10 @@ let
   ];
 
   cells = row: map (c: if c.cell row == null then "-" else toString (c.cell row)) columns;
-  rows = [ (map (c: c.title) columns) ] ++ map cells homes;
+  rows = [
+    (map (c: c.title) columns)
+  ]
+  ++ map (home: cells (describe home)) (lib.concatLists (lib.attrValues homes));
   widths = lib.genList (i: lib.foldl' lib.max 0 (map (r: lib.stringLength (lib.elemAt r i)) rows)) (
     lib.length columns
   );
@@ -168,6 +133,5 @@ let
     row: lib.trimWith { end = true; } (lib.concatStringsSep "  " (lib.zipListsWith pad widths row));
 in
 {
-  inherit homes;
   table = lib.concatMapStrings (row: line row + "\n") rows;
 }

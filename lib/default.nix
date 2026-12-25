@@ -43,6 +43,13 @@ let
     overlays.llm-tools
   ];
 
+  t3 = import ./t3.nix { inherit tailnetHost; };
+
+  homes = import ./homes.nix {
+    inherit lib;
+    inherit (inputs) self;
+  };
+
   # Caps are preset modules, not options. They assign feature options with
   # lib.mkDefault; hosts override individual values with plain assignments.
   capsModules = caps: map (cap: ../modules/caps/${cap}.nix) caps;
@@ -62,23 +69,23 @@ in
     tailnetNode
     overlays
     commonOverlays
-    capsModules
     homeCapsModules
+    homes
+    t3
     ;
 
   importDir = import ./importDir.nix { inherit lib; };
 
-  t3 = import ./t3.nix { inherit tailnetHost; };
-
-  hostTunnels = import ./host-tunnels.nix {
-    inherit lib;
-    inherit (inputs) self;
-  };
+  hostTunnels = import ./host-tunnels.nix { inherit lib homes; };
 
   hostNetwork = import ./host-network.nix {
-    inherit lib tailnetHost tailnetNode;
-    inherit (inputs) self;
-    t3 = import ./t3.nix { inherit tailnetHost; };
+    inherit
+      lib
+      homes
+      tailnetHost
+      tailnetNode
+      t3
+      ;
   };
 
   userService = import ./user-service.nix;
@@ -107,7 +114,6 @@ in
     {
       system,
       hostName,
-      username ? "whexy",
       caps,
       modules ? [ ],
       wsl ? false,
@@ -119,19 +125,9 @@ in
       inputs.disko.nixosModules.disko
       inputs.agenix.nixosModules.default
       agenixPq.system
-      ({ modulesPath, ... }: {
-        imports = [ (modulesPath + "/image/images.nix") ];
-      })
       ../modules/hosts/nixos.nix
       {
-        dotfiles.host = {
-          inherit
-            system
-            hostName
-            username
-            wsl
-            ;
-        };
+        dotfiles.host.wsl = wsl;
         nixpkgs = {
           hostPlatform = system;
           # op-wsl swaps 1Password's CLI for the Windows one, so these apply
@@ -171,7 +167,6 @@ in
     {
       system,
       hostName,
-      username ? "whexy",
       caps,
       modules ? [ ],
     }:
@@ -182,9 +177,6 @@ in
       agenixPq.system
       ../modules/hosts/darwin.nix
       {
-        dotfiles.host = {
-          inherit system hostName username;
-        };
         nixpkgs = {
           hostPlatform = system;
           # Blueprint's injected pkgs follows the NixOS nixpkgs input; keep

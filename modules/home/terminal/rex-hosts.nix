@@ -9,34 +9,13 @@
   self,
 }:
 let
-  hostNames = lib.attrNames (
-    lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../../../hosts)
-  );
-  systems = flake.nixosConfigurations // flake.darwinConfigurations;
-  # CI evaluates standalone homes for x86_64-linux; the route is the same
-  # for every system.
-  standalone = flake.legacyPackages.x86_64-linux.homeConfigurations;
-
-  homesOf =
-    host:
-    if systems ? ${host} then
-      map (home: {
-        inherit home;
-        system = systems.${host}.config;
-      }) (lib.attrValues systems.${host}.config.home-manager.users)
-    else
-      map (name: {
-        home = standalone.${name}.config;
-        system = null;
-      }) (lib.filter (name: lib.last (lib.splitString "@" name) == host) (lib.attrNames standalone));
-
   icon =
-    system:
-    if system == null then
+    os:
+    if os == null then
       "server.rack"
-    else if system.nixpkgs.hostPlatform.isDarwin then
-      if system.dotfiles.hardware.display.macbookScreen or false then "macbook" else "macmini"
-    else if system.dotfiles.desktop.enable then
+    else if os.nixpkgs.hostPlatform.isDarwin then
+      if os.dotfiles.hardware.display.macbookScreen or false then "macbook" else "macmini"
+    else if os.dotfiles.desktop.enable then
       "desktopcomputer"
     else
       "server.rack";
@@ -51,15 +30,23 @@ let
     in
     "host:${part 0 8}-${part 8 4}-${part 12 4}-${part 16 4}-${part 20 12}";
 in
-lib.concatMap (
-  host:
-  map (
-    { home, system }:
+map
+  (
+    {
+      host,
+      home,
+      os,
+      ...
+    }:
     {
       label = host;
       id = id host;
       endpoints = [ home.dotfiles.terminal.rex.route ];
-      icon = icon system;
+      icon = icon os;
     }
-  ) (lib.filter ({ home, ... }: home.dotfiles.terminal.rex.route != null) (homesOf host))
-) (lib.remove self hostNames)
+  )
+  (
+    lib.filter ({ home, ... }: home.dotfiles.terminal.rex.route != null) (
+      lib.concatLists (lib.attrValues (removeAttrs flake.lib.homes [ self ]))
+    )
+  )
