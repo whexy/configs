@@ -59,7 +59,19 @@ in
                       "true"
                   }
                 }
-                until online && tailnet; do
+                waiting=
+                while true; do
+                  if ! online; then
+                    missing="the internet"
+                  elif ! tailnet; then
+                    missing="the tailnet"
+                  else
+                    break
+                  fi
+                  if [[ $missing != "$waiting" ]]; then
+                    echo "waiting for $missing"
+                    waiting=$missing
+                  fi
                   sleep 15
                 done
                 echo "online; this boot is good"
