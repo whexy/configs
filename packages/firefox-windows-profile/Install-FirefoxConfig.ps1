@@ -3,11 +3,7 @@
   Installs the Nix-generated Firefox configuration into Windows Firefox.
 
 .DESCRIPTION
-  Copies the files sitting next to this script:
-
-    user.js               -> every profile in %APPDATA%\Mozilla\Firefox\Profiles
-    chrome/userChrome.css -> <profile>\chrome\userChrome.css
-    policies.json         -> <Firefox install dir>\distribution\policies.json
+  Copies the files sitting next to this script to the places README.md lists.
 
   policies.json lives in the Firefox installation directory, which requires
   administrator rights, so the script re-launches itself elevated. Restart
@@ -33,7 +29,7 @@ trap {
     exit 1
 }
 
-$src = Split-Path -Parent $MyInvocation.MyCommand.Path
+$src = $PSScriptRoot
 
 function Test-Administrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -53,7 +49,6 @@ if (Get-Process firefox -ErrorAction SilentlyContinue) {
     Write-Warning 'Firefox is running; the new settings only apply after a full restart.'
 }
 
-# --- Per-profile files -------------------------------------------------------
 $profilesRoot = Join-Path $AppData 'Mozilla\Firefox\Profiles'
 if (-not (Test-Path $profilesRoot)) {
     throw "No Firefox profiles found at $profilesRoot. Start Firefox once, then re-run."
@@ -67,7 +62,6 @@ foreach ($profile in Get-ChildItem $profilesRoot -Directory) {
     Write-Host "Updated profile: $($profile.Name)"
 }
 
-# --- policies.json -----------------------------------------------------------
 $installDir = @(
     (Join-Path $env:ProgramFiles 'Mozilla Firefox'),
     (Join-Path ${env:ProgramFiles(x86)} 'Mozilla Firefox')

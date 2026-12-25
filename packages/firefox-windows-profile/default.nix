@@ -4,12 +4,6 @@
 # source of truth as the Home Manager module (modules/home/browser/
 # firefox.nix). On the WSL host, `nix run .#firefox-windows-profile` installs
 # it; `.#firefox-windows-profile.bundle` is the bundle alone.
-#
-# Bundle layout:
-#   user.js                    -> %APPDATA%\Mozilla\Firefox\Profiles\*\user.js
-#   chrome/userChrome.css      -> <profile>\chrome\userChrome.css
-#   policies.json              -> <Firefox install>\distribution\policies.json
-#   Install-FirefoxConfig.ps1  -> PowerShell installer (self-elevating)
 let
   inherit (pkgs) lib;
   shared = import ../../modules/home/browser/firefox/shared.nix;
@@ -27,22 +21,17 @@ let
     )
   );
 
-  # Home Manager writes search engines into the profile's search.json.mozlz4,
-  # but that file carries a verification hash tied to the local profile path,
-  # so it cannot be reused across machines. The SearchEngines enterprise
-  # policy (Firefox 139+) is the portable equivalent on Windows.
+  # Search engines go through a policy because a profile's own search file is
+  # tied to its machine; README.md has the details.
   policiesJson = pkgs.writeText "policies.json" (
     builtins.toJSON {
       policies = shared.policies // {
         SearchEngines = {
-          Add = lib.mapAttrsToList (
-            name: engine:
-            {
-              Name = name;
-              URLTemplate = engine.url;
-            }
-            // lib.optionalAttrs (engine ? suggestUrl) { SuggestURLTemplate = engine.suggestUrl; }
-          ) shared.search.engines;
+          Add = lib.mapAttrsToList (name: engine: {
+            Name = name;
+            URLTemplate = engine.url;
+            SuggestURLTemplate = engine.suggestUrl;
+          }) shared.search.engines;
           Default = shared.search.default;
         };
       };
