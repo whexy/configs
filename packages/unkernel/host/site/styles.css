@@ -19,13 +19,6 @@
 }
 
 @font-face {
-  font-family: "Fira Sans";
-  src: url("./fonts/FiraSans-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
   font-family: "FiraCode Nerd Font";
   src: url("./fonts/FiraCodeNerdFont-Regular.woff2") format("woff2");
   font-weight: 400;
@@ -181,7 +174,7 @@
   }
 
   .tab-button {
-    @apply focus-visible:outline-accent flex h-full min-w-0 flex-1 items-center gap-2 rounded-xl ps-2.5 pe-2 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2;
+    @apply flex h-full min-w-0 flex-1 items-center gap-2 rounded-xl ps-2.5 pe-2 text-sm font-medium focus-visible:-outline-offset-2;
   }
 
   .tab-label {
@@ -189,7 +182,7 @@
   }
 
   .tab-close {
-    @apply text-ink-faint focus-visible:outline-accent me-1 grid size-6 shrink-0 place-items-center rounded-lg transition-colors duration-150 hover:bg-black/5 hover:text-ink-strong focus-visible:outline-2;
+    @apply text-ink-faint me-1 grid size-6 shrink-0 place-items-center rounded-lg transition-colors duration-150 hover:bg-black/5 hover:text-ink-strong;
   }
 
   .tab-close .icon {
@@ -205,7 +198,7 @@
   }
 
   .action {
-    @apply text-ink-soft focus-visible:outline-accent grid size-7 place-items-center rounded-lg transition-colors duration-150 hover:bg-black/5 hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-40;
+    @apply text-ink-soft grid size-7 place-items-center rounded-lg transition-colors duration-150 hover:bg-black/5 hover:text-ink-strong disabled:pointer-events-none disabled:opacity-40;
   }
 
   /* ================= Workspace ================= */
@@ -325,14 +318,14 @@
 
   @supports (position-area: block-end) {
     .menu {
-      @apply inset-auto m-0 mt-2;
+      @apply inset-auto mt-2;
       position-area: block-end span-inline-start;
       position-try-fallbacks: flip-inline;
     }
   }
 
   .menu-item {
-    @apply text-ink-glass focus-visible:outline-accent flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm font-medium transition-colors duration-150 hover:bg-black/5 hover:text-ink-strong focus-visible:outline-2;
+    @apply text-ink-glass flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm font-medium transition-colors duration-150 hover:bg-black/5 hover:text-ink-strong;
   }
 
   .menu-item .icon {
@@ -344,7 +337,7 @@
   }
 
   .toast {
-    @apply font-title text-ink-glass fixed inset-x-4 bottom-4 z-50 mx-auto block w-fit max-w-md cursor-pointer rounded-xl border border-black/5 bg-white px-4 py-2 text-sm break-words whitespace-pre-wrap shadow-md shadow-black/10;
+    @apply text-ink-glass bottom-4 z-50 block max-w-md cursor-pointer rounded-xl border border-black/5 bg-white px-4 py-2 text-sm break-words whitespace-pre-wrap shadow-black/10;
   }
 
   /* ================= Settings ================= */
@@ -388,7 +381,7 @@
   }
 
   .row input {
-    @apply font-title text-ink focus-visible:outline-accent w-20 rounded-lg border border-black/10 bg-white px-2 py-1 text-end text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 disabled:text-ink-faint;
+    @apply text-ink w-20 rounded-lg border border-black/10 bg-white px-2 py-1 text-end text-sm tabular-nums disabled:text-ink-faint;
   }
 
   .stepper {
@@ -405,7 +398,7 @@
   }
 
   .stepper-button {
-    @apply text-ink-soft focus-visible:outline-accent grid size-8 place-items-center rounded-lg transition-colors duration-150 hover:bg-black/5 hover:text-ink-strong focus-visible:outline-2;
+    @apply text-ink-soft grid size-8 place-items-center rounded-lg transition-colors duration-150 hover:bg-black/5 hover:text-ink-strong;
   }
 
   .unit {
@@ -445,7 +438,7 @@
   }
 
   .boot-log summary {
-    @apply text-ink-subtle focus-visible:outline-accent cursor-pointer rounded-md text-sm hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-offset-2;
+    @apply text-ink-subtle cursor-pointer rounded-md text-sm hover:text-ink-strong;
   }
 
   .boot-log .boot-steps {
@@ -482,15 +475,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn-glass,
-  .spinner,
-  .boot-meter span {
-    animation: none;
-    transition: none;
+  .btn-glass {
     scale: none;
-  }
-
-  .boot-meter span {
-    scale: var(--progress, 0) 1;
   }
 }
