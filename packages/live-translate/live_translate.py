@@ -1,14 +1,6 @@
 """Live speech -> Simplified Chinese translation in the terminal.
 
-Two passes run on the same audio:
-  * live:  while someone is still talking, the in-progress utterance is
-           re-transcribed and re-translated about once a second; this text
-           is provisional (dim) and keeps changing as more words arrive.
-  * final: OpenAI Realtime transcription with server VAD closes the utterance
-           at a pause; its transcript is translated (streamed) and replaces
-           the provisional text, then scrolls up as history.
-
-See README.md beside this file for usage.
+See README.md beside this file for the two passes it runs and for usage.
 """
 
 import argparse
@@ -64,7 +56,6 @@ def split_tagged(raw: str) -> tuple[str, str]:
 
 @dataclass
 class Segment:
-    item_id: str
     start_ms: int | None = None
     live_src: str = ""  # provisional, from the live pass
     live_raw: str = ""
@@ -96,6 +87,7 @@ class App:
         self.order: list[str] = []
         self.history: list[tuple[str, str]] = []  # recent final (src, raw) for context
         self.status = "connecting…"
+        self.live_error = ""  # of the latest live pass
         self.active: Segment | None = None  # utterance currently being spoken
         self.last_event = time.time()
         # Audio already sent to the server, aligned with its audio_start_ms clock.
@@ -107,7 +99,7 @@ class App:
     # ---------- display ----------
     def seg(self, item_id: str) -> Segment:
         if item_id not in self.segments:
-            self.segments[item_id] = Segment(item_id)
+            self.segments[item_id] = Segment()
             self.order.append(item_id)
         return self.segments[item_id]
 
@@ -134,22 +126,22 @@ class App:
         return t
 
     def refresh(self):
-        if self.live:
-            self.live.update(self.render())
+        self.live.update(self.render())
 
     def flush_done(self):
         # Finished segments at the head of the queue leave the live area and
         # become permanent scrollback, so the redraw region stays small.
         while self.order and self.segments[self.order[0]].zh_done:
             s = self.segments.pop(self.order.pop(0))
-            if s.src.strip():
+            if s.src:
                 self.live.console.print(self.render_seg(s))
                 self.live.console.print()
 
     def render(self) -> Group:
         parts = [self.render_seg(self.segments[i]) for i in self.order]
         dot = "[bold red]●[/]" if self.active else "[dim]○[/]"
-        parts.append(Text.from_markup(f"{dot} [dim]{self.status}[/]"))
+        line = Text.from_markup(f"{dot} [dim]{self.status}[/]")
+        parts.append(line.append(self.live_error, style="red"))
         return Group(*parts)
 
     # ---------- audio sources ----------
@@ -164,7 +156,7 @@ class App:
 
         def open_stream(rate):
             def cb(indata, frames, t, status):
-                x = indata[:, 0] if indata.ndim > 1 else indata
+                x = indata[:, 0]
                 if rate != RATE:
                     n = int(len(x) * RATE / rate)
                     x = np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x)
@@ -219,12 +211,13 @@ class App:
     # ---------- translation ----------
     def messages(self, text: str, partial: bool) -> list[dict]:
         msgs = [{"role": "system", "content": SYSTEM_PROMPT + (PARTIAL_NOTE if partial else "")}]
-        for src, raw in self.history[-self.args.context :]:
+        for src, raw in self.history[max(0, len(self.history) - self.args.context) :]:
             msgs += [{"role": "user", "content": src}, {"role": "assistant", "content": raw}]
         msgs.append({"role": "user", "content": text})
         return msgs
 
     async def translate_final(self, s: Segment):
+        error = None
         try:
             stream = await self.client.chat.completions.create(
                 model=self.args.model,
@@ -237,12 +230,16 @@ class App:
                     s.raw += chunk.choices[0].delta.content
                     self.refresh()
         except Exception as e:
+            error = str(e)
             s.raw = f"{s.lang}|{s.zh or s.live_zh} [translation error: {e}]"
         s.zh_done = True
         self.last_event = time.time()
-        self.history.append((s.src, s.raw.strip()))
+        if error is None:
+            self.history.append((s.src, s.raw.strip()))
         if self.log:
             rec = {"t": s.started, "lang": s.lang, "src": s.src, "zh": s.zh}
+            if error is not None:
+                rec["error"] = error
             with self.log.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         self.flush_done()
@@ -286,13 +283,15 @@ class App:
         while True:
             await asyncio.sleep(self.args.live_interval)
             s = self.active
-            if s is None or s.start_ms is None or s.src_done:
+            if s is None or s.src_done:
                 continue
             try:
                 await self.live_pass(s)
+                self.live_error = ""
             except Exception as e:
-                if self.args.debug:
-                    self.live.console.print(f"[dim]live pass error: {e}[/]")
+                # The final pass still translates the utterance.
+                self.live_error = f" · live pass failed: {e}"
+            self.refresh()
 
     # ---------- realtime session ----------
     async def run(self):
@@ -312,8 +311,6 @@ class App:
                         "transcription": transcription,
                         "turn_detection": {
                             "type": "server_vad",
-                            "threshold": 0.5,
-                            "prefix_padding_ms": 300,
                             "silence_duration_ms": self.args.silence_ms,
                         },
                     }
@@ -341,8 +338,9 @@ class App:
                         chunk = await q.get()
                         last = chunk is None
                         if last:
-                            # Trailing silence lets VAD close the final turn.
-                            chunk = b"\0" * RATE * 2
+                            # Trailing silence, longer than the pause VAD
+                            # waits for, lets it close the final turn.
+                            chunk = b"\0" * (BYTES_PER_MS * (self.args.silence_ms + 500))
                             self.status = "input ended, finishing…"
                         self.record(chunk)
                         await ws.send(
@@ -366,15 +364,13 @@ class App:
                             live.console.print(f"[dim]event {typ} {ev.get('error') or ''}[/]")
                         if typ == "input_audio_buffer.speech_started":
                             s = self.seg(ev["item_id"])
-                            s.start_ms = ev.get("audio_start_ms", 0)
+                            s.start_ms = ev["audio_start_ms"]
                             self.active = s
                         elif typ == "input_audio_buffer.speech_stopped":
                             self.active = None
-                        elif typ == "conversation.item.input_audio_transcription.delta":
-                            self.seg(ev["item_id"]).src += ev.get("delta", "")
                         elif typ == "conversation.item.input_audio_transcription.completed":
                             s = self.seg(ev["item_id"])
-                            s.src = ev.get("transcript", s.src).strip()
+                            s.src = ev["transcript"].strip()
                             s.src_done = True
                             if s.src:
                                 t = asyncio.create_task(self.translate_final(s))
@@ -404,8 +400,7 @@ class App:
                                 waiting, return_when=asyncio.FIRST_COMPLETED
                             )
                             for t in done:
-                                if t.exception():
-                                    raise t.exception()
+                                t.result()
                             if recv_task in done:
                                 break
                         # Wait for the server to go quiet and translations to drain.
@@ -419,15 +414,26 @@ class App:
                     else:
                         done, _ = await asyncio.wait(workers, return_when=asyncio.FIRST_COMPLETED)
                         for t in done:
-                            if t.exception():
-                                raise t.exception()
+                            t.result()
+                    if recv_task.done():
+                        recv_task.result()
+                        sent_all = send_task.done()
+                        src_task.cancel()
+                        send_task.cancel()
+                        if tasks:
+                            await asyncio.wait(tasks, timeout=60)
+                        if not sent_all or self.segments:
+                            sys.exit("live-translate: the server closed the session")
                 finally:
                     for t in workers:
                         t.cancel()
 
 
 def main():
-    p = argparse.ArgumentParser(description="Live speech → Simplified Chinese translation (OpenAI)")
+    p = argparse.ArgumentParser(
+        prog="live-translate",
+        description="Live speech → Simplified Chinese translation (OpenAI)",
+    )
     p.add_argument(
         "--lang", help="pin source language as ISO 639-1 code (e.g. tr); default auto-detect"
     )
@@ -435,7 +441,7 @@ def main():
     p.add_argument("--list-devices", action="store_true")
     p.add_argument("--stdin", action="store_true", help="read raw s16le 24kHz mono PCM from stdin")
     p.add_argument(
-        "--model", default="gpt-4.1-mini", help="translation model (default: gpt-4.1-mini)"
+        "--model", default="gpt-4.1-mini", help="translation model (default: %(default)s)"
     )
     p.add_argument("--asr-model", default="gpt-4o-transcribe", help="final transcription model")
     p.add_argument(

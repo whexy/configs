@@ -12,22 +12,9 @@ let
     ]
   );
 in
-pkgs.stdenvNoCC.mkDerivation {
-  pname = "live-translate";
-  version = "1.0.0";
-  src = pkgs.lib.fileset.toSource {
-    root = ./.;
-    fileset = ./live_translate.py;
-  };
-
-  nativeBuildInputs = [ pkgs.makeWrapper ];
-  installPhase = ''
-    runHook preInstall
-    install -Dm644 live_translate.py $out/lib/live-translate/live_translate.py
-    makeWrapper ${python}/bin/python3 $out/bin/live-translate \
-      --add-flags "$out/lib/live-translate/live_translate.py"
-    runHook postInstall
-  '';
+pkgs.writeShellApplication {
+  name = "live-translate";
+  text = ''exec ${python}/bin/python3 -I ${./live_translate.py} "$@"'';
 
   meta = {
     description = "Live speech translation into Simplified Chinese in the terminal, with OpenAI";
