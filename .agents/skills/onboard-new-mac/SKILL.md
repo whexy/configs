@@ -76,13 +76,20 @@ leaked: delete it and generate a new one.
 Save the host key as `secrets/keys/<name>.pub` and the home key as
 `secrets/keys/whexy@<name>.pub`, then add `<name>` to `hosts` and
 `"whexy@<name>"` to `users` in `secrets/secrets.nix`. The recipient groups are
-built from those two sets. Rekey and push with the host:
+built from those two sets. Then rekey:
 
 ```sh
 cd secrets && agenix -r -i ~/.config/age/key.txt
 ```
 
-This must be on master, with CI passed, before step 9. The updater follows master, and a first
+The copied config also runs a public tunnel for the T3 server, and the host
+fails evaluation until that tunnel's token is sealed. On mudd, `git add` the
+new files, then follow
+[Publish a new tunnel](../../../modules/home/tunnels/README.md#publish-a-new-tunnel)
+for `t3-<name>`.
+
+Push the host, its keys and the sealed token together. This must be on master,
+with CI passed, before step 9. The updater follows master, and a first
 switch from a master without this host's auto-upgrade turns the updater off
 for good, with no error.
 
