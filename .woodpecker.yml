@@ -2,6 +2,7 @@
 # scripts refer to shell variables only as bare $name; the lanes' scripts
 # live in ci/.
 variables:
+  - &nix_ci ghcr.io/whexy/nix-ci:0.1.0-alpha.2
   # Run the heavy Nix steps on k8s-3, beside the CI cache. They take less than
   # half as long there as on k8s-4 or k8s-5, which have as much memory, so the
   # request alone does not keep them off those nodes.
@@ -26,8 +27,7 @@ variables:
       from_secret: ci_cache_secret_key
     NIX_CACHE_SIGNING_KEY:
       from_secret: nix_cache_signing_key
-  # GitHub App credentials and the build cache, which the update lane and the
-  # checks need.
+  # GitHub App credentials and the build cache.
   - &github_app
     <<: *ci_cache
     GITHUB_APP_ID:
@@ -53,14 +53,11 @@ clone:
     image: woodpeckerci/plugin-git
     backend_options: *k8s_heavy
 steps:
-  # Update every flake input and every package that pins an upstream release
-  # (nightly cron, or a manual run) in one commit, then check it and push it
-  # directly to the repository's primary branch.
+  # The update lane (ci/update.sh): nightly, or a manual run.
   update:
-    image: ghcr.io/whexy/nix-ci:0.1.0-alpha.2
+    image: *nix_ci
     when:
       - event: cron
-        cron: nightly
         branch: master
       # whexy/t3code's CI starts a manual run with T3CODE_FORK_REV after each
       # build; it is not a request to update. A manual run elsewhere would
@@ -68,23 +65,19 @@ steps:
       - event: manual
         branch: master
         evaluate: '(T3CODE_FORK_REV ?? "") == ""'
-    depends_on: []
     backend_options: *k8s_heavy
     environment: *github_app
     commands:
       - bash ci/update.sh
-  # Pin the t3code-fork input to a commit whexy/t3code's CI built and pushed
-  # to whexy-t3code.cachix.org. That CI starts this lane through Woodpecker's
-  # API, as a manual run with the variable T3CODE_FORK_REV; no other manual
-  # step runs then. A rev that is no longer the fork's head is superseded by
-  # the run its successor starts, so it ends without pinning.
+  # The pin lane (ci/pin-t3code-fork.sh). whexy/t3code's CI starts it through
+  # Woodpecker's API, as a manual run with the variable T3CODE_FORK_REV; no
+  # other manual step runs then.
   pin-t3code-fork:
-    image: ghcr.io/whexy/nix-ci:0.1.0-alpha.2
+    image: *nix_ci
     when:
       - event: manual
         branch: master
         evaluate: '(T3CODE_FORK_REV ?? "") != ""'
-    depends_on: []
     backend_options: *k8s_heavy
     environment: *github_app
     commands:
@@ -92,44 +85,35 @@ steps:
   # Build every check and evaluate every configuration, in two Pods at once,
   # each with its own memory limit (ci/check.sh).
   check:
-    image: ghcr.io/whexy/nix-ci:0.1.0-alpha.2
+    image: *nix_ci
     backend_options: *k8s_heavy
     when:
       event: push
-    depends_on: []
     # The App fetches the private craft input (ci/check.sh).
     environment: *github_app
     commands:
       - bash ci/check.sh checks darwin home
   check-nixos:
-    image: ghcr.io/whexy/nix-ci:0.1.0-alpha.2
+    image: *nix_ci
     backend_options: *k8s_heavy
     when:
       event: push
-    depends_on: []
     environment: *github_app
     commands:
       - bash ci/check.sh nixos
-  # Build docs (astro) only when docs/ changes on master
   build-docs:
     image: node:22-alpine
     when:
       - event: push
-        branch: master
         path: "docs/**"
-    depends_on: []
     commands:
-      - echo "=== Building docs with astro ==="
       - cd docs
       - npm ci
       - npm run build
-      - echo "OK - docs built"
-  # Deploy docs to Cloudflare Workers (static assets) only when docs/ changes on master
   deploy-docs:
     image: node:22-alpine
     when:
       - event: push
-        branch: master
         path: "docs/**"
     depends_on: [build-docs, check, check-nixos]
     environment:
@@ -138,11 +122,9 @@ steps:
       CLOUDFLARE_ACCOUNT_ID:
         from_secret: CLOUDFLARE_ACCOUNT_ID
     commands:
-      - echo "=== Deploying docs to Cloudflare Workers ==="
       - cd docs
       # wrangler is a docs devDependency, installed by build-docs.
       - npx wrangler deploy
-      - echo "OK - deployed"
   # Announce the commit to the hosts (flake.lib.rollout,
   # packages/dotfiles-upgraded/README.md). It depends on every other step of
   # a push, and Woodpecker starts a step only while none has failed, so this
@@ -152,10 +134,9 @@ steps:
   # of an older pipeline would hand hosts an older commit under a newer
   # pipeline number.
   announce:
-    image: ghcr.io/whexy/nix-ci:0.1.0-alpha.2
+    image: *nix_ci
     when:
       event: push
-      branch: master
     depends_on:
       - check
       - check-nixos
@@ -213,8 +194,7 @@ steps:
   report-failure:
     image: curlimages/curl:8.19.0
     when:
-      - event: [push, cron, manual]
-        branch: master
+      - branch: master
         status: failure
     depends_on:
       - { name: update, optional: true }
