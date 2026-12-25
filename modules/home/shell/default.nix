@@ -26,11 +26,11 @@ in
     };
     zsh = {
       enable = shellEnable "zsh";
-      devExtras = lib.mkEnableOption "shell developer extras (p10k prompt, fzf, zoxide, bat, direnv-instant)";
+      devExtras = lib.mkEnableOption "zsh developer extras: prompt, plugins and the shared tools in tools.nix";
     };
     nushell = {
       enable = shellEnable "nushell";
-      devExtras = lib.mkEnableOption "nushell developer extras (carapace, zoxide, direnv-instant, atuin, starship)";
+      devExtras = lib.mkEnableOption "nushell developer extras: prompt, completions and the shared tools in tools.nix";
     };
   };
 

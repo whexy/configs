@@ -13,16 +13,12 @@ in
     programs = {
       carapace = {
         enable = true;
-        enableNushellIntegration = true;
         enableZshIntegration = false;
-        enableBashIntegration = false;
       };
 
       starship = {
         enable = true;
-        enableNushellIntegration = true;
         enableZshIntegration = false;
-        enableBashIntegration = false;
         settings = {
           add_newline = false;
           # Grey user@host on every prompt, matching the zsh p10k context segment.

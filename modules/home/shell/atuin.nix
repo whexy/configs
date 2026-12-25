@@ -66,10 +66,8 @@ in
       upstream = server;
     };
 
-    # agenix decrypts from a systemd user service or launchd agent that may
-    # run after activation, so read the encrypted credentials directly, with
-    # the post-quantum identity that agenixGenerateKey makes on a fresh home.
-    # The store persists, so this only rewrites it when the credentials change.
+    # Decrypts during activation; lib/agenix-decrypt.nix says why. The store
+    # persists, so this only rewrites it when the credentials change.
     home.activation.provisionAtuin =
       lib.hm.dag.entryAfter
         [

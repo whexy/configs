@@ -19,27 +19,11 @@ in
             mkdir -p $out/share/zsh/site-functions
             incus completion zsh > $out/share/zsh/site-functions/_incus
           '';
-      p10kJjStatus = pkgs.stdenvNoCC.mkDerivation {
-        pname = "p10k-jj-status";
-        version = "2025-11-23";
-
-        src = pkgs.fetchFromGitHub {
-          owner = "xs5871";
-          repo = "p10k-jj-status";
-          rev = "a98672e1cd23f1010875bf6fb376a33b1740a484";
-          hash = "sha256-hTKzE7hNgKwASC4RbyCW8S9F7KaTqqyLBKtkTM7Sz/w=";
-        };
-
-        installPhase = ''
-          runHook preInstall
-
-          mkdir -p $out
-          cp -R . $out/
-          substituteInPlace $out/p10k-jj-status.plugin.zsh \
-            --replace-fail "sed -r" "sed -E"
-
-          runHook postInstall
-        '';
+      p10kJjStatus = pkgs.fetchFromGitHub {
+        owner = "xs5871";
+        repo = "p10k-jj-status";
+        rev = "a98672e1cd23f1010875bf6fb376a33b1740a484";
+        hash = "sha256-hTKzE7hNgKwASC4RbyCW8S9F7KaTqqyLBKtkTM7Sz/w=";
       };
 
       # p10k compiles these files next to itself whenever its directory is
@@ -113,7 +97,6 @@ in
             });
             theme = "";
             plugins = [
-              "command-not-found"
               "docker"
               "docker-compose"
               "extract"
@@ -173,7 +156,6 @@ in
 
             # Main shell configuration (default order 1000).
             ''
-              # fzf configuration
               local TABPREVIEW='
               (
               if [ -d "$realpath" ]; then
@@ -196,19 +178,9 @@ in
 
               # path context-aware jump
               pd() {
-                local line idx raw dir
-
+                local line
                 line=$(
-                  dirs -v | while read idx raw; do
-                    # manual tilde expansion like the reference script
-                    case "$raw" in
-                      "~")   dir="$HOME" ;;
-                      "~/"*) dir="$HOME/''${raw#"~/"}" ;;
-                      "~"*)  continue ;;         # skip unsupported cases
-                      *)     dir="$raw" ;;
-                    esac
-                    echo $(realpath "$dir" 2>/dev/null)
-                  done | fzf --height=15 --reverse --prompt="dir> " --preview 'eza -1 -hl --icons --color=always {}'
+                  dirs -lp | fzf --height=15 --reverse --prompt="dir> " --preview 'eza -1 -hl --icons --color=always {}'
                 ) || return
                 [[ -n "$line" ]] && pushd "$line"
               }
@@ -241,9 +213,7 @@ in
             # Fix: wrap the fzf-tab-complete ZLE widget to pre-evaluate PROMPT before
             # fzf runs, then restore promptsubst after completion finishes.
             (lib.mkOrder 1500 ''
-              # Save the original fzf-tab-complete function body
               functions[_orig_fzf_tab_complete]=$functions[fzf-tab-complete]
-              # Replace fzf-tab-complete with a wrapper
               fzf-tab-complete() {
                 local _ftb_saved_prompt _ftb_saved_rprompt
                 if [[ -o promptsubst ]]; then
