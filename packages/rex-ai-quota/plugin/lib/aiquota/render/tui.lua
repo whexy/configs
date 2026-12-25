@@ -115,7 +115,7 @@ local function draw_header(frame, status, now)
 	local note
 	if status.fetched_at then
 		note = dim("  ·  updated " .. ago(now - status.fetched_at))
-	elseif status.busy or not status.error then
+	elseif status.busy_until or not status.error then
 		note = dim("  ·  loading…")
 	end
 	frame:print(2, 1, cached(nil, nil, true)("AI quota"), note or "")

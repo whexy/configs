@@ -10,12 +10,17 @@ local state = {
 	fetched_at = nil, -- when doc arrived
 	attempted_at = nil, -- when the last request finished, good or bad
 	error = nil, -- why the last attempt failed, cleared by the next success
-	busy = false,
+	busy_until = nil, -- set while a request runs
 }
 
 function M.snapshot()
 	return state
 end
+
+-- Rex drops a waiting callback when its block closes, so a request may never
+-- report back. Past curl's own limit it counts as lost.
+local MAX_TIME = 10
+local LOST_AFTER = MAX_TIME + 5
 
 local function attempt(curl, url)
 	local handle = rex.exec.start({
@@ -24,7 +29,7 @@ local function attempt(curl, url)
 		"--silent",
 		"--show-error",
 		"--max-time",
-		"10",
+		tostring(MAX_TIME),
 		url,
 	})
 	local result = handle:wait()
@@ -44,15 +49,15 @@ end
 -- the state.
 function M.refresh(config, force)
 	local now = rex.time.now()
-	if state.busy then
+	if state.busy_until and now < state.busy_until then
 		return false
 	end
 	if not force and state.attempted_at and now - state.attempted_at < config.interval then
 		return false
 	end
-	state.busy = true
+	state.busy_until = now + LOST_AFTER
 	local doc, err = attempt(config.curl, config.url)
-	state.busy = false
+	state.busy_until = nil
 	state.attempted_at = rex.time.now()
 	if doc then
 		state.doc, state.fetched_at, state.error = doc, state.attempted_at, nil

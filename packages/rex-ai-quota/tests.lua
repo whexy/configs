@@ -11,6 +11,7 @@ rex = { tui = {
 	end,
 } }
 
+local source = require("aiquota.source")
 local model = require("aiquota.model")
 local tui = require("aiquota.render.tui")
 
@@ -138,6 +139,32 @@ test("bar cells: eighths and pace marker", function()
 	eq(cells[7].bg, "track")
 	eq(tui.bar_cells(10, 0.2, 1)[10].glyph, "│", "marker stays inside the bar")
 	eq(tui.bar_cells(10, 0.2, 0.9)[10].bg, "track", "marker over the track")
+end)
+
+test("a request lost with its block does not stop later ones", function()
+	local now, started = 1000, 0
+	rex.time = {
+		now = function()
+			return now
+		end,
+	}
+	rex.exec = {
+		start = function()
+			started = started + 1
+			return { wait = coroutine.yield }
+		end,
+	}
+	local config = { curl = "curl", url = "", interval = 30 }
+	local function refresh()
+		coroutine.wrap(source.refresh)(config, true)
+	end
+	refresh()
+	now = now + 9
+	refresh()
+	eq(started, 1, "requests while one may still run")
+	now = now + 10
+	refresh()
+	eq(started, 2, "requests after the first is lost")
 end)
 
 print(string.format("%d tests, %d failed", count, failures))
