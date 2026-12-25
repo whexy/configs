@@ -9,6 +9,7 @@
 let
   firefox = config.dotfiles.browser.firefox.automation;
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
+  root = "${config.home.homeDirectory}/.firefox-devtools-mcp";
 
   # Keep the desktop browser's force-installed extensions out of automation.
   #
@@ -43,16 +44,34 @@ let
 in
 {
   config = lib.mkIf (firefox.enable && firefox.mcp.enable) {
+    # A home that ran the server with --auto-profile has one profile per
+    # Firefox store path. The fixed profile starts as a link to the one used
+    # last, rather than a copy, since a running session may hold it open.
+    home.activation.adoptAutomationProfile =
+      lib.hm.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ]
+        ''
+          if [ ! -e "${root}/profile" ]; then
+            newest=$(ls -td "${root}"/profile-*/firefox_devtools_mcp_profile 2>/dev/null | head -n1) || true
+            if [ -n "$newest" ]; then
+              newest=$(dirname "$newest")
+              run ln -sfn "''${newest##*/}" "${root}/profile"
+            fi
+          fi
+        '';
+
     dotfiles.agents.mcp.servers.firefox-devtools = {
       command = lib.getExe pkgs.firefox-devtools-mcp;
       args = [
         # Agents run on machines with no display, and even on desktops a
         # browser window they cannot see is only a distraction.
         "--headless"
-        # Keeps cookies and logins in ~/.firefox-devtools-mcp instead of a
-        # fresh temporary profile per session. The server never opens the
-        # user's real profile either way.
-        "--auto-profile"
+        # Keeps cookies and logins across sessions and Firefox updates. The
+        # server never opens the user's real profile.
+        "--profile-path"
+        "${root}/profile"
+        # An agent started before an update still runs the older Firefox,
+        # which would refuse a profile the newer one has used.
+        "--firefoxArg=--allow-downgrade"
         # Network, console, debugger, and profiler modules on top of the
         # default preset; this is what makes the server useful for debugging
         # a page rather than only reading it.
