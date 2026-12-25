@@ -7,7 +7,6 @@ ApplicationWindow {
     id: popup
     width: 360
     height: Math.min(content.implicitHeight + 2 * margin, Screen.desktopAvailableHeight - 60)
-    visible: false
     color: "transparent"
     title: "Quota details"
     flags: Qt.Tool | Qt.FramelessWindowHint
@@ -22,6 +21,53 @@ ApplicationWindow {
     // Usage series slots 0 to 8, the dark palette of the ai-quota website.
     readonly property var series: ["#8f8881", "#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#2f9a2f", "#9085e9", "#e66767"]
     property var snapshot: JSON.parse(bridge.payload)
+
+    component Card: Rectangle {
+        radius: 23
+        color: popup.surface
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.055)
+    }
+
+    component CardTitle: ColumnLayout {
+        id: cardTitle
+        property string title: ""
+        property string subtitle: ""
+        Layout.fillWidth: true
+        spacing: 3
+        Text {
+            textFormat: Text.PlainText
+            text: cardTitle.title
+            color: popup.ink
+            font.pixelSize: 17
+            font.weight: Font.DemiBold
+        }
+        Text {
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            text: cardTitle.subtitle
+            color: popup.secondary
+            font.pixelSize: 11
+            elide: Text.ElideRight
+        }
+    }
+
+    component Headline: Text {
+        textFormat: Text.PlainText
+        color: popup.ink
+        font.pixelSize: 29
+        font.weight: Font.Medium
+        font.features: ({ "tnum": 1 })
+    }
+
+    component AxisLabel: Text {
+        horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
+        color: popup.secondary
+        font.pixelSize: 8
+        font.weight: Font.Medium
+        font.family: popup.mono
+    }
 
     component Segmented: Rectangle {
         id: segmented
@@ -121,16 +167,12 @@ ApplicationWindow {
 
                 Repeater {
                     model: snapshot.cards
-                    delegate: Rectangle {
+                    delegate: Card {
                         id: card
                         required property var modelData
                         property var account: modelData
                         width: content.width
                         height: body.implicitHeight + 40
-                        radius: 23
-                        color: popup.surface
-                        border.width: 1
-                        border.color: Qt.rgba(1, 1, 1, 0.055)
 
                         Column {
                             id: body
@@ -156,32 +198,12 @@ ApplicationWindow {
                                         fillMode: Image.PreserveAspectFit
                                     }
                                 }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 3
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        text: card.account.title
-                                        color: popup.ink
-                                        font.pixelSize: 17
-                                        font.weight: Font.DemiBold
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        textFormat: Text.PlainText
-                                        text: card.account.plan
-                                        color: popup.secondary
-                                        font.pixelSize: 11
-                                        elide: Text.ElideRight
-                                    }
+                                CardTitle {
+                                    title: card.account.title
+                                    subtitle: card.account.plan
                                 }
-                                Text {
-                                    textFormat: Text.PlainText
+                                Headline {
                                     text: popup.percent(card.account.headline)
-                                    color: popup.ink
-                                    font.pixelSize: 29
-                                    font.weight: Font.Medium
-                                    font.features: ({ "tnum": 1 })
                                 }
                             }
 
@@ -219,10 +241,10 @@ ApplicationWindow {
                                         id: track
                                         readonly property real usageX: width * timeline.meter.fraction
                                         readonly property real badgeWidth: 46
-                                        readonly property real badgeX: Math.min(Math.max(usageX, badgeWidth / 2), Math.max(badgeWidth / 2, width - badgeWidth / 2))
+                                        readonly property real badgeX: Math.min(Math.max(usageX, badgeWidth / 2), width - badgeWidth / 2)
                                         readonly property bool showNow: timeline.meter.elapsed !== null
                                         readonly property bool showProjection: timeline.meter.projection !== null && timeline.meter.projection > timeline.meter.used
-                                        readonly property real projectionX: showProjection ? width * timeline.meter.projectionFraction : 0
+                                        readonly property real projectionX: width * timeline.meter.projectionFraction
                                         width: parent.width
                                         height: timeline.meter.axis.length ? 47 : 27
 
@@ -236,7 +258,7 @@ ApplicationWindow {
                                         Rectangle {
                                             visible: track.showNow
                                             y: 10
-                                            width: parent.width * (timeline.meter.elapsed || 0)
+                                            width: parent.width * timeline.meter.elapsed
                                             height: 6
                                             radius: 3
                                             color: Qt.rgba(1, 1, 1, 0.045)
@@ -266,14 +288,14 @@ ApplicationWindow {
                                         }
                                         Rectangle {
                                             y: 10
-                                            width: Math.max(0, track.usageX)
+                                            width: track.usageX
                                             height: 6
                                             radius: 3
                                             color: timeline.tint
                                         }
                                         Rectangle {
                                             visible: track.showNow
-                                            x: Math.min(track.width - 2, track.width * (timeline.meter.elapsed || 0))
+                                            x: Math.min(track.width - 2, track.width * timeline.meter.elapsed)
                                             y: 1
                                             width: 2
                                             height: 24
@@ -308,17 +330,11 @@ ApplicationWindow {
                                                     height: 4
                                                     color: Qt.rgba(1, 1, 1, 0.10)
                                                 }
-                                                Text {
-                                                    x: Math.min(Math.max(0, parent.tickX - 18), Math.max(0, track.width - 36))
+                                                AxisLabel {
+                                                    x: Math.min(Math.max(0, parent.tickX - 18), track.width - 36)
                                                     y: 33
                                                     width: 36
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    textFormat: Text.PlainText
                                                     text: modelData.label
-                                                    color: popup.secondary
-                                                    font.pixelSize: 8
-                                                    font.weight: Font.Medium
-                                                    font.family: popup.mono
                                                 }
                                             }
                                         }
@@ -393,14 +409,10 @@ ApplicationWindow {
                     }
                 }
 
-                Rectangle {
+                Card {
                     visible: snapshot.cards.length === 0
                     width: content.width
                     height: 120
-                    radius: 23
-                    color: popup.surface
-                    border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.055)
                     Text {
                         anchors.centerIn: parent
                         width: parent.width - 40
@@ -413,17 +425,13 @@ ApplicationWindow {
                     }
                 }
 
-                Rectangle {
+                Card {
                     id: poolCard
                     readonly property var pool: snapshot.pool
                     readonly property color tint: snapshot.accent || popup.green
                     visible: !!pool
                     width: content.width
                     height: poolBody.implicitHeight + 40
-                    radius: 23
-                    color: popup.surface
-                    border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.055)
                     onPoolChanged: poolChart.requestPaint()
 
                     Column {
@@ -436,33 +444,13 @@ ApplicationWindow {
                         RowLayout {
                             width: parent.width
                             spacing: 11
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 3
-                                Text {
-                                    textFormat: Text.PlainText
-                                    text: "Pool"
-                                    color: popup.ink
-                                    font.pixelSize: 17
-                                    font.weight: Font.DemiBold
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    textFormat: Text.PlainText
-                                    text: poolCard.pool ? poolCard.pool.subtitle : ""
-                                    color: popup.secondary
-                                    font.pixelSize: 11
-                                    elide: Text.ElideRight
-                                }
+                            CardTitle {
+                                title: "Pool"
+                                subtitle: poolCard.pool ? poolCard.pool.subtitle : ""
                             }
-                            Text {
+                            Headline {
                                 Layout.alignment: Qt.AlignBaseline
-                                textFormat: Text.PlainText
                                 text: poolCard.pool ? poolCard.pool.remaining : ""
-                                color: popup.ink
-                                font.pixelSize: 29
-                                font.weight: Font.Medium
-                                font.features: ({ "tnum": 1 })
                             }
                             Text {
                                 Layout.alignment: Qt.AlignBaseline
@@ -515,7 +503,6 @@ ApplicationWindow {
                                 id: poolChart
                                 width: parent.width
                                 height: 60
-                                renderStrategy: Canvas.Immediate
                                 onWidthChanged: requestPaint()
                                 onPaint: {
                                     const ctx = getContext("2d")
@@ -603,18 +590,12 @@ ApplicationWindow {
 
                             Repeater {
                                 model: poolCard.pool ? poolCard.pool.ticks : []
-                                delegate: Text {
+                                delegate: AxisLabel {
                                     required property var modelData
                                     x: Math.min(Math.max(0, poolChart.width * modelData.x - width / 2), poolChart.width - width)
                                     y: poolChart.height + 6
                                     width: 40
-                                    horizontalAlignment: Text.AlignHCenter
-                                    textFormat: Text.PlainText
                                     text: modelData.label
-                                    color: popup.secondary
-                                    font.pixelSize: 8
-                                    font.weight: Font.Medium
-                                    font.family: popup.mono
                                 }
                             }
                         }
@@ -622,27 +603,23 @@ ApplicationWindow {
                 }
 
                 Text {
-                    visible: snapshot.cards.length > 0 && (snapshot.stale || snapshot.error !== "")
+                    visible: snapshot.cards.length > 0 && snapshot.error !== ""
                     width: content.width
                     leftPadding: 12
                     textFormat: Text.PlainText
-                    text: snapshot.error + (snapshot.loadedAt ? " · showing data from " + snapshot.loadedAt : "")
+                    text: snapshot.error + " · showing data from " + snapshot.loadedAt
                     color: popup.amber
                     font.pixelSize: 10
                     wrapMode: Text.WordWrap
                 }
             }
 
-            Rectangle {
+            Card {
                 id: usageCard
                 readonly property var usage: snapshot.usage
                 visible: snapshot.view === "usage"
                 width: content.width
                 height: usageBody.implicitHeight + 40
-                radius: 23
-                color: popup.surface
-                border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.055)
 
                 Column {
                     id: usageBody
@@ -654,24 +631,9 @@ ApplicationWindow {
                     RowLayout {
                         width: parent.width
                         spacing: 11
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 3
-                            Text {
-                                textFormat: Text.PlainText
-                                text: "Usage"
-                                color: popup.ink
-                                font.pixelSize: 17
-                                font.weight: Font.DemiBold
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                textFormat: Text.PlainText
-                                text: usageCard.usage ? usageCard.usage.period : "All providers"
-                                color: popup.secondary
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
-                            }
+                        CardTitle {
+                            title: "Usage"
+                            subtitle: usageCard.usage ? usageCard.usage.period : "All providers"
                         }
                         Segmented {
                             Layout.preferredWidth: 4 + 38 * snapshot.ranges.length
@@ -703,15 +665,9 @@ ApplicationWindow {
                         RowLayout {
                             width: parent.width
                             spacing: 6
-                            Text {
-                                id: processedText
+                            Headline {
                                 Layout.alignment: Qt.AlignBaseline
-                                textFormat: Text.PlainText
                                 text: usageCard.usage ? usageCard.usage.processed : ""
-                                color: popup.ink
-                                font.pixelSize: 29
-                                font.weight: Font.Medium
-                                font.features: ({ "tnum": 1 })
                             }
                             Text {
                                 Layout.alignment: Qt.AlignBaseline
@@ -787,16 +743,11 @@ ApplicationWindow {
                                         height: 1
                                         color: Qt.rgba(1, 1, 1, modelData.y === 1 ? 0.10 : 0.05)
                                     }
-                                    Text {
+                                    AxisLabel {
                                         y: plot.plotHeight * modelData.y - height / 2
                                         width: plot.gutter - 6
                                         horizontalAlignment: Text.AlignRight
-                                        textFormat: Text.PlainText
                                         text: modelData.label
-                                        color: popup.secondary
-                                        font.pixelSize: 8
-                                        font.weight: Font.Medium
-                                        font.family: popup.mono
                                     }
                                 }
                             }
@@ -824,19 +775,13 @@ ApplicationWindow {
 
                             Repeater {
                                 model: usageCard.usage ? usageCard.usage.ticks : []
-                                delegate: Text {
+                                delegate: AxisLabel {
                                     required property var modelData
                                     readonly property real center: plot.gutter + (modelData.index + 0.5) * plot.step - plot.gap / 2
                                     x: Math.min(Math.max(plot.gutter, center - width / 2), plot.width - width)
                                     y: plot.plotHeight + 7
                                     width: 40
-                                    horizontalAlignment: Text.AlignHCenter
-                                    textFormat: Text.PlainText
                                     text: modelData.label
-                                    color: popup.secondary
-                                    font.pixelSize: 8
-                                    font.weight: Font.Medium
-                                    font.family: popup.mono
                                 }
                             }
 

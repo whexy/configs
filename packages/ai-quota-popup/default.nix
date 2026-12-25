@@ -39,7 +39,6 @@ pkgs.stdenvNoCC.mkDerivation {
     pkgs.qt6.qtdeclarative
   ]
   ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.qt6.qtwayland ];
-  dontBuild = true;
 
   installPhase = ''
     runHook preInstall

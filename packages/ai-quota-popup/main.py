@@ -24,6 +24,7 @@ from PySide6.QtCore import (
     QObject,
     QSettings,
     QTimer,
+    QTimeZone,
     QUrl,
     Signal,
     Slot,
@@ -33,10 +34,10 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
 
-RESOURCES = Path(os.environ.get("AI_QUOTA_POPUP_RESOURCES", Path(__file__).resolve().parent))
+RESOURCES = Path(__file__).resolve().parent
 CONFIG = json.loads((RESOURCES / "config.json").read_text())
 PROVIDERS = {provider["name"] for provider in CONFIG["providers"]}
-ACCENTS = {provider["name"]: provider.get("accent", "") for provider in CONFIG["providers"]}
+ACCENTS = {provider["name"]: provider["accent"] for provider in CONFIG["providers"]}
 VIEWS = ("quota", "usage")
 # What the range picker offers before the first answer names the ranges the
 # server keeps enough data for.
@@ -77,12 +78,11 @@ def countdown(seconds):
 
 
 def display_label(label):
-    hours = re.fullmatch(r"(\d+)h", label)
-    minutes = re.fullmatch(r"(\d+)m", label)
-    if hours:
+    if hours := re.fullmatch(r"(\d+)-hour", label):
         return f"{hours[1]}-hour window"
-    if minutes:
-        return f"{minutes[1]}-minute window"
+    if match := re.fullmatch(r"(\d+)-minute", label):
+        minutes = int(match[1])
+        return f"{minutes // 60}-hour window" if minutes % 60 == 0 else f"{minutes}-minute window"
     return " ".join(word[:1].upper() + word[1:] for word in label.split(" "))
 
 
@@ -135,8 +135,7 @@ def project_meter(meter, observed, now):
         else []
     )
     return {
-        "label": display_label(str(meter.get("label") or "Window")),
-        "raw_label": str(meter.get("label") or "").lower(),
+        "label": display_label(meter["label"]),
         "used": used,
         "fraction": min(1, (used or 0) / 100),
         "countdown": countdown((reset - now).total_seconds()) if reset else "Idle",
@@ -155,24 +154,17 @@ def project_meter(meter, observed, now):
 def project_account(account, fallback_observed, now):
     observed = parse_time(account.get("observed_at")) or fallback_observed
     error = str(account.get("error") or "")
-    meters = [
-        project_meter(meter, None if error else observed, now)
-        for meter in account.get("meters") or []
-        if meter
-    ]
-    preferred = next(
-        (m for m in meters if m["raw_label"] == "weekly"), meters[0] if meters else None
-    )
+    meters = [project_meter(meter, observed, now) for meter in account["meters"]]
+    preferred = next((m for m in meters if m["label"] == "Weekly"), meters[0] if meters else None)
     forecast = None
-    if not error and preferred and preferred["projection"] is not None:
+    if preferred and preferred["projection"] is not None:
         over = preferred["projection"] > 100
         forecast = {
             "text": "Pace may exceed this window" if over else "Room to breathe",
             "value": f"~{round(preferred['projection'])}% at reset",
-            "tint": "amber" if over else "green",
+            "tint": preferred["tint"],
         }
     return {
-        "name": str(account.get("name") or "Account"),
         "plan": str(account.get("plan") or account.get("subtitle") or account.get("name") or ""),
         "headline": preferred["used"] if preferred else None,
         "error": error,
@@ -181,14 +173,13 @@ def project_account(account, fallback_observed, now):
     }
 
 
-def project(raw, config=CONFIG, now=None):
+def project(raw, now):
     """Pure view projection; the jq filter owns the quota selection semantics."""
-    now = now or datetime.now().astimezone()
     updated = parse_time(raw.get("_updated_at"))
     cards = []
-    for provider in config["providers"]:
-        record = raw.get(provider["name"], {"present": False})
-        if not record.get("present"):
+    for provider in CONFIG["providers"]:
+        record = raw[provider["name"]]
+        if not record["present"]:
             continue
         cards.append(
             {
@@ -198,32 +189,19 @@ def project(raw, config=CONFIG, now=None):
                     str(RESOURCES / "logos" / (provider["name"] + ".png"))
                 ).toString(),
                 "accounts": [
-                    project_account(account, updated, now)
-                    for account in record.get("accounts") or []
+                    project_account(account, updated, now) for account in record["accounts"]
                 ],
             }
         )
     return cards
 
 
-def fetch(config=CONFIG, fixture=None):
-    if fixture:
-        raw = Path(fixture).read_text()
-    else:
-        raw = subprocess.run(
-            ["curl", "-fsS", "--max-time", "10", config["apiUrl"]],
-            text=True,
-            capture_output=True,
-            timeout=12,
-            check=True,
-        ).stdout
-        if len(raw) > 2_000_000:
-            raise ValueError("Quota response is too large")
-    parsed = json.loads(raw)
+def fetch():
+    parsed = get_json(CONFIG["apiUrl"])
     if not isinstance(parsed, dict) or not isinstance(parsed.get("providers"), list):
         raise ValueError("Quota response has no providers")
     summaries = {"_updated_at": parsed.get("updated_at")}
-    for provider in config["providers"]:
+    for provider in CONFIG["providers"]:
         result = subprocess.run(
             [
                 "jq",
@@ -234,7 +212,7 @@ def fetch(config=CONFIG, fixture=None):
                 "provider",
                 provider["name"],
             ],
-            input=raw,
+            input=json.dumps(parsed),
             text=True,
             capture_output=True,
             timeout=5,
@@ -246,23 +224,7 @@ def fetch(config=CONFIG, fixture=None):
 
 def local_zone():
     """The IANA name of the local zone, which /api/usage buckets days in."""
-    name = r"[A-Za-z0-9_+-]+(?:/[A-Za-z0-9_+-]+)*"
-    zone = os.environ.get("TZ", "").lstrip(":")
-    if re.fullmatch(name, zone):
-        return zone
-    # Follow /etc/localtime one link at a time: macOS resolves its zoneinfo
-    # directory to zoneinfo.default, and NixOS ends in the store.
-    path = zone if zone.startswith("/") else "/etc/localtime"
-    for _ in range(8):
-        match = re.search(rf"zoneinfo(?:\.default)?/(?:posix/|right/)?({name})$", path)
-        if match:
-            return match[1]
-        try:
-            link = Path(path)
-            path = str(link.parent / link.readlink())
-        except OSError:
-            break
-    return "UTC"
+    return bytes(QTimeZone.systemTimeZoneId()).decode() or "UTC"
 
 
 def count(value):
@@ -362,7 +324,7 @@ def project_usage(raw):
                 "readout": f"{readout(moments[index])}: {detail}",
             }
         )
-    marks = min(len(points), 5 if daily and not named_days else 7 if daily else 5)
+    marks = min(len(points), 7 if named_days else 5)
     ticks = sorted(
         {round(i * (len(points) - 1) / (marks - 1)) for i in range(marks)} if marks > 1 else {0}
     )
@@ -405,7 +367,6 @@ def project_usage(raw):
             }
             for group in groups
         ],
-        "generatedAt": str(raw.get("generated_at") or ""),
     }
 
 
@@ -414,7 +375,7 @@ class UsageError(Exception):
 
 
 def get_json(url):
-    """GET an ai-quota usage route, whose errors carry their reason as JSON."""
+    """GET an ai-quota route, whose errors carry their reason as JSON."""
     result = subprocess.run(
         [
             "curl",
@@ -442,11 +403,9 @@ def get_json(url):
     return json.loads(body)
 
 
-def fetch_usage(range_key, config=CONFIG, fixture=None):
-    if fixture:
-        return project_usage(json.loads(Path(fixture).read_text()))
+def fetch_usage(range_key):
     query = urlencode({"range": range_key, "group": "family", "tz": local_zone()})
-    return project_usage(get_json(f"{config['usageUrl']}?{query}"))
+    return project_usage(get_json(f"{CONFIG['usageUrl']}?{query}"))
 
 
 # /api/usage/quota names Grok by its CLIProxyAPI provider ID.
@@ -568,11 +527,8 @@ def project_pool(pool, raw):
     }
 
 
-def fetch_pools(config=CONFIG, fixture=None):
-    if fixture:
-        raw = json.loads(Path(fixture).read_text())
-    else:
-        raw = get_json(f"{config['poolsUrl']}?{urlencode({'step': '3h'})}")
+def fetch_pools():
+    raw = get_json(f"{CONFIG['poolsUrl']}?{urlencode({'step': '3h'})}")
     if not isinstance(raw, dict) or not isinstance(raw.get("providers"), list):
         raise ValueError("Pool response has no providers")
     pools = {}
@@ -590,15 +546,11 @@ class Controller(QObject):
     usage_fetched = Signal(str, object, str)
     pools_fetched = Signal(object)
 
-    def __init__(self, fixture=None, usage_fixture=None, pools_fixture=None, screenshot=False):
+    def __init__(self, screenshot):
         super().__init__()
-        self.fixture = fixture
-        self.usage_fixture = usage_fixture
-        self.pools_fixture = pools_fixture
         self.pools = {}
         self.pools_at = None
         self.pools_loading = False
-        self.screenshot = screenshot
         self.settings = None if screenshot else QSettings("ai-quota-popup", "ai-quota-popup")
         self.view = "quota"
         stored = self.settings.value("usageRange") if self.settings else None
@@ -613,7 +565,6 @@ class Controller(QObject):
         self.selected = ""
         self.cards = []
         self.error = ""
-        self.stale = False
         self.loaded_at = ""
         self.loading = False
         self.timer = QTimer(self)
@@ -638,7 +589,6 @@ class Controller(QObject):
                     for account in card["accounts"]
                 ],
                 "error": self.error,
-                "stale": self.stale,
                 "loadedAt": self.loaded_at,
                 "loading": self.loading,
                 "view": self.view,
@@ -652,20 +602,15 @@ class Controller(QObject):
             }
         )
 
-    @Property(bool, constant=True)
-    def screenshotMode(self):
-        return self.screenshot
-
     @Slot()
     def hide(self):
-        if self.window:
-            self.window.hide()
+        self.window.hide()
         self.timer.stop()
         self.idle_timer.start()
 
     @Slot(str)
     def setView(self, view):
-        if view in VIEWS and view != self.view:
+        if view != self.view:
             self.view = view
             self.changed.emit()
             self.refresh()
@@ -691,8 +636,8 @@ class Controller(QObject):
 
         def worker():
             try:
-                self.pools_fetched.emit(fetch_pools(fixture=self.pools_fixture))
-            except (OSError, ValueError, UsageError, subprocess.SubprocessError, UnicodeError):
+                self.pools_fetched.emit(fetch_pools())
+            except (OSError, ValueError, UsageError, subprocess.SubprocessError):
                 self.pools_fetched.emit(None)
 
         threading.Thread(target=worker, daemon=True).start()
@@ -716,11 +661,11 @@ class Controller(QObject):
 
         def worker():
             try:
-                result = fetch_usage(range_key, fixture=self.usage_fixture)
+                result = fetch_usage(range_key)
                 self.usage_fetched.emit(range_key, result, "")
             except UsageError as exc:
                 self.usage_fetched.emit(range_key, None, f"Usage is unavailable: {exc}")
-            except (OSError, ValueError, subprocess.SubprocessError, UnicodeError):
+            except (OSError, ValueError, subprocess.SubprocessError):
                 self.usage_fetched.emit(range_key, None, "Could not refresh usage")
 
         threading.Thread(target=worker, daemon=True).start()
@@ -749,10 +694,10 @@ class Controller(QObject):
 
         def worker():
             try:
-                result = fetch(fixture=self.fixture)
+                result = fetch()
                 self.fetched.emit(result, "")
-            except (OSError, ValueError, subprocess.SubprocessError, UnicodeError) as exc:
-                self.fetched.emit(None, str(exc))
+            except (OSError, ValueError, UsageError, subprocess.SubprocessError):
+                self.fetched.emit(None, "Could not refresh quota")
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -760,12 +705,11 @@ class Controller(QObject):
     def _on_fetched(self, result, error):
         self.loading = False
         if error:
-            self.error = "Could not refresh quota"
-            self.stale = bool(self.cards)
+            self.error = error
         else:
             now = datetime.now().astimezone()
             observed = parse_time(result.get("_updated_at")) or now
-            self.cards = project(result, now=now)
+            self.cards = project(result, now)
             observations = [observed]
             for record in result.values():
                 if isinstance(record, dict):
@@ -775,8 +719,8 @@ class Controller(QObject):
                             observations.append(account_time)
             oldest = min(observations)
             self.loaded_at = oldest.astimezone().strftime("%b %d, %H:%M")
-            self.stale = (now - oldest).total_seconds() > max(60, 2 * CONFIG["updateInterval"])
-            self.error = "Quota data has not updated" if self.stale else ""
+            stale = (now - oldest).total_seconds() > max(60, 2 * CONFIG["updateInterval"])
+            self.error = "Quota data has not updated" if stale else ""
         self.changed.emit()
 
     @Slot()
@@ -792,8 +736,6 @@ class Controller(QObject):
         self.window.setPosition(x, max(bounds.top(), y))
 
     def toggle(self, provider, edge=None, view=None):
-        if provider not in PROVIDERS:
-            return
         view = view if view in VIEWS else None
         if self.window.isVisible() and self.selected == provider and view in (None, self.view):
             self.hide()
@@ -865,9 +807,6 @@ def main():
     parser = argparse.ArgumentParser(description="Unified quota detail popup")
     parser.add_argument("--toggle", choices=sorted(PROVIDERS), metavar="PROVIDER")
     parser.add_argument("--view", choices=VIEWS, help="open on quota or usage")
-    parser.add_argument("--fixture", type=Path, help=argparse.SUPPRESS)
-    parser.add_argument("--usage-fixture", type=Path, help=argparse.SUPPRESS)
-    parser.add_argument("--pools-fixture", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--screenshot", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -892,12 +831,6 @@ def main():
                 ]
                 if args.view:
                     command.extend(["--view", args.view])
-                if args.fixture:
-                    command.extend(["--fixture", str(args.fixture.resolve())])
-                if args.usage_fixture:
-                    command.extend(["--usage-fixture", str(args.usage_fixture.resolve())])
-                if args.pools_fixture:
-                    command.extend(["--pools-fixture", str(args.pools_fixture.resolve())])
                 subprocess.Popen(
                     command,
                     stdin=subprocess.DEVNULL,
@@ -907,7 +840,7 @@ def main():
                 )
                 deadline = time.monotonic() + 3
                 while time.monotonic() < deadline:
-                    if send_command(name, "__ping__", edge):
+                    if send_command(name, "__ping__"):
                         break
                     time.sleep(0.05)
                 else:
@@ -936,12 +869,7 @@ def main():
             QLocalServer.removeServer(name)
             if not server.listen(name):
                 raise RuntimeError(server.errorString())
-    controller = Controller(
-        fixture=args.fixture,
-        usage_fixture=args.usage_fixture,
-        pools_fixture=args.pools_fixture,
-        screenshot=bool(args.screenshot),
-    )
+    controller = Controller(screenshot=bool(args.screenshot))
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("bridge", controller)
     engine.load(QUrl.fromLocalFile(str(RESOURCES / "view.qml")))
