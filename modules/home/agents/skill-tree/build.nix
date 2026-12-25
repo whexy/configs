@@ -34,6 +34,6 @@ in
         passAsFile = [ "spec" ];
       }
       ''
-        python3 ${./build.py} "$specPath" "$out"
+        PYTHONPATH=${../../../../lib/skill-links} python3 ${./build.py} "$specPath" "$out"
       '';
 }

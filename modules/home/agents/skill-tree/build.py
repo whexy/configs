@@ -6,13 +6,13 @@ writes from dotfiles.agents.skills.
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import yaml
+from skill_links import links
 
 spec = json.loads(Path(sys.argv[1]).read_text())
 out = Path(sys.argv[2])
@@ -139,21 +139,9 @@ for name, (source, origin) in sorted(sources.items()):
 # Agents reach a skill through their own skills root, and some resolve `..`
 # lexically from there, so a relative link resolves only to a skill in this
 # tree. Anything else a skill links to needs an absolute path.
-LINK = re.compile(r"\]\(\s*<?([^)\s<>]+)|^\s*\[[^\]]+\]:\s*<?([^\s<>]+)", re.MULTILINE)
-# Markdown reads no links in code, where CSS such as `[popover]:is(...)`
-# looks like one.
-FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)", re.MULTILINE | re.DOTALL)
-CODE_SPAN = re.compile(r"(`+).+?\1", re.DOTALL)
 for name, (_, origin) in sorted(sources.items()):
     for doc in sorted((skills / name).rglob("*.md")):
-        prose = CODE_SPAN.sub("", FENCE.sub("", doc.read_text()))
-        for match in LINK.finditer(prose):
-            target = match.group(1) or match.group(2)
-            if target.startswith(("#", "~")) or re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", target):
-                continue
-            path = target.split("#", 1)[0].split("?", 1)[0]
-            if not path:
-                continue
+        for _, target, path in links(doc.read_text()):
             resolved = Path(os.path.normpath(doc.parent / path))
             where = doc.relative_to(skills)
             if not resolved.exists():

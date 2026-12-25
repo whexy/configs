@@ -13,36 +13,29 @@ absolute path names the same file both ways.
 """
 
 import os
-import re
 import shutil
 import sys
 from pathlib import Path
+
+from skill_links import links
 
 src = Path(sys.argv[1])
 share = Path(sys.argv[2])
 skills = share / "skills"
 errors = []
 
-INLINE = re.compile(r"(\]\(\s*<?)([^)\s<>]+)")
-REFERENCE = re.compile(r"^(\s*\[[^\]]+\]:\s*<?)([^\s<>]+)", re.MULTILINE)
 
-
-def relative(target):
-    """The path a link target names relative to its file, or None."""
-    if target.startswith(("#", "/", "~")) or re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", target):
-        return None
-    path = target.split("#", 1)[0].split("?", 1)[0]
-    return path or None
-
-
-def tree_files(root):
-    if root.is_file():
-        return {Path(): root.read_bytes()}
-    return {p.relative_to(root): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+def files_under(path):
+    if path.is_file():
+        return [path]
+    return sorted(p for p in path.rglob("*", recurse_symlinks=True) if p.is_file())
 
 
 def same(a, b):
-    return a.is_dir() == b.is_dir() and tree_files(a) == tree_files(b)
+    def contents(root):
+        return {p.relative_to(root): p.read_bytes() for p in files_under(root)}
+
+    return a.is_dir() == b.is_dir() and contents(a) == contents(b)
 
 
 # The CLI records no source path, so a skill came from whichever directory of
@@ -52,34 +45,61 @@ for directory, _, files in os.walk(src):
     if "SKILL.md" in files:
         published.setdefault(Path(directory).name, []).append(Path(directory))
 
-copied = set()
+brought = set()
+# Path under SHARE -> the file copied there. Skills published from different
+# folders share SHARE, so two files may claim one path.
+copied = {}
 
 
 def bring(base, rel):
     """Copy base/rel to share/rel with what its Markdown links to beside it."""
-    if rel in copied:
-        return
-    copied.add(rel)
-    origin, dest = base / rel, share / rel
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if origin.is_dir():
-        shutil.copytree(origin, dest, symlinks=False)
-    else:
-        shutil.copyfile(origin, dest)
-    docs = [origin] if origin.is_file() else sorted(origin.rglob("*.md"))
-    for doc in docs:
-        if doc.suffix != ".md":
+    for file in files_under(base / rel):
+        if file in brought:
             continue
-        text = doc.read_text()
-        for match in [*INLINE.finditer(text), *REFERENCE.finditer(text)]:
-            path = relative(match.group(2))
-            if path is None:
+        brought.add(file)
+        dest = share / file.relative_to(base)
+        first = copied.setdefault(dest, file)
+        if first is file:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(file, dest)
+        elif first.read_bytes() != file.read_bytes():
+            errors.append(f"skills link to both {first} and {file}, which differ")
+            continue
+        if file.suffix != ".md":
+            continue
+        for _, _, path in links(file.read_text()):
+            if path.startswith("/"):
                 continue
-            nested = Path(os.path.normpath(doc.parent.relative_to(base) / path))
+            nested = Path(os.path.normpath(file.parent.relative_to(base) / path))
             # A doc's links to skills are the skill set's concern, not a doc's.
-            if nested.parts[0] in ("..", "skills") or not (base / nested).exists():
+            if nested.parts[:1] in ((), ("..",), ("skills",)) or not (base / nested).exists():
                 continue
             bring(base, nested)
+
+
+def destination(skill, doc, origins, target, path):
+    """The absolute path a link should name, or None to leave it alone."""
+    if path.startswith("/"):
+        return None
+    # Relative to the folder holding skills/.
+    rel = Path(os.path.normpath(Path("skills") / skill.name / doc.parent.relative_to(skill) / path))
+    if rel.parts[:1] == ("skills",):
+        return None
+    if rel.parts[:1] in ((), ("..",)):
+        errors.append(f"skill {skill.name}: {target} is not inside the folder holding skills/")
+        return None
+    found = [d.parent.parent for d in origins if (d.parent.parent / rel).exists()]
+    if not found:
+        errors.append(f"skill {skill.name}: {target} is not in {src}")
+        return None
+    if any(not same(found[0] / rel, base / rel) for base in found[1:]):
+        errors.append(
+            f"skill {skill.name}: {target} differs between the copies it may come from: "
+            + ", ".join(str(base / rel) for base in found)
+        )
+        return None
+    bring(found[0], rel)
+    return str(share / rel) + target[len(target.split("#", 1)[0]) :]
 
 
 for skill in sorted(skills.iterdir()):
@@ -89,38 +109,14 @@ for skill in sorted(skills.iterdir()):
         continue
     for doc in sorted(skill.rglob("*.md")):
         text = doc.read_text()
-
-        def rewrite(match, skill=skill, doc=doc, origins=origins):
-            target = match.group(2)
-            path = relative(target)
-            if path is None:
-                return match.group(0)
-            # Relative to the folder holding skills/.
-            rel = Path(
-                os.path.normpath(Path("skills") / skill.name / doc.parent.relative_to(skill) / path)
-            )
-            if rel.parts[0] == "skills":
-                return match.group(0)
-            if rel.parts[0] == "..":
-                errors.append(f"skill {skill.name}: {target} leaves the folder holding skills/")
-                return match.group(0)
-            found = [d.parent.parent for d in origins if (d.parent.parent / rel).exists()]
-            if not found:
-                errors.append(f"skill {skill.name}: {target} is not in {src}")
-                return match.group(0)
-            if any(not same(found[0] / rel, base / rel) for base in found[1:]):
-                errors.append(
-                    f"skill {skill.name}: {target} differs between the copies it may come from: "
-                    + ", ".join(str(base / rel) for base in found)
-                )
-                return match.group(0)
-            bring(found[0], rel)
-            fragment = target[len(target.split("#", 1)[0]) :]
-            return match.group(1) + str(share / rel) + fragment
-
-        new = REFERENCE.sub(rewrite, INLINE.sub(rewrite, text))
-        if new != text:
-            doc.write_text(new)
+        new, end = "", 0
+        for offset, target, path in links(text):
+            to = destination(skill, doc, origins, target, path)
+            if to is not None:
+                new += text[end:offset] + to
+                end = offset + len(target)
+        if end:
+            doc.write_text(new + text[end:])
 
 if errors:
     for error in errors:

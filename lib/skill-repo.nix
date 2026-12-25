@@ -54,7 +54,7 @@ pkgs.stdenvNoCC.mkDerivation {
     mkdir -p $out/share
     cp -r .agents/skills $out/share/skills
     chmod -R u+w $out/share/skills
-    python3 ${./skill-repo-links.py} $src $out/share
+    PYTHONPATH=${./skill-links} python3 ${./skill-repo-links.py} $src $out/share
   '';
 
   passthru.updater = updater (
