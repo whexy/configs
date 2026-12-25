@@ -59,7 +59,6 @@ in
               # Guard against re-exec loops (the same .zshrc is sourced by both shells).
               if [[ -z "$IN_NIX_SHELL" && "''${SHELL:-}" != "${targetShellBin}" \
                     && -x "${targetShellBin}" ]]; then
-                export IN_NIX_SHELL=1
                 export SHELL="${targetShellBin}"
                 exec "${targetShellBin}" -l
               fi

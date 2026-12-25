@@ -221,11 +221,13 @@ in
                 fi
                 nix run "nixpkgs#$1" -- "''${@:2}"
               }
-
-              # Dump aliases for fzf-tab preview (must be at end after all aliases are defined)
-              mkdir -p "''${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
-              alias > "''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/aliases"
             ''
+
+            # The aliases fzf-tab's preview shows, after Home Manager defines
+            # its own (1100).
+            (lib.mkOrder 1101 ''
+              alias > "''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/aliases"
+            '')
 
             # p10k config: source at the end after everything is loaded.
             (lib.mkOrder 1500 ''

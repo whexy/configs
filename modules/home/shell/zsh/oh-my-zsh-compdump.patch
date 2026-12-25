@@ -15,32 +15,21 @@
 -zcompdump_fpath="#omz fpath: $fpath"
 +# Resolved paths change whenever a profile generation changes the completions
 +# on fpath, which is what lets compinit -C below trust an unchanged dump.
-+zcompdump_fpath="#omz fpath: ${fpath:A}"
++zcompdump_fpath="#omz fpath: ${(@)fpath:A}"
  unset -f _omz_git_head
  
  # Check whether the zcompdump file carries the current OMZ metadata lines
-@@ -232,10 +236,22 @@
+@@ -232,10 +236,11 @@
  
  if [[ "$ZSH_DISABLE_COMPFIX" != true ]]; then
    source "$ZSH/lib/compfix.zsh"
 -  # Load only from secure directories
 +  # Load only from secure directories. The dump was validated against fpath
-+  # above, so -C skips the rescan and audit; a missing dump is still audited.
++  # above, so -C skips the rescan. It skips the audit too, dump or no dump.
    # Reset the flag compinit sets when -i excludes insecure entries
    unset _comp_secure
 -  compinit -i -d "$ZSH_COMPDUMP"
-+  compinit -C -i -d "$ZSH_COMPDUMP"
-+  # Without -C, compaudit defines this fallback where getent(1) is missing
-+  # (macOS); keep it so interactive shells still have the function.
-+  [[ -n $commands[getent] ]] || (( $+functions[getent] )) || getent() {
-+    if [[ $1 = hosts ]]; then
-+      sed 's/#.*//' /etc/$1 | grep -w $2
-+    elif [[ $2 = <-> ]]; then
-+      grep ":$2:[^:]*$" /etc/$1
-+    else
-+      grep "^$2:" /etc/$1
-+    fi
-+  }
++  compinit -C -d "$ZSH_COMPDUMP"
    # If completion insecurities exist, warn the user
    [[ "$_comp_secure" == yes ]] && handle_completion_insecurities &|
  else
