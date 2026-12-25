@@ -2,34 +2,34 @@
 let
   cfg = config.dotfiles.platform.incusVm;
   inherit (config.dotfiles.host) hostName;
+  diskParts = import ../../../../lib/disk-parts.nix;
+  virtioGuest = import ../../../../lib/virtio-guest.nix;
 
   # All features the Incus 7 guest agent understands. The agent binary is
   # injected by the hypervisor at boot, so the hypervisor's Incus version
-  # decides which features exist; a feature a later version adds is off here
-  # until it is listed.
+  # decides which features exist. Once a feature map exists the agent turns
+  # off everything not listed as true, so a feature a later version adds is
+  # off here until it is listed.
+  #
+  # The hypervisor is not trusted: off is what can execute commands, read
+  # guest files (the agenix secrets under /run/agenix among them), reach
+  # services that listen only on the guest's loopback, or see its state.
   agentFeatures = {
     guestapi = true; # /dev/incus API inside the guest
-    exec = true; # incus exec
-    files = true; # incus file push/pull
+    exec = false; # incus exec
+    files = false; # incus file push/pull
     mounts = true; # shared disk devices
-    port-forward = true; # TCP from the hypervisor to guest ports, loopback included
+    port-forward = false; # TCP from the hypervisor to guest ports, loopback included
     metrics = true; # OpenMetrics endpoint
-    state = true; # OS/network state shown by incus list (incl. IPs)
-  }
-  // lib.optionalAttrs cfg.untrustedHypervisor {
-    exec = false;
-    files = false;
-    port-forward = false;
-    state = false;
-  }
-  // cfg.agent.features;
+    state = false; # OS/network state shown by incus list (incl. IPs)
+  };
 in
 {
   config = lib.mkIf cfg.enable {
     disko = {
       imageBuilder.imageFormat = "qcow2";
 
-      devices.disk.main = lib.mkIf cfg.encryptedDisk.enable {
+      devices.disk.main = {
         type = "disk";
         device = "/dev/sda";
         imageName = hostName;
@@ -37,20 +37,7 @@ in
         content = {
           type = "gpt";
           partitions = {
-            ESP = {
-              size = "512M";
-              type = "EF00";
-              content = {
-                type = "filesystem";
-                format = "vfat";
-                mountpoint = "/boot";
-                mountOptions = [ "umask=0077" ];
-                extraArgs = [
-                  "-n"
-                  "NIXBOOT"
-                ];
-              };
-            };
+            ESP = diskParts.esp "512M";
             root = {
               size = "100%";
               content = {
@@ -60,16 +47,7 @@ in
                 # It is used only to create the image and is not stored in it.
                 passwordFile = "/tmp/${hostName}-luks-passphrase";
                 settings.allowDiscards = true;
-                content = {
-                  type = "filesystem";
-                  format = "ext4";
-                  mountpoint = "/";
-                  mountOptions = [ "noatime" ];
-                  extraArgs = [
-                    "-L"
-                    "NIXROOT"
-                  ];
-                };
+                content = diskParts.ext4Root;
               };
             };
           };
@@ -78,9 +56,7 @@ in
     };
 
     boot = {
-      initrd.luks.devices.crypted.crypttabExtraOpts = lib.mkIf (
-        cfg.encryptedDisk.enable && cfg.encryptedDisk.tpm.enable
-      ) [ "tpm2-device=auto" ];
+      initrd.luks.devices.crypted.crypttabExtraOpts = [ "tpm2-device=auto" ];
 
       loader.systemd-boot.enable = true;
       loader.efi.canTouchEfiVariables = true;
@@ -92,24 +68,7 @@ in
         "console=ttyS0,115200n8"
       ];
       initrd = {
-        availableKernelModules = [
-          "virtio_net"
-          "virtio_pci"
-          "virtio_mmio"
-          "virtio_blk"
-          "virtio_scsi"
-          "virtiofs"
-          "9p"
-          "9pnet_virtio"
-          "ahci"
-          "sd_mod"
-          "sr_mod"
-        ];
-        kernelModules = [
-          "virtio_balloon"
-          "virtio_console"
-          "virtio_rng"
-        ];
+        inherit (virtioGuest) availableKernelModules kernelModules;
       };
     };
 

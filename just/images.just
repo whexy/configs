@@ -1,6 +1,6 @@
 # The passphrase is read without echo and is only copied into the isolated
 # image-builder VM before LUKS formatting; it is not stored in the image.
-# Build an encrypted Incus VM image (dotfiles.platform.incusVm.encryptedDisk).
+# Build an encrypted Incus VM image (dotfiles.platform.incusVm).
 build-incus-vm HOST:
     #!/usr/bin/env bash
     set -euo pipefail

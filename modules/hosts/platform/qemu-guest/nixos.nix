@@ -1,6 +1,7 @@
 { config, lib, ... }:
 let
   cfg = config.dotfiles.platform.qemuGuest;
+  virtioGuest = import ../../../../lib/virtio-guest.nix;
 in
 {
   config = lib.mkIf cfg.enable {
@@ -8,29 +9,10 @@ in
       loader.systemd-boot.enable = true;
       loader.efi.canTouchEfiVariables = true;
 
-      # Common QEMU virtio profile plus the disk/controller modules used by
-      # this image. Kept here so the platform remains option-gated.
-      initrd.availableKernelModules = [
-        "virtio_net"
-        "virtio_pci"
-        "virtio_mmio"
-        "virtio_blk"
-        "virtio_scsi"
-        "virtiofs"
-        "9p"
-        "9pnet_virtio"
-        "uhci_hcd"
-        "ehci_pci"
-        "ahci"
-        "sd_mod"
-        "sr_mod"
-      ];
-      initrd.kernelModules = [
-        "virtio_balloon"
-        "virtio_console"
-        "virtio_rng"
-        "virtio_gpu"
-      ];
+      initrd = {
+        inherit (virtioGuest) availableKernelModules;
+        kernelModules = virtioGuest.kernelModules ++ [ "virtio_gpu" ];
+      };
     };
 
     services.qemuGuest.enable = true;
