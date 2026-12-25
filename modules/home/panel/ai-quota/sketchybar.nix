@@ -58,8 +58,7 @@ let
     ${sketchybar} --trigger ai_quota_refresh
   '';
 
-  popupClick =
-    provider: "AI_QUOTA_BAR_EDGE=${cfg.sketchybar.position} ${aiQuotaPopup} --toggle ${provider}";
+  popupClick = provider: "AI_QUOTA_BAR_EDGE=top ${aiQuotaPopup} --toggle ${provider}";
 
   pillPlugin =
     provider: accent:

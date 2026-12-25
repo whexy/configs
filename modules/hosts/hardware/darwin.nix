@@ -12,12 +12,12 @@ in
     # the change only takes effect after logout/reboot (SystemUIServer does
     # not reload it live). AppleMenuBarVisibleInFullscreen is not a declared
     # nix-darwin option, so it goes through CustomUserPreferences.
-    (lib.mkIf cfg.display.autoHideMenuBar {
+    {
       system.defaults = {
         NSGlobalDomain._HIHideMenuBar = true;
         CustomUserPreferences.NSGlobalDomain.AppleMenuBarVisibleInFullscreen = false;
       };
-    })
+    }
 
     # Without these, a Mac that boots with no keyboard or pointing device
     # opens the Bluetooth Setup Assistant and waits for one to pair.

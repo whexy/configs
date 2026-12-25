@@ -45,23 +45,15 @@
 
     display = {
       macbookScreen = lib.mkEnableOption ''
-        this machine is using a MacBook Retina panel. Linux home modules use
-        this to compensate for the 72-DPI macOS versus 96-DPI GTK baseline
+        this machine is using a MacBook Retina panel. Home modules size
+        terminal and editor text and the space around the status bar for it,
+        and on Linux scale GTK text from its 96-DPI baseline to macOS's 72
       '';
 
       dynamicIsland = lib.mkEnableOption ''
         this machine's built-in display has a Dynamic Island in place of a
         camera notch, as on the MacBook Pro with PROLED XDR Display
       '';
-
-      autoHideMenuBar = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = ''
-          Auto-hide the macOS menu bar, freeing the top of the screen for a
-          status bar such as SketchyBar.
-        '';
-      };
     };
 
     headless = lib.mkEnableOption ''

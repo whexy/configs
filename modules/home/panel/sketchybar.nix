@@ -132,7 +132,7 @@ let
 
   sketchybarConfig = pkgs.writeShellScript "sketchybarrc" ''
     bar=(
-      position=${cfg.sketchybar.position}
+      position=top
       height=${toString barHeight}
       color=${colors.bar}
       margin=0

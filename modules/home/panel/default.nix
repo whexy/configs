@@ -15,7 +15,6 @@ let
   osConfig = args.osConfig or null;
   cfg = config.dotfiles.panel;
   display = osConfig.dotfiles.hardware.display or { };
-  autoHideMenuBar = display.autoHideMenuBar or true;
   macbookScreen = display.macbookScreen or false;
   dynamicIsland = display.dynamicIsland or false;
   sketchybarReserve = 34;
@@ -191,24 +190,11 @@ in
         '';
       };
 
-      # macOS hides its menu bar at the top only when told to, so the bar
-      # takes the top edge then and the bottom otherwise.
-      position = lib.mkOption {
-        type = lib.types.enum [
-          "top"
-          "bottom"
-        ];
-        readOnly = true;
-        default = if autoHideMenuBar then "top" else "bottom";
-        defaultText = lib.literalMD "`top` when the host auto-hides the menu bar, else `bottom`";
-        description = "The screen edge SketchyBar sits on.";
-      };
-
       dynamicIsland = lib.mkOption {
         type = lib.types.bool;
         readOnly = true;
-        default = dynamicIsland && cfg.sketchybar.position == "top";
-        defaultText = lib.literalMD "whether the host's Dynamic Island sits on the bar's edge";
+        default = dynamicIsland;
+        defaultText = lib.literalMD "whether the host has a Dynamic Island";
         description = "Whether SketchyBar shapes its built-in display's bar and capsules after the Dynamic Island.";
       };
 
@@ -223,19 +209,18 @@ in
         default =
           let
             shown = cfg.renderer == "sketchybar";
-            onTop = shown && cfg.sketchybar.position == "top";
             islandShaped = cfg.sketchybar.dynamicIsland;
           in
           {
             top =
-              if !onTop then
+              if !shown then
                 0
               else if islandShaped then
                 sketchybarStyle.island.safeArea + islandGap
               else
                 sketchybarReserve;
             builtInTop =
-              if !onTop then
+              if !shown then
                 0
               else if islandShaped then
                 islandGap
@@ -243,9 +228,9 @@ in
                 0
               else
                 sketchybarReserve;
-            bottom = if shown && cfg.sketchybar.position == "bottom" then sketchybarReserve else 0;
+            bottom = 0;
           };
-        defaultText = lib.literalMD "the bar's height at its edge while it renders";
+        defaultText = lib.literalMD "the bar's height at the top while it renders";
         description = ''
           Points a window manager leaves free for the bar at the top and
           bottom screen edges; `builtInTop` is the top on the built-in display.
