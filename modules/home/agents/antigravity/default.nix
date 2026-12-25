@@ -14,6 +14,7 @@
   config,
   lib,
   pkgs,
+  flake,
   ...
 }:
 let
@@ -35,7 +36,8 @@ let
     fi
     if [ ! -e "$document" ]; then
       after=$("$jq" -n '{modelProvider: "gemini"}')
-    elif ! after=$("$jq" '.modelProvider = "gemini"' "$document"); then
+    # -s reads a blank file as no document instead of printing nothing.
+    elif ! after=$("$jq" -s '(.[0] // {}) | .modelProvider = "gemini"' "$document"); then
       echo "agy: could not update $document; leaving it unchanged" >&2
       exit 0
     fi
@@ -65,8 +67,12 @@ in
           ${route.relayCheck.listenerCheck} ${lib.escapeShellArgs route.relayCheck.listeners} || exit 1
         ''
         + ''
-          GEMINI_API_KEY=$(cat "${cliproxyapi.apiKeyPath}") || exit 1
-          export GEMINI_API_KEY
+          ${flake.lib.secretEnv.export {
+            name = "agy";
+            variable = "GEMINI_API_KEY";
+            path = cliproxyapi.apiKeyPath;
+            required = true;
+          }}
           export GOOGLE_GEMINI_BASE_URL=${lib.escapeShellArg baseUrl}
         '';
       rules.file = ".gemini/GEMINI.md";

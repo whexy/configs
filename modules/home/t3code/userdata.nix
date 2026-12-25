@@ -24,7 +24,8 @@ pkgs.writeShellScriptBin name ''
   fi
   if [ ! -e "$document" ]; then
     after=$(${jq} -n --argjson value ${json} '{${key}: $value}')
-  elif ! after=$(${jq} --argjson value ${json} '.${key} = $value' "$document"); then
+  # -s reads a blank file as no document instead of printing nothing.
+  elif ! after=$(${jq} -s --argjson value ${json} '(.[0] // {}) | .${key} = $value' "$document"); then
     echo "${name}: could not update $document; leaving it unchanged" >&2
     exit 0
   fi
