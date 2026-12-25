@@ -8,6 +8,8 @@
 # Blueprint publishes standalone homes for every system, and the hosts do not
 # say which one their machine is, so homes are evaluated for x86_64-linux.
 #
+# ci/eval-all.sh [KIND...] evaluates only those of darwin, nixos and home.
+#
 # Sourced, it only defines the scheduler and the configuration jobs, so
 # ci/check.sh can run its own job beside them.
 set -euo pipefail
@@ -233,9 +235,18 @@ add_config_jobs() {
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-  add_config_jobs
+  for kind in "$@"; do
+    case $kind in
+    darwin | nixos | home) ;;
+    *)
+      echo "Unknown kind '$kind': expected darwin, nixos or home" >&2
+      exit 2
+      ;;
+    esac
+  done
+  add_config_jobs "$@"
   if run_jobs; then
-    echo "OK - every configuration evaluates ($config_skipped identical hosts skipped)"
+    echo "OK - every ${*:-configuration} evaluates ($config_skipped identical hosts skipped)"
   else
     echo "Some configurations do not evaluate" >&2
     exit 1
