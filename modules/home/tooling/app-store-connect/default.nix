@@ -10,8 +10,6 @@
   config,
   lib,
   pkgs,
-  perSystem,
-  flake,
   ...
 }:
 let
@@ -29,13 +27,23 @@ let
   # activation, so asc gets it resolved at each run; `symlink = false` would
   # instead leave the decrypted key in the home on disk.
   asc = pkgs.symlinkJoin {
-    inherit (perSystem.self.asc) name meta;
-    paths = [ perSystem.self.asc ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
+    inherit (pkgs.llm-agents.asc) name meta;
+    paths = [ pkgs.llm-agents.asc ];
+    nativeBuildInputs = [
+      pkgs.installShellFiles
+      pkgs.makeWrapper
+    ];
+    # Upstream sends usage telemetry unless told not to, and `asc telemetry
+    # disable` would persist that only per machine.
     postBuild = ''
-      wrapProgram $out/bin/asc --run '
+      export HOME=$TMPDIR ASC_TELEMETRY_DISABLED=1
+      installShellCompletion --cmd asc \
+        --bash <($out/bin/asc completion --shell bash) \
+        --fish <($out/bin/asc completion --shell fish) \
+        --zsh <($out/bin/asc completion --shell zsh)
+      wrapProgram $out/bin/asc --set-default ASC_TELEMETRY_DISABLED 1 --run '
         if [ -n "''${ASC_PRIVATE_KEY_PATH-}" ]; then
-          ASC_PRIVATE_KEY_PATH=$(${pkgs.coreutils}/bin/realpath -e -- "$ASC_PRIVATE_KEY_PATH" 2>/dev/null || printf %s "$ASC_PRIVATE_KEY_PATH")
+          ASC_PRIVATE_KEY_PATH=$(${pkgs.coreutils}/bin/realpath -e -- "$ASC_PRIVATE_KEY_PATH" || printf %s "$ASC_PRIVATE_KEY_PATH")
           export ASC_PRIVATE_KEY_PATH
         fi'
     '';
@@ -43,7 +51,7 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem flake; };
+    dotfiles.agents.skills = import ./skills.nix { };
     home.packages = [ asc ];
 
     age.secrets.app-store-connect-api-key = {

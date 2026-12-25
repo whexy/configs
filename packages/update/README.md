@@ -6,7 +6,7 @@ and this driver runs it.
 
 ```sh
 nix run .#update                # every updatable package
-nix run .#update -- asc cf      # only these
+nix run .#update -- cf wakaru   # only these
 nix run .#update -- --list      # what it would update
 ```
 
