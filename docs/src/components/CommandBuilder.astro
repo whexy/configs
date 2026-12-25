@@ -25,15 +25,13 @@ import { categories } from "../data/hosts";
   </div>
 
   <div class="p-4 sm:p-6">
-    <!-- Category tabs -->
     <div
       class="border-line flex flex-wrap items-center gap-x-5 gap-y-1 border-b pb-3"
     >
       {
-        categories.map((cat, i) => (
+        categories.map((cat) => (
           <button
             class="cat-tab border-b-2 border-transparent py-1 text-sm transition-colors"
-            data-idx={i}
             type="button"
           >
             {cat.label}
@@ -42,14 +40,12 @@ import { categories } from "../data/hosts";
       }
     </div>
 
-    <!-- Target chips -->
     <div
       id="target-row"
       class="mt-4 flex flex-wrap gap-2 transition-opacity duration-150"
     >
     </div>
 
-    <!-- Command display -->
     <div
       class="border-line bg-ink mt-4 flex items-stretch overflow-hidden rounded border"
     >
@@ -87,16 +83,12 @@ import { categories } from "../data/hosts";
   const nhWrap = document.getElementById("nh-wrap")!;
   const copyBtn = document.getElementById("copy-btn")!;
 
-  function resolveCommand(): string {
-    const host = categories[activeCategory].hosts[activeTarget];
-    if (useNh && host.nhCmd) return host.nhCmd;
-    return host.cmd;
-  }
-
   function renderCommand() {
     const host = categories[activeCategory].hosts[activeTarget];
+    // Until renderTargets replaces the chips, the previous category's can
+    // still pick an index this one lacks.
     if (!host) return;
-    currentCommand = resolveCommand();
+    currentCommand = (useNh && host.nhCmd) || host.cmd;
     cmdDisplay.textContent = "";
     const prompt = document.createElement("span");
     prompt.className = "text-prompt";
@@ -156,8 +148,8 @@ import { categories } from "../data/hosts";
     setTimeout(renderCommand, 100);
   }
 
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => selectCategory(Number(tab.dataset.idx)));
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => selectCategory(i));
   });
 
   nhToggle.addEventListener("change", () => {

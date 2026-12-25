@@ -49,8 +49,16 @@ body {
 /* Subtle blueprint grid over the whole page. */
 .grid-bg {
   background-image:
-    linear-gradient(to right, rgb(126 186 228 / 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(126 186 228 / 0.035) 1px, transparent 1px);
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--color-nix) 3.5%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-nix) 3.5%, transparent) 1px,
+      transparent 1px
+    );
   background-size: 44px 44px;
   mask-image: radial-gradient(
     ellipse 90% 70% at 50% 0%,

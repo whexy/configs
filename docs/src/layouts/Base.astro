@@ -1,15 +1,9 @@
 ---
 import "../styles/global.css";
 
-interface Props {
-  title?: string;
-  description?: string;
-}
-
-const {
-  title = "whexy/dotfiles",
-  description = "Reproducible chaos across machines. One flake for NixOS, macOS, Home Manager and VM images.",
-} = Astro.props;
+const title = "whexy/dotfiles";
+const description =
+  "Reproducible chaos across machines. One flake for NixOS, macOS, Home Manager and VM images.";
 ---
 
 <!doctype html>
@@ -37,7 +31,7 @@ const {
       document.documentElement.classList.add("js");
     </script>
   </head>
-  <body class="bg-ink text-snow min-h-screen">
+  <body class="min-h-screen">
     <div class="grid-bg pointer-events-none fixed inset-0 -z-10" aria-hidden="true"></div>
     <slot />
     <script>

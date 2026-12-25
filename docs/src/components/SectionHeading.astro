@@ -2,7 +2,7 @@
 interface Props {
   index: string;
   name: string;
-  comment?: string;
+  comment: string;
 }
 
 const { index, name, comment } = Astro.props;
@@ -14,5 +14,5 @@ const { index, name, comment } = Astro.props;
     {name}
   </h2>
   <span class="h-px flex-1 bg-line"></span>
-  {comment && <span class="text-dim hidden text-xs sm:block">// {comment}</span>}
+  <span class="text-dim hidden text-xs sm:block">// {comment}</span>
 </div>

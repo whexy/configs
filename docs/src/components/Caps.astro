@@ -1,7 +1,10 @@
 ---
-import { capNotes } from "../data/hosts";
+import { capNotes, categories } from "../data/hosts";
 
-const caps = Object.values(capNotes);
+const examples = categories
+  .flatMap((cat) => cat.hosts)
+  .filter((host) => ["ellison", "sheridan", "b3srv0"].includes(host.label))
+  .map((host) => `${host.label} = ${host.caps.join(" + ")}`);
 ---
 
 <div class="reveal">
@@ -9,18 +12,23 @@ const caps = Object.values(capNotes);
     class="border-line bg-line grid gap-px overflow-hidden rounded-lg border sm:grid-cols-2 lg:grid-cols-3"
   >
     {
-      caps.map((cap) => (
+      Object.entries(capNotes).map(([name, blurb]) => (
         <div class="bg-panel hover:bg-raised p-5 transition-colors">
-          <div class="text-nix text-sm font-bold">{cap.name}</div>
-          <p class="text-fog mt-2 text-xs leading-5">{cap.blurb}</p>
+          <div class="text-nix text-sm font-bold">{name}</div>
+          <p class="text-fog mt-2 text-xs leading-5">{blurb}</p>
         </div>
       ))
     }
   </div>
   <p class="text-dim mt-4 text-xs leading-5">
     // composed per host —
-    <span class="text-fog">ellison = base + dev + gui</span>,
-    <span class="text-fog">sheridan = base + headless-mac + gui</span>,
-    <span class="text-fog">b3srv0 = base + sysadmin</span>
+    {
+      examples.map((example, i) => (
+        <>
+          {i > 0 && ", "}
+          <span class="text-fog">{example}</span>
+        </>
+      ))
+    }
   </p>
 </div>

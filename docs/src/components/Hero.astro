@@ -1,6 +1,11 @@
 ---
 import Snowflake from "./Snowflake.astro";
 import Terminal from "./Terminal.astro";
+import { categories } from "../data/hosts";
+
+const hosts = categories
+  .filter((cat) => cat.label !== "Images")
+  .flatMap((cat) => cat.hosts);
 ---
 
 <header class="relative mx-auto max-w-5xl px-6 pt-24 pb-16 sm:pt-32">
@@ -40,7 +45,7 @@ import Terminal from "./Terminal.astro";
     </div>
 
     <div class="text-dim mt-6 flex flex-wrap gap-x-6 gap-y-1 text-xs">
-      <span><span class="text-nix">16</span> hosts</span>
+      <span><span class="text-nix">{hosts.length}</span> hosts</span>
       <span><span class="text-nix">3</span> platforms</span>
       <span><span class="text-nix">1</span> flake</span>
       <span><span class="text-nix">0</span> snowflakes</span>

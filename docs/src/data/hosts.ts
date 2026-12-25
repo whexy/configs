@@ -5,159 +5,148 @@ export interface Host {
   label: string;
   /** Hardware / role note shown on fleet cards. */
   hardware: string;
-  /** Capability badges. */
   caps: Cap[];
   /** Command shown in the builder. */
   cmd: string;
-  /** nh variant, if applicable. */
   nhCmd?: string;
   /** One-liner rendered under the command. */
   note: string;
 }
 
 export interface Category {
-  key: string;
   label: string;
   hosts: Host[];
 }
 
+const flake = "github:whexy/dotfiles";
+const nixos = (host: string) => ({
+  cmd: `sudo nixos-rebuild switch --flake ${flake}#${host}`,
+  nhCmd: `nh os switch --hostname ${host} ${flake}`,
+});
+const darwin = (host: string) => ({
+  cmd: `sudo darwin-rebuild switch --flake ${flake}#${host}`,
+  nhCmd: `nh darwin switch --hostname ${host} ${flake}`,
+});
+const home = (target: string) => ({
+  cmd: `home-manager switch --flake ${flake}#${target}`,
+  nhCmd: `nh home switch ${flake} --no-nom -c ${target} -b backup`,
+});
+
 export const categories: Category[] = [
   {
-    key: "nixos",
     label: "NixOS",
     hosts: [
       {
         label: "ellison",
         hardware: "home workstation",
         caps: ["base", "dev", "gui"],
-        cmd: "sudo nixos-rebuild switch --flake github:whexy/dotfiles#ellison",
-        nhCmd: "nh os switch --hostname ellison github:whexy/dotfiles",
+        ...nixos("ellison"),
         note: "Home workstation. The daily driver. Gaming included.",
       },
       {
         label: "seeley",
         hardware: "lab desktop",
-        caps: ["base", "dev", "gui"],
-        cmd: "sudo nixos-rebuild switch --flake github:whexy/dotfiles#seeley",
-        nhCmd: "nh os switch --hostname seeley github:whexy/dotfiles",
-        note: "Lab desktop that mostly serves as a headless server. Auto-upgrading.",
+        caps: ["base", "dev"],
+        ...nixos("seeley"),
+        note: "Lab desktop that mostly serves as a headless server.",
       },
       {
         label: "mudd",
         hardware: "lab VM",
         caps: ["base", "dev"],
-        cmd: "sudo nixos-rebuild switch --flake github:whexy/dotfiles#mudd",
-        nhCmd: "nh os switch --hostname mudd github:whexy/dotfiles",
-        note: "Lab development VM. Auto-upgrading.",
+        ...nixos("mudd"),
+        note: "Lab development VM.",
       },
       {
         label: "zoozve",
         hardware: "Incus VM",
         caps: ["base", "dev"],
-        cmd: "sudo nixos-rebuild switch --flake github:whexy/dotfiles#zoozve",
-        nhCmd: "nh os switch --hostname zoozve github:whexy/dotfiles",
+        ...nixos("zoozve"),
         note: "Incus development VM with an encrypted root disk and guest agent.",
       },
       {
         label: "phobos",
         hardware: "Incus VM",
         caps: ["base", "dev"],
-        cmd: "sudo nixos-rebuild switch --flake github:whexy/dotfiles#phobos",
-        nhCmd: "nh os switch --hostname phobos github:whexy/dotfiles",
-        note: "Incus VM with LUKS-encrypted root and guest agent. Auto-upgrading.",
+        ...nixos("phobos"),
+        note: "Incus VM with LUKS-encrypted root and guest agent.",
       },
       {
         label: "neith",
         hardware: "Incus container",
         caps: ["base", "dev"],
-        cmd: "sudo nixos-rebuild switch --flake github:whexy/dotfiles#neith",
-        nhCmd: "nh os switch --hostname neith github:whexy/dotfiles",
-        note: "Incus system container for development. Auto-upgrading.",
+        ...nixos("neith"),
+        note: "Incus system container for development.",
       },
       {
         label: "deimos",
         hardware: "Incus container",
         caps: ["base", "dev"],
-        cmd: "sudo nixos-rebuild switch --flake github:whexy/dotfiles#deimos",
-        nhCmd: "nh os switch --hostname deimos github:whexy/dotfiles",
-        note: "Incus system container on mars. Auto-upgrading.",
+        ...nixos("deimos"),
+        note: "Incus system container on mars.",
       },
       {
         label: "wsl",
         hardware: "NixOS-WSL",
         caps: ["base", "dev"],
-        cmd: "sudo nixos-rebuild switch --flake github:whexy/dotfiles#wsl",
-        nhCmd: "nh os switch --hostname wsl github:whexy/dotfiles",
-        note: "NixOS under WSL on Windows. Import with just build-wsl.",
+        ...nixos("wsl"),
+        note: "NixOS under WSL on Windows.",
       },
     ],
   },
   {
-    key: "macos",
     label: "macOS",
     hosts: [
       {
         label: "chicago",
         hardware: "MacBook Pro",
         caps: ["base", "dev", "gui"],
-        cmd: "sudo darwin-rebuild switch --flake github:whexy/dotfiles#chicago",
-        nhCmd: "nh darwin switch --hostname chicago github:whexy/dotfiles",
+        ...darwin("chicago"),
         note: "MacBook Pro via nix-darwin.",
       },
       {
         label: "sheridan",
         hardware: "Mac Mini",
         caps: ["base", "headless-mac", "gui"],
-        cmd: "sudo darwin-rebuild switch --flake github:whexy/dotfiles#sheridan",
-        nhCmd: "nh darwin switch --hostname sheridan github:whexy/dotfiles",
+        ...darwin("sheridan"),
         note: "Mac Mini desktop via nix-darwin. Never sleeps.",
       },
     ],
   },
   {
-    key: "home",
     label: "Home Manager",
     hosts: [
       {
         label: "venus",
         hardware: "wenxuan @ /home/wenxuan",
         caps: ["base", "dev"],
-        cmd: "home-manager switch --flake github:whexy/dotfiles#wenxuan@venus",
-        nhCmd:
-          "nh home switch github:whexy/dotfiles --no-nom -c wenxuan@venus -b backup",
+        ...home("wenxuan@venus"),
         note: "Standalone Home Manager on venus.",
       },
       {
         label: "mars",
         hardware: "wenxuan @ /data/wenxuan",
         caps: ["base", "dev"],
-        cmd: "home-manager switch --flake github:whexy/dotfiles#wenxuan@mars",
-        nhCmd:
-          "nh home switch github:whexy/dotfiles --no-nom -c wenxuan@mars -b backup",
+        ...home("wenxuan@mars"),
         note: "Standalone Home Manager on mars.",
       },
       {
         label: "b3srv0",
         hardware: "root @ /root",
         caps: ["base", "sysadmin"],
-        cmd: "home-manager switch --flake github:whexy/dotfiles#root@b3srv0",
-        nhCmd:
-          "nh home switch github:whexy/dotfiles --no-nom -c root@b3srv0 -b backup",
-        note: "Root profile on the b3srv0 server, with AI agents. Auto-upgrading.",
+        ...home("root@b3srv0"),
+        note: "Root profile on the b3srv0 server, with AI agents.",
       },
       {
         label: "nas",
         hardware: "root @ /root",
         caps: ["base", "sysadmin"],
-        cmd: "home-manager switch --flake github:whexy/dotfiles#root@nas",
-        nhCmd:
-          "nh home switch github:whexy/dotfiles --no-nom -c root@nas -b backup",
-        note: "Root profile on the Proxmox host, with AI agents. Auto-upgrading.",
+        ...home("root@nas"),
+        note: "Root profile on the Proxmox host, with AI agents.",
       },
     ],
   },
   {
-    key: "images",
     label: "Images",
     hosts: [
       {
@@ -199,43 +188,24 @@ export const categories: Category[] = [
   },
 ];
 
-export const capNotes: Record<Cap, { name: string; blurb: string }> = {
-  base: {
-    name: "base",
-    blurb:
-      "The floor every machine stands on. zsh, tmux, neovim, btop — nothing more, nothing less.",
-  },
-  dev: {
-    name: "dev",
-    blurb:
-      "The full development environment. Fancy NeoVim, LSPs, linters, formatters, direnv, agents.",
-  },
-  "headless-mac": {
-    name: "headless-mac",
-    blurb:
-      "Unattended Macs agents work on. Simulators and iOS releases; whatever macOS and Xcode ship stays theirs.",
-  },
-  gui: {
-    name: "gui",
-    blurb:
-      "Desktop environments. ghostty, firefox, niri, fonts — plus dock, finder and Touch ID on macOS.",
-  },
-  sysadmin: {
-    name: "sysadmin",
-    blurb:
-      "Root profiles on servers. Inspection and network tools, kubectl, agents.",
-  },
+export const capNotes: Record<Cap, string> = {
+  base: "The floor every machine stands on. zsh, tmux, neovim, btop — nothing more, nothing less.",
+  dev: "The full development environment. Fancy NeoVim, LSPs, linters, formatters, direnv, agents.",
+  "headless-mac":
+    "Unattended Macs agents work on. Simulators and iOS releases; whatever macOS and Xcode ship stays theirs.",
+  gui: "Desktop environments. ghostty, firefox, niri, fonts — plus dock, finder and Touch ID on macOS.",
+  sysadmin:
+    "Root profiles on servers. Inspection and network tools, kubectl, agents.",
 };
 
 export const stack: { name: string; note: string }[] = [
   { name: "neovim", note: "editor, heavily configured" },
-  { name: "zellij", note: "terminal multiplexer" },
-  { name: "tmux", note: "the other multiplexer" },
+  { name: "tmux", note: "terminal multiplexer" },
   { name: "zsh", note: "shell" },
   { name: "ghostty", note: "terminal emulator" },
   { name: "niri", note: "scrollable-tiling wayland compositor" },
   { name: "vicinae", note: "launcher, clipboard history and command palette" },
-  { name: "waybar", note: "status bar" },
+  { name: "eww", note: "status bar" },
   { name: "sketchybar", note: "status bar for macOS" },
   { name: "aerospace", note: "tiling wm for macOS" },
   { name: "paneru", note: "tiling wm for macOS, experimental" },
@@ -252,7 +222,7 @@ export const stack: { name: string; note: string }[] = [
 
 /** Commands cycled through in the hero terminal. */
 export const heroCommands: string[] = [
-  "sudo nixos-rebuild switch --flake github:whexy/dotfiles#ellison",
-  "sudo darwin-rebuild switch --flake github:whexy/dotfiles#chicago",
-  "home-manager switch --flake github:whexy/dotfiles#wenxuan@mars",
+  nixos("ellison").cmd,
+  darwin("chicago").cmd,
+  home("wenxuan@mars").cmd,
 ];
