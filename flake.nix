@@ -2,13 +2,18 @@
   description = "Nix Configurations";
 
   nixConfig = {
+    # The hosts and homes take these lists too (lib/nix-settings.nix).
     extra-substituters = [
+      # numtide advertises priority 30, ahead of cache.nixos.org, but answers
+      # nixpkgs paths slower and misses some. Tying at 40 asks cache.nixos.org
+      # first and still beats the cachix caches (41).
       "https://cache.numtide.com?priority=40"
       "https://nix-community.cachix.org"
       "https://niri.cachix.org"
       "https://vicinae.cachix.org"
       "https://pwndbg.cachix.org"
       "https://whexy.cachix.org"
+      # whexy/t3code's CI pushes the T3 server every host runs here.
       "https://whexy-t3code.cachix.org"
     ];
     extra-trusted-public-keys = [
@@ -82,15 +87,14 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
-    # Deliberately not following our nixpkgs. Extension store paths are keyed
-    # on this flake's own nixpkgs, so overriding it guarantees a local npm
-    # build; matching upstream at least makes vicinae.cachix.org reachable.
+    # Deliberately not following our nixpkgs. No cache has the extensions, so
+    # their npm builds run locally; on this flake's own nixpkgs they rerun
+    # only when this input moves.
     vicinae-extensions.url = "github:vicinaehq/extensions";
 
     # Pinned to the release REA's recorded-crash adapter is verified against,
-    # which also reads this input's venv. Not following our nixpkgs, for the
-    # same reason as vicinae-extensions: its uv2nix environment then comes
-    # prebuilt from pwndbg.cachix.org.
+    # which also reads this input's venv. Not following our nixpkgs: its
+    # uv2nix environment then comes prebuilt from pwndbg.cachix.org.
     pwndbg.url = "github:pwndbg/pwndbg/2026.09.15";
 
     # whexy/t3code's T3 server (packages/t3code-fork), which every host runs.
@@ -110,8 +114,6 @@
     };
 
     paneru = {
-      # Paneru's Lua layout API is newer than v0.4.4; flake.lock pins the
-      # tested main revision until the next release includes it.
       url = "github:karinushka/paneru";
       inputs.nixpkgs.follows = "nixpkgs-darwin";
     };
@@ -124,11 +126,11 @@
     direnv-instant = {
       url = "github:Mic92/direnv-instant";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.treefmt-nix.follows = "treefmt-nix";
     };
 
     # Rex's prebuilt server and its NixOS module, from the preview channel,
-    # which has no stable release yet.
+    # as the macOS app is (modules/home/terminal/rex.nix). The stable channel
+    # is still at 1.0.
     rex = {
       url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
