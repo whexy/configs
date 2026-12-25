@@ -1,16 +1,10 @@
 local flake = "(builtins.getFlake (builtins.toString ./.))"
 
 vim.lsp.config("nixd", {
-	cmd = { "nixd" },
-	filetypes = { "nix" },
-	root_markers = { "flake.nix", ".git" },
 	settings = {
 		nixd = {
 			nixpkgs = {
 				expr = "import " .. flake .. ".inputs.nixpkgs { system = builtins.currentSystem; }",
-			},
-			formatting = {
-				command = { "nixfmt" },
 			},
 			options = {
 				-- All NixOS hosts import the shared dotfiles option declarations.
@@ -32,5 +26,3 @@ vim.lsp.config("nixd", {
 		},
 	},
 })
-
-vim.lsp.enable("nixd")

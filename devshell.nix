@@ -6,24 +6,17 @@
   ...
 }:
 let
-  inherit (import ./lib/dev-tools.nix { inherit inputs flake; } system) pkgs preCommit;
+  inherit (import ./lib/dev-tools.nix { inherit inputs flake; } system) pkgs treefmtEval preCommit;
 in
 pkgs.mkShell {
-  packages = with pkgs; [
-    just
-    nixfmt
-    statix
-    nil
-    nixd
-    deadnix
-    stylua
-    prettier
-    shfmt
-    taplo
-    # Python packages: interpreter with their dependencies, checker, linter.
+  packages = [
+    pkgs.just
+    pkgs.nixd
+    # Python packages: interpreter with their dependencies, checker.
     perSystem.self.agent-settings.devPython
-    basedpyright
-    ruff
-  ];
+    pkgs.basedpyright
+  ]
+  ++ preCommit.enabledPackages
+  ++ builtins.attrValues treefmtEval.config.build.programs;
   inherit (preCommit) shellHook;
 }
