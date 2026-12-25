@@ -12,11 +12,40 @@ args@{
 let
   cfg = config.dotfiles.tunnels;
 
-  publish = import ./publish.nix { inherit lib pkgs; };
-
   tokenSecret = service: "cloudflared-${service.tunnel}";
   tokenPath = service: "cloudflared/${service.tunnel}.age";
   tokenFile = service: ../../../secrets + "/${tokenPath service}";
+
+  # The script a tunnel's user service runs.
+  publish =
+    name: service:
+    let
+      # Locally configured tunnels: Cloudflare holds no ingress for them.
+      tunnelConfig = (pkgs.formats.yaml { }).generate "${name}.yml" {
+        ingress = [
+          {
+            inherit (service) hostname;
+            service = "http://127.0.0.1:${toString service.port}";
+          }
+          { service = "http_status:404"; }
+        ];
+      };
+    in
+    pkgs.writeShellApplication {
+      inherit name;
+      runtimeInputs = [ pkgs.cloudflared ];
+      # The token path is expanded at run time: agenix's home paths start with
+      # a variable.
+      text = ''
+        # agenix may decrypt after this starts; failing lets the service retry.
+        token="${config.age.secrets.${tokenSecret service}.path}"
+        if [ ! -s "$token" ]; then
+          echo "${name}: secret is not ready: $token" >&2
+          exit 1
+        fi
+        exec cloudflared tunnel --no-autoupdate --config ${tunnelConfig} run --token-file "$token"
+      '';
+    };
 
   userService = flake.lib.userService {
     inherit lib;
@@ -64,11 +93,6 @@ in
               port = lib.mkOption {
                 type = lib.types.port;
                 description = "Loopback port of the published service.";
-              };
-              path = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-                description = "cloudflared path regex; requests for any other path get a 404 at the edge.";
               };
               description = lib.mkOption {
                 type = lib.types.str;
@@ -120,10 +144,7 @@ in
       lib.mapAttrs (name: service: {
         description = "Cloudflare tunnel publishing ${service.description} at ${service.hostname}";
         argv = [
-          (lib.getExe (publish {
-            inherit name service;
-            tokenFile = config.age.secrets.${tokenSecret service}.path;
-          }))
+          (lib.getExe (publish name service))
         ];
         wants = [ "agenix.service" ];
       }) cfg.services
