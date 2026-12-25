@@ -23,7 +23,6 @@ in
 
     (lib.mkIf cfg.nix-ld.enable { programs.nix-ld.enable = true; })
 
-    # Emulate other platforms
     (lib.mkIf cfg.binfmt.enable { boot.binfmt.emulatedSystems = emulated; })
   ];
 }

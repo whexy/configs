@@ -10,7 +10,8 @@ in
         autoUpdate = true;
         upgrade = true;
         cleanup = "zap";
-        # Homebrew 5.1+ requires explicit confirmation for `brew bundle --cleanup`.
+        # Lets a cask replace an app already in /Applications at another
+        # version, which would otherwise fail `brew bundle` on a new Mac.
         extraFlags = [ "--force" ];
         # Self-updating casks are left to their own updaters. Homebrew's
         # upgrade of them can need sudo (pkg installers, uninstall steps under

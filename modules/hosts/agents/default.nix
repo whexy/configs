@@ -1,5 +1,5 @@
 { lib, ... }:
 {
   options.dotfiles.agents.claude.managedSettings.enable =
-    lib.mkEnableOption "system-wide Claude Code settings for Nix store access and prompt caching";
+    lib.mkEnableOption "the system-wide Claude Code policy (flake.lib.agentPolicy.claude)";
 }

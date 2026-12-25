@@ -6,10 +6,9 @@ in
   config = lib.mkMerge [
     (lib.mkIf cfg.diskHealth.enable {
       services.smartd.enable = true;
-      services.btrfs.autoScrub = {
-        enable = lib.any (fs: fs.fsType == "btrfs") (lib.attrValues config.fileSystems);
-        interval = "monthly";
-      };
+      services.btrfs.autoScrub.enable = lib.any (fs: fs.fsType == "btrfs") (
+        lib.attrValues config.fileSystems
+      );
     })
 
     # systemd's own rule has the same 10 days but counts a directory's access

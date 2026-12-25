@@ -81,9 +81,8 @@ in
     {
       programs.niri = {
         enable = true;
-        # Use the niri from our nixpkgs (currently 25.11) instead of the niri-flake's
-        # pinned niri-stable (currently 25.08), so we get a single cache-hit niri and
-        # avoid pulling an extra rebuild-from-source derivation into the closure.
+        # nixpkgs' niri rather than niri-flake's niri-stable, so the closure
+        # holds a single niri, which the binary cache has.
         package = pkgs.niri;
       };
       services = {

@@ -1,4 +1,5 @@
-# Keyboard group: system-level remappers, input methods, and automation.
+# Keyboard group: system-level remappers, input methods, dictation and key
+# repeat.
 # The home keyboard group configures Karabiner and fcitx5 where these are on.
 { lib, ... }:
 {

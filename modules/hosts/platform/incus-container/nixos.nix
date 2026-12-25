@@ -71,12 +71,12 @@ in
         # assumes it as externally configured and never runs DHCP; it also
         # drags in wpa_supplicant with no Wi-Fi to manage. The LXC profile
         # already configures DHCP for the veth.
-        dotfiles.network.networkmanager.enable = lib.mkForce false;
+        dotfiles.network.networkmanager.enable = false;
 
         # binfmt_misc registration needs the hypervisor kernel to hand the
         # container its own binfmt_misc mount; without it nix would advertise
         # extra-platforms it cannot run.
-        dotfiles.compat.binfmt.enable = lib.mkForce false;
+        dotfiles.compat.binfmt.enable = false;
 
         # The Incus hosts' Ubuntu kernels let only AppArmor-profiled programs
         # create the user namespace Chrome's sandbox runs in, so T3's browser
@@ -100,7 +100,7 @@ in
         # envfs mounts a FUSE filesystem over /usr/bin after the runtime's bind
         # mounts, which would shadow the host's nvidia tools. NixOS still provides
         # the plain /usr/bin/env symlink.
-        dotfiles.compat.envfs.enable = lib.mkForce false;
+        dotfiles.compat.envfs.enable = false;
 
         # /run/opengl-driver/lib is the RUNPATH nixpkgs bakes into CUDA libraries, so
         # populating it is what lets a Nix-built libcudart find the host libcuda with
@@ -110,7 +110,7 @@ in
           enable = true;
           # This container has no local GL stack to merge with; mesa would only add
           # a gigabyte of drivers for hardware it cannot reach.
-          package = lib.mkForce hostDriver;
+          package = hostDriver;
         };
 
         environment.systemPackages = [ hostTools ];

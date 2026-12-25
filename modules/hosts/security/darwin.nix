@@ -8,8 +8,6 @@ let
 in
 {
   config = lib.mkMerge [
-    (lib.mkIf cfg.onepassword.enable { programs._1password.enable = true; })
-
     # 1Password GUI via Homebrew cask (properly signed for browser integration)
     (lib.mkIf cfg.onepasswordGui.enable { homebrew.casks = [ "1password" ]; })
 

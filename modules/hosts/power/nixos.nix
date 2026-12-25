@@ -1,5 +1,3 @@
-# Power NixOS configuration: an always-on machine that never sleeps, and an
-# optional CPU policy that trades power for performance.
 { config, lib, ... }:
 let
   cfg = config.dotfiles.power;

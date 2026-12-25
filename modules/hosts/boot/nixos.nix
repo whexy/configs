@@ -16,10 +16,7 @@ in
     { boot.loader.systemd-boot.configurationLimit = lib.mkDefault 2; }
 
     (lib.mkIf cfg.assessment.enable {
-      boot.loader.systemd-boot.bootCounting = {
-        enable = true;
-        tries = cfg.assessment.tries;
-      };
+      boot.loader.systemd-boot.bootCounting.enable = true;
 
       # boot-complete.target, which marks the boot entry good, waits for the
       # host to be reachable: a generation that boots but cannot get back

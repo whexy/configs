@@ -1,12 +1,7 @@
-# Network group: firewall backend, NetworkManager, Tailscale.
+# Network group: how a host reaches the network and who reaches it.
 { lib, ... }:
 {
   options.dotfiles.network = {
-    firewall.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Enable the NixOS firewall.";
-    };
     nftables.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -75,17 +70,6 @@
         Windows' loopback reaches WSL's listening ports, so Tailscale Serve
         there forwards to them. Turning a route off leaves it on the node;
         remove it with `tailscale serve`.
-      '';
-    };
-    macAddresses = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.strMatching "([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}");
-      default = { };
-      example = {
-        en0 = "90:09:d0:27:f6:fa";
-      };
-      description = ''
-        MAC addresses assigned to interfaces at boot, for networks that lease
-        only to a registered address (macOS only).
       '';
     };
     tailscaleOnly.interfaces = lib.mkOption {

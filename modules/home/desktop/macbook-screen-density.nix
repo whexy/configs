@@ -29,7 +29,7 @@
 # continues to follow the compositor scale and stays at macOS density.
 #
 # Gated on `dotfiles.hardware.display.macbookScreen` so that standalone Linux machines
-# with normal monitors (e.g. ord) keep their default GTK DPI and are not
+# with normal monitors keep their default GTK DPI and are not
 # regressed.
 args@{
   config,

@@ -8,7 +8,6 @@
 }:
 let
   cfg = config.dotfiles.desktop;
-  username = config.dotfiles.host.username;
 in
 {
   config = lib.mkIf cfg.enable {
@@ -20,7 +19,6 @@ in
       # GVfs and UDisks2 provide volume monitoring, automounting support, and trash
       # integration for Nautilus and file dialogs.
       gvfs.enable = true;
-      udisks2.enable = true;
 
       # Greetd display manager with auto-login to niri
       greetd = {
@@ -28,11 +26,10 @@ in
         settings = {
           default_session = {
             command = "${pkgs.tuigreet}/bin/tuigreet --time --cmd niri-session";
-            user = "greeter";
           };
           initial_session = {
             command = "niri-session";
-            user = username;
+            user = config.dotfiles.host.username;
           };
         };
       };

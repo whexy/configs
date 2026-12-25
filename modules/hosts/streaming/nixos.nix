@@ -1,4 +1,3 @@
-# Streaming NixOS configuration: OBS Studio with virtual camera support.
 {
   config,
   pkgs,

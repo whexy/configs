@@ -1,5 +1,5 @@
 # Security group: sudo, 1Password, biometric and PIN unlock.
-{ lib, ... }:
+{ config, lib, ... }:
 {
   options.dotfiles.security = {
     passwordlessSudo.enable = lib.mkEnableOption "passwordless sudo for the wheel group";
@@ -10,4 +10,6 @@
     biometricSudo.enable = lib.mkEnableOption "Touch ID / Apple Watch authentication for sudo";
     lockPin.enable = lib.mkEnableOption "PIN unlock for swaylock, set with `lock-pin set` (Linux)";
   };
+
+  config.programs._1password.enable = lib.mkIf config.dotfiles.security.onepassword.enable true;
 }

@@ -9,7 +9,10 @@
 let
   cfg = config.dotfiles.platform.unkernel;
 
-  launcherPkgs = inputs.nixpkgs.legacyPackages.${cfg.launcherSystem};
+  # System of the machine that builds this host's image and serves or boots
+  # it, which need not be the host's own.
+  launcherSystem = "x86_64-linux";
+  launcherPkgs = inputs.nixpkgs.legacyPackages.${launcherSystem};
 
   # Match both halves of the relay protocol with the pinned unkernel demo.
   wlandVersion = "0.1.0-261125-0023837";
@@ -61,14 +64,14 @@ in
         system.build.unkernel = import ../../../../packages/unkernel/host/launcher.nix {
           pkgs = launcherPkgs;
           waylandWeb = if cfg.wayland.enable then wlandWeb else null;
-          inherit (flake.packages.${cfg.launcherSystem}) unkernel wisp-server wxstack;
+          inherit (flake.packages.${launcherSystem}) unkernel wisp-server wxstack;
           system = config;
         };
 
         # The wasm kernel is 32-bit and rejects these 64-bit defaults.
         boot.kernel.sysctl = {
-          "vm.mmap_rnd_bits" = lib.mkForce 18;
-          "kernel.pid_max" = lib.mkForce null;
+          "vm.mmap_rnd_bits" = 18;
+          "kernel.pid_max" = null;
         };
 
         # The launcher boots the kernel with psi=0: a PSI trigger's kernel thread
@@ -79,13 +82,11 @@ in
         environment.systemPackages = snapshotHooks;
 
         # envfs mounts over /usr/bin, where the base system keeps kwbox.
-        dotfiles.compat.envfs.enable = lib.mkForce false;
+        dotfiles.compat.envfs.enable = false;
 
         # The kernel has no netfilter, and the host has no inbound network.
-        dotfiles.network = {
-          firewall.enable = lib.mkForce false;
-          nftables.enable = lib.mkForce false;
-        };
+        dotfiles.network.nftables.enable = false;
+        networking.firewall.enable = false;
 
         # The base system's DHCP client configures eth0 and writes
         # /etc/resolv.conf.

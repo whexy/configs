@@ -1,4 +1,3 @@
-# Audio group: sound server stack.
 { lib, ... }:
 {
   options.dotfiles.audio = {

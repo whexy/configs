@@ -53,7 +53,6 @@ in
       services.kanata = {
         enable = true;
         keyboards.default = {
-          devices = [ ]; # empty = all keyboards
           extraDefCfg = "process-unmapped-keys yes";
           config = ''
             (deflocalkeys-linux
