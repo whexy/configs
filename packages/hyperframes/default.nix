@@ -44,7 +44,7 @@ let
       {
         # Only Node's shebangs are patched, as the npm build's fixup does.
         strictDeps = true;
-        buildInputs = [ pkgs.nodejs_22 ];
+        buildInputs = [ pkgs.nodejs ];
       }
       ''
         mkdir -p $out/share/skills
@@ -112,7 +112,6 @@ pkgs.buildNpmPackage (finalAttrs: {
     hash = "sha256-hHW9QqBeWzUMbsRTgbL8endPbc+I151csqqOgfgGAsM=";
   };
 
-  nodejs = pkgs.nodejs_22;
   npmDepsHash = "sha256-EiQgjakQetD0a03rqi5yfpPrIZV6IMpnrwUQzhvWu48=";
 
   # `init` copies its templates out of the store with their read-only modes,
@@ -130,19 +129,13 @@ pkgs.buildNpmPackage (finalAttrs: {
   # sharp's prebuilt addon stays unpatched: it reaches its bundled libvips
   # through $ORIGIN and takes libstdc++ from Node, which already loaded it.
   # Growing libvips-cpp's RUNPATH with patchelf moves its .plt and crashes it.
-  nativeBuildInputs = [ pkgs.makeWrapper ];
+  makeWrapperArgs = wrapperArgs;
 
   postInstall = ''
     tar -xzf ${gsap} -O package/dist/gsap.min.js > gsap.min.js
     install -Dm444 gsap.min.js $out/share/hyperframes/vendor/gsap.min.js
     mkdir -p $out/share
     cp -R ${agentSkills}/share/skills $out/share/skills
-  '';
-
-  postFixup = ''
-    for program in hyperframes hyperframes-localize-fonts; do
-      wrapProgram $out/bin/$program ${lib.escapeShellArgs wrapperArgs}
-    done
   '';
 
   passthru = {
