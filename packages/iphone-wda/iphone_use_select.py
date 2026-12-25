@@ -15,17 +15,15 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
 import threading
-import urllib.error
-import urllib.request
 from pathlib import Path
 
-CONFIG_PATH = (
-    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "iphone-wda/config.json"
-)
+from iphone_wda import CONFIG_PATH, tailnet_ipv4, wda_status
+
 STATE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "iphone-use/phones"
 HIDDEN = {"pua_setup", "pua_doctor"}
 LAUNCH_TIMEOUT = 180
@@ -35,22 +33,18 @@ INSTRUCTIONS = (
     "ask the user which phone to use (unless they already named one), then call "
     "pua_select_phone before any other tool. The choice holds for this session. If the "
     "selected phone's WebDriverAgent does not answer, call pua_launch_phone once; if that "
-    "fails, tell the user what it reported."
+    "fails, tell the user what it reported. pua_setup and pua_doctor do not exist here: "
+    "where an error or a skill names one, call pua_launch_phone instead. Only ready=true from "
+    "pua_ready permits phone tasks. Bound delayed attempts by recovery.max_wait_retries."
 )
+# Sentences in iPhone Use's instructions that send the agent to its setup tool.
+SETUP_STEP = re.compile(r"pua_setup|setup\(|setup job|setup skill|status\(job_id")
 
 
-def tailnet_ipv4(host: str) -> str:
-    """The runner binds only the phone's Tailscale IPv4 address."""
-    return socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
-
-
-def wda_status(host: str, port: int) -> dict | None:
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
-        with opener.open(f"http://{tailnet_ipv4(host)}:{port}/status", timeout=3) as response:
-            return json.load(response).get("value") or {}
-    except (OSError, ValueError, urllib.error.URLError):
-        return None
+def session_instructions(upstream: str) -> str:
+    """Upstream's instructions behind ours, without its steps for the hidden tools."""
+    sentences = re.split(r"(?<=\.) ", upstream)
+    return " ".join([INSTRUCTIONS, *(s for s in sentences if not SETUP_STEP.search(s))])
 
 
 def pump(source: socket.socket, sink: socket.socket) -> None:
@@ -199,7 +193,7 @@ class Proxy:
                 tools = [t for t in result.get("tools", []) if t.get("name") not in HIDDEN]
                 result["tools"] = self.local_tools() + tools
             elif method == "initialize" and isinstance(result, dict):
-                result["instructions"] = INSTRUCTIONS + "\n\n" + result.get("instructions", "")
+                result["instructions"] = session_instructions(result.get("instructions", ""))
             self.send(message)
         with self.child_lock:
             if child is self.child:

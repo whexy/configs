@@ -17,7 +17,6 @@ import socket
 import subprocess
 import sys
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import NoReturn
@@ -29,8 +28,8 @@ DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "
 DERIVED = DATA / "derived"
 BUILT_APP = DERIVED / "Build/Products/Debug-iphoneos/WebDriverAgentRunner-Runner.app"
 
-# The WebDriverAgent iPhone Use 0.3.15 pins; its client relies on this
-# version's session settings.
+# Must equal WDA_COMMIT in iPhone Use's server/wda_setup.py: its client relies
+# on this version's session settings.
 WDA_COMMIT = "d17782422d55ff1e5e0ceb74eb1fd509cc0c35b6"
 WDA_REPOSITORY = "https://github.com/appium/WebDriverAgent.git"
 
@@ -61,19 +60,16 @@ def runner_bundle(config: dict) -> str:
 
 def tailnet_ipv4(host: str) -> str:
     """The runner binds one address, so it and its clients agree on IPv4."""
-    try:
-        return socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
-    except socket.gaierror:
-        fail(f"{host} does not resolve; is the phone on the tailnet?")
+    return socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
 
 
-def wda_status(host: str, port: int, timeout: float = 3.0) -> dict | None:
+def wda_status(host: str, port: int) -> dict | None:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         url = f"http://{tailnet_ipv4(host)}:{port}/status"
-        with opener.open(url, timeout=timeout) as response:
+        with opener.open(url, timeout=3) as response:
             return json.load(response).get("value") or {}
-    except (OSError, ValueError, urllib.error.URLError):
+    except (OSError, ValueError):
         return None
 
 
@@ -133,7 +129,10 @@ async def process_control(udid: str):
 
 async def launch(config: dict, name: str) -> None:
     phone, wda = phone_config(config, name), config["wda"]
-    address = tailnet_ipv4(phone["host"])
+    try:
+        address = tailnet_ipv4(phone["host"])
+    except socket.gaierror:
+        fail(f"{phone['host']} does not resolve; is the phone on the tailnet?")
     udid = await find_udid(phone["deviceName"])
     environment = {
         "USE_IP": address,
@@ -192,22 +191,21 @@ async def install(config: dict, name: str, app: Path) -> None:
 
 
 def git(*args: str, source: Path) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        ["git", "-C", str(source), *args], check=True, capture_output=True, text=True
-    )
+    result = subprocess.run(["git", "-C", str(source), *args], capture_output=True, text=True)
+    if result.returncode != 0:
+        fail(f"git {args[0]} failed in {source}: {result.stderr.strip()}")
+    return result
 
 
 def fetch_source() -> Path:
     source = DATA / "WebDriverAgent"
-    if not source.exists():
-        source.mkdir(parents=True)
-        git("init", "--quiet", source=source)
-        git("remote", "add", "origin", WDA_REPOSITORY, source=source)
+    source.mkdir(parents=True, exist_ok=True)
+    git("init", "--quiet", source=source)
     head = subprocess.run(
         ["git", "-C", str(source), "rev-parse", "HEAD"], capture_output=True, text=True
     ).stdout.strip()
     if head != WDA_COMMIT:
-        git("fetch", "--quiet", "--depth", "1", "origin", WDA_COMMIT, source=source)
+        git("fetch", "--quiet", "--depth", "1", WDA_REPOSITORY, WDA_COMMIT, source=source)
         git("checkout", "--quiet", "--detach", "FETCH_HEAD", source=source)
     if git("status", "--porcelain", "--untracked-files=no", source=source).stdout.strip():
         fail(f"{source} has local changes; remove it to fetch a clean copy.")

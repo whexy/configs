@@ -45,10 +45,20 @@ let
     '';
   };
 
+  scripts = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [
+      ./iphone_use_select.py
+      ./iphone_wda.py
+    ];
+  };
+
+  # -E -s instead of -I, which would also keep the selector from importing
+  # iphone_wda beside it.
   selector = pkgs.writeShellApplication {
     name = "iphone-use-select";
     text = ''
-      exec ${lib.getExe python} -I ${./iphone_use_select.py} \
+      exec ${lib.getExe python} -E -s ${scripts}/iphone_use_select.py \
         --server ${lib.getExe perSystem.self.iphone-use} \
         --launcher ${lib.getExe launcher} "$@"
     '';
