@@ -36,7 +36,7 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose",
+            "typeValidation": "strict",
             "version": 2
           },
           "conditions": [
@@ -53,7 +53,6 @@
           ],
           "combinator": "and"
         },
-        "looseTypeValidation": true,
         "options": {}
       },
       "name": "Valid?",
@@ -76,7 +75,6 @@
     },
     {
       "parameters": {
-        "method": "GET",
         "url": "https://api.github.com/repos/whexy/dotfiles/issues",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "githubAppApi",
@@ -93,6 +91,10 @@
             {
               "name": "state",
               "value": "open"
+            },
+            {
+              "name": "creator",
+              "value": "whexy-bot[bot]"
             },
             {
               "name": "per_page",
@@ -114,7 +116,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// The marker in the body, not a label, identifies the issue: GitHub drops\n// labels it will not let the app set, and the marker cannot be edited away\n// by retitling the issue. GitHub's issue list shows a new issue only seconds\n// after it is opened, so issues this workflow opened in the last hour are\n// also remembered here.\nconst recent = ($getWorkflowStaticData('global').recent ??= {});\nconst now = Date.now();\nfor (const [sha, entry] of Object.entries(recent)) {\n  if (now - entry.at > 3600 * 1000) delete recent[sha];\n}\n\nconst report = $('Validate').first().json;\nconst issues = $input.first().json.body ?? [];\nconst listed = issues.find((i) => !i.pull_request && (i.body ?? '').includes(report.marker));\nreturn [{ json: { ...report, existing: listed?.number ?? recent[report.sha]?.number ?? null } }];\n"
+        "jsCode": "// The marker in the body, not a label, identifies the issue: GitHub drops\n// labels it will not let the app set, and the marker cannot be edited away\n// by retitling the issue. GitHub's issue list shows a new issue only seconds\n// after it is opened, so issues this workflow opened in the last hour are\n// also remembered here.\nconst recent = ($getWorkflowStaticData('global').recent ??= {});\nconst now = Date.now();\nfor (const [sha, entry] of Object.entries(recent)) {\n  if (now - entry.at > 3600 * 1000) delete recent[sha];\n}\n\nconst report = $('Validate').first().json;\nconst issues = $input.first().json.body;\nconst listed = issues.find((i) => !i.pull_request && (i.body ?? '').includes(report.marker));\nreturn [{ json: { ...report, existing: listed?.number ?? recent[report.sha]?.number ?? null } }];\n"
       },
       "name": "Find issue",
       "type": "n8n-nodes-base.code",
@@ -127,7 +129,7 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose",
+            "typeValidation": "strict",
             "version": 2
           },
           "conditions": [
@@ -144,7 +146,6 @@
           ],
           "combinator": "and"
         },
-        "looseTypeValidation": true,
         "options": {}
       },
       "name": "Already filed?",
@@ -209,9 +210,7 @@
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ { url: $json.html_url } }}",
-        "options": {
-          "responseCode": 200
-        }
+        "options": {}
       },
       "name": "Reported",
       "type": "n8n-nodes-base.respondToWebhook",

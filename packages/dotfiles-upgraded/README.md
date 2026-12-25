@@ -208,8 +208,10 @@ posts the commit, the last error, and the last 40 lines of rebuild output to
 per commit, as the Whexy Bot GitHub App, and every further host that gives up
 on the same commit adds a `+1` comment. The workflow finds the issue by a
 hidden `<!-- dotfiles-upgraded sha=… -->` marker in its body among the open
-issues. GitHub's issue list shows a new issue only seconds after it is opened,
-so the workflow also remembers the issues it opened in the last hour. Once
+issues of the app's bot account. GitHub's issue list shows a new issue only
+seconds after it is opened, so the workflow also remembers the issues it opened
+in the last hour. Two hosts that report within the same few seconds can still
+open one each. Once
 that hour has passed, closing an issue lets a later failure on the same commit
 open a new one.
 
