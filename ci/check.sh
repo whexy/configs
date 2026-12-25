@@ -11,17 +11,6 @@
 set -euo pipefail
 here=$(dirname "${BASH_SOURCE[0]}")
 
-# The craft input is private, so Nix fetches it as the GitHub App. The token
-# is scoped to that repository: it expires within the hour, and an expired
-# token fails every fetch under its scope. Hosts need none, since they
-# substitute the input from the CI cache this lane archives it to.
-if [ -n "${GITHUB_APP_PRIVATE_KEY:-}" ]; then
-  craft_token=$(nix run --accept-flake-config .#github-app-token)
-  export NIX_CONFIG="${NIX_CONFIG:-}
-access-tokens = github.com/whexy/craft=$craft_token"
-  unset craft_token
-fi
-
 parts=("$@")
 if [ ${#parts[@]} -eq 0 ]; then
   parts=(checks darwin nixos home)
@@ -94,6 +83,18 @@ fi
 if [ "$docs_only" = true ] && ! has checks; then
   echo "OK - only docs, markdown and skills changed"
   exit 0
+fi
+
+# The craft input is private, so Nix fetches it as the GitHub App. The token
+# is scoped to that repository: it expires within the hour, and an expired
+# token fails every fetch under its scope. Hosts need none, since they
+# substitute the input from the CI cache this lane archives it to. Nothing
+# above reaches that input, so a run that ends there skips building the tool.
+if [ -n "${GITHUB_APP_PRIVATE_KEY:-}" ]; then
+  craft_token=$(nix run --accept-flake-config .#github-app-token)
+  export NIX_CONFIG="${NIX_CONFIG:-}
+access-tokens = github.com/whexy/craft=$craft_token"
+  unset craft_token
 fi
 
 # shellcheck source=ci/eval-all.sh
