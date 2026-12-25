@@ -14,6 +14,7 @@ in
     tooling.docs.enable = lib.mkDefault true;
     tooling.xcodes.enable = lib.mkDefault isDarwin;
     nix.optimise.enable = lib.mkDefault true;
+    storage.tmpAging.enable = lib.mkDefault true;
     agents.claude.managedSettings.enable = lib.mkDefault true;
     security.onepassword.enable = lib.mkDefault true;
     network.tailscale = {
