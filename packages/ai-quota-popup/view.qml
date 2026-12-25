@@ -705,6 +705,7 @@ ApplicationWindow {
                             spacing: 6
                             Text {
                                 id: processedText
+                                Layout.alignment: Qt.AlignBaseline
                                 textFormat: Text.PlainText
                                 text: usageCard.usage ? usageCard.usage.processed : ""
                                 color: popup.ink

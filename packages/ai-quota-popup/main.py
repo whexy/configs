@@ -545,12 +545,13 @@ def project_pool(pool, raw):
         points.append([x(t), y(v)])
         previous = (t, v)
 
-    midnight = moment(start).replace(hour=0, minute=0, second=0, microsecond=0)
-    days = []
-    while midnight.timestamp() * 1000 <= end:
-        if midnight.timestamp() * 1000 >= start:
-            days.append(midnight)
-        midnight = (midnight + timedelta(days=1, hours=2)).replace(hour=0)
+    # Each midnight takes its own UTC offset, which a DST change moves.
+    first = moment(start).date()
+    midnights = (
+        datetime.combine(first + timedelta(days=offset), datetime.min.time()).astimezone()
+        for offset in range((moment(end).date() - first).days + 1)
+    )
+    days = [day for day in midnights if day.timestamp() * 1000 >= start]
     every = max(1, math.ceil(len(days) / 6))
     plural = "account" if accounts == 1 else "accounts"
     return {
