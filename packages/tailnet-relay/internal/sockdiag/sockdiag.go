@@ -13,27 +13,31 @@ import (
 )
 
 // Sizes and offsets of <linux/inet_diag.h>: inet_diag_req_v2 is an 8-byte
-// header and a 48-byte inet_diag_sockid; inet_diag_msg's idiag_uid follows
-// its 4-byte header, the sockid, and three 32-bit fields.
+// header and a 48-byte inet_diag_sockid; inet_diag_msg's idiag_uid and
+// idiag_inode follow its 4-byte header, the sockid, and three 32-bit fields.
 const (
 	nlmsgHeaderLen = 16
 	sockIDLen      = 48
 	reqLen         = 8 + sockIDLen
 	msgUIDOff      = 4 + sockIDLen + 12
+	msgInodeOff    = msgUIDOff + 4
 	tcpListen      = 10
 )
 
 // Socket is one TCP socket: its local end (Src), its peer (Dst), and owner.
+// Inode is 0 once no process holds the socket; UID may then be 0 whoever
+// owned it.
 type Socket struct {
 	Src   net.IP
 	SPort uint16
 	Dst   net.IP
 	DPort uint16
 	UID   uint32
+	Inode uint32
 }
 
 // Owner is the owner of the socket whose local end is src and whose peer is
-// dst.
+// dst. It is an error if no process holds that socket any more.
 func Owner(src, dst *net.TCPAddr) (uint32, error) {
 	family, srcIP, dstIP := uint8(unix.AF_INET6), src.IP.To16(), dst.IP.To16()
 	if src.IP.To4() != nil && dst.IP.To4() != nil {
@@ -51,7 +55,15 @@ func Owner(src, dst *net.TCPAddr) (uint32, error) {
 	if len(sockets) == 0 {
 		return 0, errors.New("sock_diag: socket not found")
 	}
-	return sockets[0].UID, nil
+	s := sockets[0]
+	// Without the connection, the kernel answers with a listener on src.
+	if int(s.SPort) != src.Port || int(s.DPort) != dst.Port || !s.Src.Equal(src.IP) || !s.Dst.Equal(dst.IP) {
+		return 0, errors.New("sock_diag: socket not found")
+	}
+	if s.Inode == 0 {
+		return 0, errors.New("sock_diag: socket already closed")
+	}
+	return s.UID, nil
 }
 
 // Listening is every listening TCP socket of the address family.
@@ -116,7 +128,7 @@ func query(family uint8, states uint32, flags uint16, setID func([]byte)) ([]Soc
 				}
 				return sockets, nil
 			case unix.SOCK_DIAG_BY_FAMILY:
-				if len(body) < msgUIDOff+4 {
+				if len(body) < msgInodeOff+4 {
 					return nil, errors.New("sock_diag: short reply")
 				}
 				sockets = append(sockets, parse(body))
@@ -141,5 +153,6 @@ func parse(msg []byte) Socket {
 		Src:   net.IP(append([]byte(nil), id[4:4+ipLen]...)),
 		Dst:   net.IP(append([]byte(nil), id[20:20+ipLen]...)),
 		UID:   binary.NativeEndian.Uint32(msg[msgUIDOff:]),
+		Inode: binary.NativeEndian.Uint32(msg[msgInodeOff:]),
 	}
 }
