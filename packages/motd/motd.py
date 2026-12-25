@@ -498,24 +498,6 @@ def get_tmux_info():
     return ", ".join(sessions) if sessions else paint("inactive", DIM)
 
 
-def get_zellij_info():
-    output = command(["zellij", "list-sessions", "-n"], timeout=0.3)
-    sessions = []
-    for line in output.splitlines():
-        line = line.strip()
-        if not line or line.startswith("EXITED"):
-            continue
-        name = line.split()[0]
-        if "(current)" in line:
-            state = paint("current", GREEN)
-        elif "(ATTACHED)" in line or "(attached)" in line:
-            state = paint("attached", GREEN)
-        else:
-            state = paint("detached", GRAY)
-        sessions.append(f"{paint(name, BOLD)} {state}")
-    return ", ".join(sessions) if sessions else paint("inactive", DIM)
-
-
 def box(label: str, lines, width: int):
     rule = paint("─" * (width - 2 - visible_len(label)), GRAY)
     return [
@@ -579,7 +561,6 @@ def main():
     sessions = background(get_sessions)
     tailscale = background(get_tailscale_ipv4)
     tmux = background(get_tmux_info)
-    zellij = background(get_zellij_info)
 
     hostname, os_name, kernel = get_system()
     load, load_pct = get_load()
@@ -612,7 +593,6 @@ def main():
     ]
     workspaces = [
         ("tmux", tmux()),
-        ("zellij", zellij()),
     ]
 
     print()
