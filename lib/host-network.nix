@@ -78,7 +78,7 @@ let
       gateways =
         if !d.agents.enable then
           null
-        else if d.llmGateways.relay.enable then
+        else if d.tailnetRelay.enable then
           "relay"
         else if d.llmGateways.tailnet.enable then
           "tailnet"
