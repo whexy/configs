@@ -45,12 +45,6 @@ in
       config.common.default = [ "gnome" ];
     };
 
-    # Required for xdg-desktop-portal with home-manager
-    environment.pathsToLink = [
-      "/share/applications"
-      "/share/xdg-desktop-portal"
-    ];
-
     # dconf: GSettings storage backend. Required for home-manager's
     # dconf.settings to take effect (used by macbook-screen-density.nix to
     # set text-scaling-factor on hosts sharing a MacBook Retina panel).
