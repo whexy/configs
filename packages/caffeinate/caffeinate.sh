@@ -87,7 +87,6 @@ set -- @systemdInhibit@ \
   --what="$what" \
   --who=caffeinate \
   --why="$why" \
-  --mode=block \
   -- "$@"
 
 # Without -d there is nothing to clean up, so become systemd-inhibit:
