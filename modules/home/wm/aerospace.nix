@@ -12,50 +12,28 @@ let
   meh = shared.meh.aerospace;
   inherit (config.dotfiles.panel.sketchybar) reserve;
   sketchybar = lib.getExe pkgs.sketchybar;
-  aerospace = "${config.programs.aerospace.package}/bin/aerospace";
 in
 {
   config = lib.mkIf cfg.darwin.enable {
     programs.aerospace = {
       enable = true;
-      package = pkgs.aerospace;
 
-      # Let Home Manager manage Aerospace's launchd agent. Required by HM
-      # 26.05 when `start-at-login = true` is set in userSettings, otherwise
-      # an assertion fails to avoid conflicting startup mechanisms.
+      # Home Manager's launchd agent starts AeroSpace at login.
       launchd.enable = true;
 
       settings = {
         config-version = 2;
-        after-startup-command = [ ];
         exec-on-workspace-change = lib.optionals config.dotfiles.panel.sketchybar.enable [
           "/bin/bash"
           "-c"
           "${sketchybar} --trigger wm_state_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE"
         ];
-        start-at-login = true;
-        enable-normalization-flatten-containers = true;
-        enable-normalization-opposite-orientation-for-nested-containers = true;
-        accordion-padding = 30;
-        default-root-container-layout = "tiles";
-        default-root-container-orientation = "auto";
         on-focus-changed = [
           "move-mouse window-lazy-center"
         ]
         ++ lib.optional config.dotfiles.panel.sketchybar.enable "exec-and-forget ${sketchybar} --trigger wm_state_change";
-        automatically-unhide-macos-hidden-apps = false;
 
-        persistent-workspaces = [
-          "1"
-          "2"
-          "3"
-          "4"
-          "5"
-          "6"
-          "7"
-          "8"
-          "9"
-        ];
+        persistent-workspaces = map toString (lib.range 1 9);
 
         workspace-to-monitor-force-assignment = {
           "8" = [
@@ -68,29 +46,16 @@ in
           ];
         };
 
-        key-mapping.preset = "qwerty";
-
-        gaps = {
-          inner = {
-            horizontal = 0;
-            vertical = 0;
-          };
-          outer = {
-            left = 0;
-            right = 0;
-            inherit (reserve) bottom;
-            # A list holds per-monitor values, the trailing number the rest;
-            # the pattern is a case-insensitive substring of the monitor name.
-            top =
-              if reserve.builtInTop == reserve.top then
-                reserve.top
-              else
-                [
-                  { monitor.built-in = reserve.builtInTop; }
-                  reserve.top
-                ];
-          };
-        };
+        # A list holds per-monitor values, the trailing number the rest; the
+        # pattern is a case-insensitive substring of the monitor name.
+        gaps.outer.top =
+          if reserve.builtInTop == reserve.top then
+            reserve.top
+          else
+            [
+              { monitor.built-in = reserve.builtInTop; }
+              reserve.top
+            ];
 
         mode.main.binding = {
           "${hyper}-s" = "layout tiles accordion";
@@ -106,26 +71,6 @@ in
           "${meh}-f" = "fullscreen";
           "${meh}-minus" = "resize smart -50";
           "${meh}-equal" = "resize smart +50";
-          "${hyper}-1" = "workspace 1";
-          "${hyper}-2" = "workspace 2";
-          "${hyper}-3" = "workspace 3";
-          "${hyper}-4" = "workspace 4";
-          "${hyper}-5" = "workspace 5";
-          "${hyper}-6" = "workspace 6";
-          "${hyper}-7" = "workspace 7";
-          "${hyper}-8" = "workspace 8";
-          "${hyper}-9" = "workspace 9";
-          "${hyper}-0" = "workspace 10";
-          "${meh}-1" = "move-node-to-workspace 1 --focus-follows-window";
-          "${meh}-2" = "move-node-to-workspace 2 --focus-follows-window";
-          "${meh}-3" = "move-node-to-workspace 3 --focus-follows-window";
-          "${meh}-4" = "move-node-to-workspace 4 --focus-follows-window";
-          "${meh}-5" = "move-node-to-workspace 5 --focus-follows-window";
-          "${meh}-6" = "move-node-to-workspace 6 --focus-follows-window";
-          "${meh}-7" = "move-node-to-workspace 7 --focus-follows-window";
-          "${meh}-8" = "move-node-to-workspace 8 --focus-follows-window";
-          "${meh}-9" = "move-node-to-workspace 9 --focus-follows-window";
-          "${meh}-0" = "move-node-to-workspace 10 --focus-follows-window";
           "${meh}-leftSquareBracket" = "join-with left";
           "${meh}-rightSquareBracket" = "join-with right";
           "${meh}-left" = "move-node-to-monitor --wrap-around prev";
@@ -142,11 +87,23 @@ in
             .${shared.terminal};
           "${hyper}-q" = "close";
         }
+        # The 0 key stands for workspace 10.
+        // lib.mergeAttrsList (
+          map (
+            n:
+            let
+              key = toString (lib.mod n 10);
+            in
+            {
+              "${hyper}-${key}" = "workspace ${toString n}";
+              "${meh}-${key}" = "move-node-to-workspace ${toString n} --focus-follows-window";
+            }
+          ) (lib.range 1 10)
+        )
         // lib.optionalAttrs shared.t3codeDesktop {
           "${meh}-t" = "exec-and-forget open -a 'T3 Code (Nightly)'";
         }
         // {
-          # service binding
           "${hyper}-semicolon" = "mode service";
         };
 
@@ -182,14 +139,5 @@ in
         };
       };
     };
-
-    # Home Manager replaces ~/.aerospace.toml without telling the running
-    # server, which keeps its old settings until it reloads.
-    home.activation.aerospaceReloadConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      if ${aerospace} list-monitors >/dev/null 2>&1; then
-        run ${aerospace} reload-config \
-          || warnEcho "aerospace: reload-config failed; the running server keeps its old settings"
-      fi
-    '';
   };
 }

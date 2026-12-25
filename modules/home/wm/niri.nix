@@ -109,7 +109,6 @@ in
         };
       };
 
-      # Niri settings
       programs.niri.settings = {
         # Skip the hotkey overlay on startup (we have custom binds)
         hotkey-overlay.skip-at-startup = true;
@@ -120,20 +119,14 @@ in
         debug.honor-xdg-activation-with-invalid-serial = [ ];
 
         # Static output configuration derived from dotfiles.hardware.monitors declarations.
-        # Connectors not listed there fall back to the IPC script below.
         outputs = niriOutputs;
 
         # XWayland support for X11 apps that don't support Wayland natively.
         # xwayland-satellite runs as a separate process and provides a rootless XWayland
         # server; it starts lazily when an X11 app first requests DISPLAY.
-        xwayland-satellite = {
-          enable = true;
-          path = "${pkgs.xwayland-satellite}/bin/xwayland-satellite";
-        };
+        xwayland-satellite.path = "${pkgs.xwayland-satellite}/bin/xwayland-satellite";
 
         spawn-at-startup = [
-          # Fallback: apply scale 1.5 to any output not covered by dotfiles.hardware.monitors.
-          # On machines with full dotfiles.hardware.monitors declarations this loop is a no-op.
           {
             command = [ "${fallbackScaleScript}/bin/niri-fallback-scale" ];
           }
@@ -164,33 +157,11 @@ in
             # Focus back-and-forth between workspaces
             "${hyper}+Tab".action.focus-workspace-previous = [ ];
 
-            # Focus workspace by index (Hyper + number)
-            "${hyper}+1".action.focus-workspace = 1;
-            "${hyper}+2".action.focus-workspace = 2;
-            "${hyper}+3".action.focus-workspace = 3;
-            "${hyper}+4".action.focus-workspace = 4;
-            "${hyper}+5".action.focus-workspace = 5;
-            "${hyper}+6".action.focus-workspace = 6;
-            "${hyper}+7".action.focus-workspace = 7;
-            "${hyper}+8".action.focus-workspace = 8;
-            "${hyper}+9".action.focus-workspace = 9;
-
             # ── Move window (Meh + vim keys) ──────────────────────────
             "${meh}+H".action.move-column-left = [ ];
             "${meh}+J".action.move-window-down = [ ];
             "${meh}+K".action.move-window-up = [ ];
             "${meh}+L".action.move-column-right = [ ];
-
-            # Move window to workspace by index (Meh + number)
-            "${meh}+1".action.move-column-to-workspace = 1;
-            "${meh}+2".action.move-column-to-workspace = 2;
-            "${meh}+3".action.move-column-to-workspace = 3;
-            "${meh}+4".action.move-column-to-workspace = 4;
-            "${meh}+5".action.move-column-to-workspace = 5;
-            "${meh}+6".action.move-column-to-workspace = 6;
-            "${meh}+7".action.move-column-to-workspace = 7;
-            "${meh}+8".action.move-column-to-workspace = 8;
-            "${meh}+9".action.move-column-to-workspace = 9;
 
             # Move column to adjacent monitor (Meh + arrow keys)
             "${meh}+Left".action.move-column-to-monitor-left = [ ];
@@ -205,7 +176,7 @@ in
             "${meh}+Minus".action.set-column-width = "-10%";
             "${meh}+Equal".action.set-column-width = "+10%";
 
-            # Cycle preset column widths (matches Meh+/ from AeroSpace)
+            # Cycle preset column widths
             "${meh}+Slash".action.switch-preset-column-width = [ ];
 
             # Column management (niri-specific, similar to AeroSpace join-with)
@@ -214,14 +185,13 @@ in
             "${meh}+BracketLeft".action.consume-or-expel-window-left = [ ];
             "${meh}+BracketRight".action.consume-or-expel-window-right = [ ];
 
-            # Toggle floating (matches AeroSpace service mode "f")
+            # Toggle floating (matches Hyper+F from AeroSpace)
             "${hyper}+F".action.toggle-window-floating = [ ];
             "${hyper}+V".action.switch-focus-between-floating-and-tiling = [ ];
 
             # Toggle stacking ("Tabs")
             "${hyper}+S".action.toggle-column-tabbed-display = [ ];
 
-            # Center column
             "${meh}+C".action.center-column = [ ];
 
             # Maximize column (fill width without going fullscreen)
@@ -282,6 +252,13 @@ in
               repeat = false;
             };
           }
+          # Workspaces by index: Hyper + number focuses, Meh + number moves
+          // lib.mergeAttrsList (
+            map (n: {
+              "${hyper}+${toString n}".action.focus-workspace = n;
+              "${meh}+${toString n}".action.move-column-to-workspace = n;
+            }) (lib.range 1 9)
+          )
           // lib.optionalAttrs shared.t3codeDesktop {
             "${meh}+T" = {
               action.spawn = [ (lib.getExe showT3code) ];
@@ -289,13 +266,11 @@ in
             };
           }
           // {
-            # Close window
             "${hyper}+Q" = {
               action.close-window = [ ];
               repeat = false;
             };
 
-            # Show hotkey overlay
             "${hyper}+Slash".action.show-hotkey-overlay = [ ];
 
             # Overview (global view)
@@ -435,14 +410,6 @@ in
               inactive = {
                 color = "#7d0d2d";
               };
-            };
-            border = {
-              inactive = {
-                color = "#7d0d2d";
-              };
-            };
-            shadow = {
-              color = "#7d0d2d70";
             };
           }
         ];
