@@ -51,6 +51,12 @@ esac
 [ "$valid" = true ] || fail "T3CODE_FORK_REV is not a full commit hash: $rev"
 check_head
 
+old=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.t3code-fork.locked.rev')
+if [ "$old" = "$rev" ] && grep -qF "github:whexy/t3code/$rev" flake.nix; then
+  echo "NOOP - t3code-fork is already pinned to $rev"
+  exit 0
+fi
+
 # Every host substitutes the server, so its whole closure must be in Cachix
 # or cache.nixos.org. A dry run against an empty store lists what Nix would
 # have to build instead.
@@ -80,7 +86,6 @@ done
 rm -rf "$store" "$errors"
 
 stage=pin
-old=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.t3code-fork.locked.rev')
 nix shell --inputs-from . nixpkgs#gnused -c sed -i "s|github:whexy/t3code/[0-9a-f]\{40\}|github:whexy/t3code/$rev|" flake.nix
 # Nix caches a source's hash by commit alone, and a working tree of the fork
 # at that commit hashes differently, so the lock gets a cache of its own
