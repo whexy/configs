@@ -170,7 +170,6 @@ names() {
 # they evaluate in one process, which shares that work; three of them peaked
 # at 7010 MiB.
 nixos_weight=2304
-nixos_desktop_weight=3072 # seeley and ellison
 home_weight=1792
 darwin_weight=5632
 darwin_extra_weight=1408
@@ -178,7 +177,7 @@ darwin_extra_weight=1408
 # add_config_jobs [KIND...]: the jobs for darwin, nixos and home
 # configurations, all three by default.
 add_config_jobs() {
-  local kinds=("$@") list name weight darwin=()
+  local kinds=("$@") list name darwin=()
   if [ ${#kinds[@]} -eq 0 ]; then
     kinds=(darwin nixos home)
   fi
@@ -195,11 +194,7 @@ add_config_jobs() {
   if [[ " ${kinds[*]} " == *" nixos "* ]]; then
     list=$(names nixosConfigurations)
     for name in $list; do
-      case $name in
-      seeley | ellison) weight=$nixos_desktop_weight ;;
-      *) weight=$nixos_weight ;;
-      esac
-      add_job "$name" "$weight" evaluate nixosConfigurations config.system.build.toplevel "$name"
+      add_job "$name" "$nixos_weight" evaluate nixosConfigurations config.system.build.toplevel "$name"
     done
   fi
 
