@@ -66,6 +66,7 @@ pkgs.writeShellApplication {
           exit 2
           ;;
         *)
+          [ -z "$host" ] || { usage >&2; exit 2; }
           host="$1"
           shift
           ;;
@@ -133,7 +134,7 @@ pkgs.writeShellApplication {
 
     # Every agent host has the t3 CLI, which mints tokens whether or not a
     # server is running, so only a live server proves the URL will work.
-    if ! curl -fs --max-time 10 -o /dev/null "$base_url/"; then
+    if ! curl -fsS --max-time 10 -o /dev/null "$base_url/"; then
       echo "t3-pair: no T3 Code server answers at $base_url" >&2
       exit 1
     fi
@@ -147,8 +148,10 @@ pkgs.writeShellApplication {
       pairing=$(ssh "$host" sh -lc "\"''${create[*]}\"")
     fi
 
-    url=$(jq -r '.pairUrl' <<<"$pairing")
-    expires=$(jq -r '.expiresAt' <<<"$pairing")
+    if ! url=$(jq -er '.pairUrl' <<<"$pairing") || ! expires=$(jq -er '.expiresAt' <<<"$pairing"); then
+      echo "t3-pair: the server returned no pairing URL" >&2
+      exit 1
+    fi
 
     echo "$url"
 
