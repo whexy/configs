@@ -10,7 +10,7 @@
   # The module's dotfiles-upgraded options.
   cfg,
   # The flake output to switch to.
-  configuration ? cfg.configuration,
+  configuration,
   # Origin of the announcement relay as this machine reaches it.
   relay ? fleet.rollout.relay,
   # The module's config.age.secrets, read only when it reports failures.
@@ -23,6 +23,12 @@
     upgrade-webhook-token.file = ../../secrets/upgrade-webhook-token.age;
   };
 
+  # Nix's max-jobs and cores for the daemon's rebuild. Unattended builds land
+  # at arbitrary times, so they stay below the machine's capacity (a build takes
+  # up to their product in cores); a manual switch keeps the system's defaults.
+  maxJobs = 2;
+  cores = 2;
+
   argv = [
     (lib.getExe package)
     "--mode=${mode}"
@@ -32,14 +38,11 @@
     "--configuration=${configuration}"
     "--flake=${fleet.upstreamRef}"
     "--state-dir=${cfg.stateDir}"
-    "--poll-interval=${cfg.pollInterval}"
-    "--max-attempts=${toString cfg.maxAttempts}"
     "--require-ci-pass=${lib.boolToString cfg.requireCiPass}"
   ]
   ++ lib.optionals cfg.notify.enable [
     "--notify-url=${relay}/${fleet.rollout.topic}"
     "--notify-mldsa-public-key=${lib.concatStringsSep "," fleet.rollout.mldsaPublicKeys}"
-    "--notified-poll-interval=${cfg.notify.pollInterval}"
   ]
   ++ lib.optionals cfg.reportFailures [
     "--failure-webhook=${fleet.upgradeFailureWebhook}"

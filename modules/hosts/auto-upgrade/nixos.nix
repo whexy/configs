@@ -14,6 +14,7 @@ let
     fleet = flake.lib;
     package = perSystem.self.dotfiles-upgraded;
     mode = "nixos";
+    configuration = config.dotfiles.host.hostName;
     ageSecrets = config.age.secrets;
   };
 in
@@ -32,10 +33,9 @@ in
       # switch has finished (flake.lib.upgraderReload).
       reloadIfChanged = true;
 
-      # Mirrors the path nixos-upgrade.service gets: nixos-rebuild shells out
-      # to git for the flake fetch and to tar/xz/gzip for substituted paths.
+      # As in nixos-upgrade.service: nixos-rebuild shells out to git for the
+      # flake fetch and to tar/xz/gzip for substituted paths.
       path = [
-        pkgs.coreutils
         pkgs.gnutar
         pkgs.xz.bin
         pkgs.gzip
@@ -53,7 +53,7 @@ in
 
           # Caps only the rebuilds this daemon runs; a manual rebuild keeps
           # the system default. systemd turns the \n into a real newline.
-          NIX_CONFIG = "max-jobs = ${toString cfg.maxJobs}\ncores = ${toString cfg.cores}";
+          NIX_CONFIG = "max-jobs = ${toString upgrader.maxJobs}\ncores = ${toString upgrader.cores}";
         }
         // config.networking.proxy.envVars;
 

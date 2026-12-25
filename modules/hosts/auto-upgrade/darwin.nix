@@ -13,6 +13,7 @@ let
     fleet = flake.lib;
     package = perSystem.self.dotfiles-upgraded;
     mode = "darwin";
+    configuration = config.dotfiles.host.hostName;
     # launchd starts the system's current entrypoint again after each switch
     # (the signed launcher in darwin-launcher).
     modeFlags = [ "--exit-after-switch" ];
@@ -29,7 +30,7 @@ let
     export HOME=/var/root
     # Throttles only this daemon's builds; the settings reach the nix-daemon
     # over the socket, which is what actually schedules them.
-    export NIX_CONFIG=$'max-jobs = ${toString cfg.maxJobs}\ncores = ${toString cfg.cores}'
+    export NIX_CONFIG=$'max-jobs = ${toString upgrader.maxJobs}\ncores = ${toString upgrader.cores}'
     exec ${lib.escapeShellArgs upgrader.argv}
   '';
 in

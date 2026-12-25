@@ -31,25 +31,21 @@ let
   # Find the file that set dotfiles.autoUpgrade.enable = true and parse
   # "<user>@<host>" out of its path:
   #   hosts/<host>/users/<user>/home-configuration.nix
-  enablingDef = lib.findFirst (def: (def.value or false) == true) null (
-    options.dotfiles.autoUpgrade.enable.definitionsWithLocations or [ ]
+  enablingDef = lib.findFirst (
+    def: def.value
+  ) null options.dotfiles.autoUpgrade.enable.definitionsWithLocations;
+  pathMatch = builtins.match ".*/hosts/([^/]+)/users/([^/]+)/home-configuration\\.nix" (
+    toString enablingDef.file
   );
-  pathMatch =
-    if enablingDef != null then
-      builtins.match ".*/hosts/([^/]+)/users/([^/]+)/home-configuration\\.nix" (toString enablingDef.file)
-    else
-      null;
 
   configuration =
-    if cfg.configuration != null then
-      cfg.configuration
-    else if pathMatch != null then
+    if pathMatch != null then
       "${lib.elemAt pathMatch 1}@${lib.elemAt pathMatch 0}"
     else
       throw ''
         dotfiles.autoUpgrade: could not deduce the configuration name from
-        the enabling file's path (expected hosts/<host>/users/<user>/home-configuration.nix).
-        Set dotfiles.autoUpgrade.configuration explicitly.
+        the enabling file's path. Enable it in the home's own
+        hosts/<host>/users/<user>/home-configuration.nix.
       '';
 
   upgrader = import ../../../packages/dotfiles-upgraded/args.nix {
@@ -69,19 +65,6 @@ in
     inherit lib;
     subject = "home";
     relayRoute = "is on the tailnet, reached through `dotfiles.tailnetRelay` where that is enabled";
-
-    configuration = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = ''
-        The homeConfigurations."<user>@<host>" output of the upstream repo
-        to switch to. When null, the name is deduced from the path of the
-        home-configuration.nix that enabled this module
-        (hosts/<host>/users/<user>). Set explicitly only if the file does
-        not follow that layout.
-      '';
-      example = "wenxuan@mars";
-    };
 
     stateDir = lib.mkOption {
       type = lib.types.str;
@@ -119,7 +102,6 @@ in
         X-SwitchMethod = "reload";
       };
       Service = {
-        Type = "simple";
         # nh shells out to nix; the user manager on generic-Linux hosts does
         # not inherit the login PATH. Include the standard profile locations
         # as a fallback when no nix.package is selected for the user.
@@ -147,7 +129,7 @@ in
           # public, and a revoked token would fail those fetches with HTTP 401
           # before the activation that refreshes it could run. A private
           # input would need a token here.
-          ''"NIX_CONFIG=max-jobs = ${toString cfg.maxJobs}\ncores = ${toString cfg.cores}\naccess-tokens ="''
+          ''"NIX_CONFIG=max-jobs = ${toString upgrader.maxJobs}\ncores = ${toString upgrader.cores}\naccess-tokens ="''
         ];
         # On Linux the token's path holds a literal ${XDG_RUNTIME_DIR}, which
         # systemd expands, quoted or not, from the user manager's environment.

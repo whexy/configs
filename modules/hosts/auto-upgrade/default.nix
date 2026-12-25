@@ -1,21 +1,8 @@
-{ config, lib, ... }:
+{ lib, ... }:
 {
   options.dotfiles.autoUpgrade = import ../../../packages/dotfiles-upgraded/options.nix {
     inherit lib;
     subject = "host";
-
-    configuration = lib.mkOption {
-      type = lib.types.str;
-      default = config.dotfiles.host.hostName;
-      defaultText = "config.dotfiles.host.hostName";
-      description = ''
-        The nixosConfigurations.<name> (NixOS) or
-        darwinConfigurations.<name> (Darwin) output of the upstream repo
-        (flake.lib.upstreamRef) to switch to. Override when the flake
-        output name differs from the runtime hostname.
-      '';
-      example = "remote-dev";
-    };
 
     stateDir = lib.mkOption {
       type = lib.types.str;
