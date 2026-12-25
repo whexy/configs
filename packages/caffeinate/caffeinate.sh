@@ -66,6 +66,12 @@ fi
 
 if [ "$#" -gt 0 ]; then
   why="caffeinate $1"
+elif [ -n "$waitpid" ] && [ -n "$timeout" ]; then
+  why="caffeinate -t $timeout -w $waitpid"
+  # Running out of time is a normal end, which timeout reports as 124.
+  # shellcheck disable=SC2016
+  set -- @bash@ -c '@timeout@ --foreground "$1" @tail@ --pid="$2" -f /dev/null || [ $? -eq 124 ]' \
+    caffeinate "$timeout" "$waitpid"
 elif [ -n "$waitpid" ]; then
   why="caffeinate -w $waitpid"
   set -- @tail@ --pid="$waitpid" -f /dev/null

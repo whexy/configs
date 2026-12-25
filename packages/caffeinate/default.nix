@@ -9,8 +9,17 @@ pkgs.writeShellApplication {
   name = "caffeinate";
   text =
     lib.replaceStrings
-      [ "@tail@" "@sleep@" "@systemdInhibit@" "@wlinhibit@" ]
       [
+        "@bash@"
+        "@timeout@"
+        "@tail@"
+        "@sleep@"
+        "@systemdInhibit@"
+        "@wlinhibit@"
+      ]
+      [
+        pkgs.runtimeShell
+        "${pkgs.coreutils}/bin/timeout"
         "${pkgs.coreutils}/bin/tail"
         "${pkgs.coreutils}/bin/sleep"
         "${pkgs.systemd}/bin/systemd-inhibit"
