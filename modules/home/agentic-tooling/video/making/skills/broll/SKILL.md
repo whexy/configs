@@ -16,8 +16,9 @@ is your slot's id.
 - `slots/<id>/slot.json`, written by `video-edit slots`:
   - `frames`, `fps`, `width`, `height`, `duration`: the final spec.
   - `draft`: the draft's frames, fps and size.
-  - `beats`: the words and phrases spoken during the clip, in seconds and
-    frames counted from the clip's first frame.
+  - `beats`: the words spoken during the clip. Each starts at `t` and ends at
+    `end`, in seconds from the clip's first frame; `phrases` groups them.
+  - `anchor`: the word the clip is pinned to.
   - `voiceover`: the voiceover for this window.
   - `timeline_offset_frames`: where the clip sits on the edit timeline; your
     timing never needs it.
@@ -41,7 +42,7 @@ footage instead of rendering a stand-in.
   sessions. Where the docs say `npx hyperframes` or
   `npm run`, run `hyperframes` itself: `npx` fetches another version, and on
   Linux a Chrome that cannot start.
-- ManimGX: `manimgx` is ManimGX 0.1.1, Manim CE's API (`import manimgx as m`)
+- ManimGX: `manimgx` is ManimGX, Manim CE's API (`import manimgx as m`)
   on a GPU renderer. Typst sets `Tex` and `MathTex`; there is no LaTeX. In
   `~/.local/share/agents/docs/manimgx/`, read `SKILL.md` and
   `user-guide/coming-from-manim-ce.md`; the other guides in `user-guide/` and
@@ -50,7 +51,7 @@ footage instead of rendering a stand-in.
 ## Build
 
 Build in `slots/<id>/src/`. Take every time from `slot.json`: the clip lasts
-`duration` exactly as written, and each motion starts at a beat's `seconds`.
+`duration` exactly as written, and each motion starts at a beat's `t`.
 Never convert frames to seconds or between frame rates.
 
 For HyperFrames, author at the draft size; the final render scales the same
