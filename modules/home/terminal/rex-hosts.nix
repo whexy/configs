@@ -14,21 +14,11 @@ let
     if os == null then
       "server.rack"
     else if os.nixpkgs.hostPlatform.isDarwin then
-      if os.dotfiles.hardware.display.macbookScreen or false then "macbook" else "macmini"
+      if os.dotfiles.hardware.display.macbookScreen then "macbook" else "macmini"
     else if os.dotfiles.desktop.enable then
       "desktopcomputer"
     else
       "server.rack";
-
-  # A host ID derived from the label keeps the host's identity across
-  # activations without storing one.
-  id =
-    label:
-    let
-      h = builtins.hashString "sha256" "rex-host:${label}";
-      part = start: len: lib.substring start len h;
-    in
-    "host:${part 0 8}-${part 8 4}-${part 12 4}-${part 16 4}-${part 20 12}";
 in
 map
   (
@@ -40,7 +30,8 @@ map
     }:
     {
       label = host;
-      id = id host;
+      # Derived from the label, so it stays the same across activations.
+      id = "host:${flake.lib.uuidFrom "rex-host:${host}"}";
       endpoints = [ home.dotfiles.terminal.rex.route ];
       icon = icon os;
     }

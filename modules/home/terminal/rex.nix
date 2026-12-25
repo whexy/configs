@@ -7,7 +7,6 @@ args@{
   lib,
   pkgs,
   perSystem,
-  inputs,
   flake,
   ...
 }:
@@ -15,7 +14,7 @@ let
   osConfig = args.osConfig or null;
   cfg = config.dotfiles.terminal;
   relay = config.dotfiles.tailnetRelay;
-  rex = inputs.rex.packages.${pkgs.stdenv.hostPlatform.system}.rex;
+  inherit (perSystem.rex) rex;
   tailnetNode = cfg.rex.server.hostName != null;
 
   # On WSL the Windows node serves the primary user's server from a loopback
@@ -45,7 +44,7 @@ let
     # secret mints an ephemeral key, and Tailscale removes an ephemeral node
     # soon after it goes offline, taking the saved identity with it.
     secret="${config.age.secrets.tailnet-relay-oauth.path}"
-    if key=$(${lib.getExe' pkgs.coreutils "cat"} "$secret" 2>/dev/null) && [ -n "$key" ]; then
+    if key=$(${lib.getExe' pkgs.coreutils "cat"} "$secret") && [ -n "$key" ]; then
       exec ${lib.getExe rex} "''${args[@]}" --tailscale-auth-key-file - <<<"$key?ephemeral=false&preauthorized=true"
     fi
     exec ${lib.getExe rex} "''${args[@]}"
@@ -57,13 +56,7 @@ let
 
   # Rex names custom themes custom-<UUID>. Deriving the UUID from the theme
   # name keeps the ID stable across activations.
-  themeId =
-    name:
-    let
-      h = lib.toUpper (builtins.hashString "sha256" name);
-      part = start: len: lib.substring start len h;
-    in
-    "custom-${part 0 8}-${part 8 4}-${part 12 4}-${part 16 4}-${part 20 12}";
+  themeId = name: "custom-${lib.toUpper (flake.lib.uuidFrom name)}";
 
   themes =
     pkgs.runCommand "rex-themes.json"
@@ -91,7 +84,7 @@ let
 
   # The app installs its server, with the CLI, under Application Support and
   # updates it there; the Current link follows each update.
-  appRex = "$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
+  appRex = "$HOME/Library/Application Support/${domain}/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
   appCli = pkgs.writeShellScriptBin "rex" ''
     exec "${appRex}" "$@"
   '';
@@ -139,7 +132,7 @@ let
         # Rex resolves the plugin module and the action beside the file.
         ln -s ${aiQuota}/share/rex-ai-quota ai-quota
         HOME=$TMPDIR rex --autostart=false config check --json init.lua > check.json
-        if ! jq -e '.diagnostics // [] | length == 0' check.json >/dev/null; then
+        if ! jq -e '.diagnostics == []' check.json >/dev/null; then
           jq . check.json >&2
           exit 1
         fi
@@ -164,7 +157,7 @@ let
       # The download is unpinned, so only Superlogical's Developer ID vouches
       # for what gets installed.
       /usr/bin/codesign --verify --deep --strict \
-        -R='anchor apple generic and identifier "com.superlogical.rex" and certificate leaf[subject.OU] = "AG92C3PT77"' \
+        -R='anchor apple generic and identifier "${domain}" and certificate leaf[subject.OU] = "AG92C3PT77"' \
         "$tmp/Rex.app"
       mv "$tmp/Rex.app" ${lib.escapeShellArg app}
     '';
@@ -177,15 +170,29 @@ in
     })
 
     (lib.mkIf (cfg.rex.enable && pkgs.stdenv.hostPlatform.isDarwin) {
-      # Superlogical ships the app only as a DMG, and its Sparkle updater
-      # replaces the bundle itself, so activation installs it only when it is
-      # missing. Installing as the user lets Sparkle update it without an
-      # admin prompt.
-      home.activation.installRexApp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        if [ ! -e ${lib.escapeShellArg app} ]; then
-          run ${lib.getExe install} || warnEcho "Rex was not installed; the next activation retries"
-        fi
-      '';
+      home = {
+        # T3 Code's server and other programs outside Rex's terminals find the
+        # app's CLI on the profile.
+        packages = [ appCli ];
+
+        # Superlogical ships the app only as a DMG, and its Sparkle updater
+        # replaces the bundle itself, so activation installs it only when it is
+        # missing. Installing as the user lets Sparkle update it without an
+        # admin prompt.
+        activation.installRexApp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          if [ ! -e ${lib.escapeShellArg app} ]; then
+            run ${lib.getExe install} || warnEcho "Rex was not installed; the next activation retries"
+          fi
+        '';
+
+        # Rex stores its custom themes as JSON in a data value, which
+        # targets.darwin.defaults cannot write. This replaces any theme added in
+        # Rex's Settings.
+        activation.rexThemes = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          run /usr/bin/defaults write ${domain} Workspace.customThemes \
+            -data "$(/usr/bin/xxd -p ${themes} | /usr/bin/tr -d '\n')"
+        '';
+      };
 
       # Rex puts its CLI first on PATH in its terminals, but nix-darwin's shell
       # init resets PATH to a fixed list.
@@ -197,9 +204,8 @@ in
         ''
       );
 
-      # init.lua only binds keys and defines actions and hosts; the app keeps
-      # its look in its defaults domain, under the keys its Settings window
-      # writes. Rex reads them at launch.
+      # init.lua cannot set the look. The app keeps it in its defaults domain,
+      # under the keys its Settings window writes, and reads it at launch.
       targets.darwin.defaults.${domain} = {
         "Workspace.terminalFontName" = style.font;
         "Workspace.terminalFontPointSize" = style.fontSize (
@@ -214,21 +220,7 @@ in
         "Workspace.terminalOptionKeyBehavior" = "actsAsAlt";
       };
 
-      # Rex stores its custom themes as JSON in a data value, which
-      # targets.darwin.defaults cannot write. This replaces any theme added in
-      # Rex's Settings.
-      home.activation.rexThemes = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run /usr/bin/defaults write ${domain} Workspace.customThemes \
-          -data "$(/usr/bin/xxd -p ${themes} | /usr/bin/tr -d '\n')"
-      '';
-
       dotfiles.launcher.alfred.workflows.rex = pkgs.callPackage ./rex-alfred/workflow.nix { };
-    })
-
-    (lib.mkIf (cfg.rex.enable && pkgs.stdenv.hostPlatform.isDarwin) {
-      # T3 Code's server and other programs outside Rex's terminals find the
-      # app's CLI on the profile.
-      home.packages = [ appCli ];
     })
 
     (lib.mkIf cfg.rex.local (
