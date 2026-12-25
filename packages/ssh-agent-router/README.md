@@ -52,8 +52,7 @@ multiplexer sessions are left alone. Existing SSH connections from before
 activation must run `ssh-agent-router register /original/forwarded/socket` or
 reconnect to become registered.
 
-The feature is controlled by `dotfiles.ssh.agentRouter.enable`, which defaults
-to `dotfiles.ssh.enable`. Shell integration supports the managed Zsh and Nushell.
+The feature comes with `dotfiles.ssh.enable`. Shell integration supports the managed Zsh and Nushell.
 Other shells can register an upstream with:
 
 ```sh
