@@ -8,12 +8,12 @@ from pathlib import Path
 
 from agent_settings.errors import SettingsError
 
-# Agenix may qualify getconf with its Nix store path. Recognize only this
-# substitution and run the system utility, never a command from the catalog.
+# Agenix writes getconf's Nix store path. Recognize only this substitution and
+# run the system utility, never a command from the catalog.
 _DARWIN_TEMP_DIR = re.compile(
     r"""
     \$\(
-        (?: getconf | /usr/bin/getconf | /nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+/bin/getconf )
+        /nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+/bin/getconf
         \ DARWIN_USER_TEMP_DIR
     \)
     (/[^$]*)

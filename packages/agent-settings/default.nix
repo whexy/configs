@@ -11,11 +11,13 @@ let
     inherit fileset;
   };
 
-  # The interpreter basedpyright resolves imports against.
-  devPython = python3.withPackages (p: [
+  dependencies = p: [
     p.textual
     p.tomlkit
-  ]);
+  ];
+
+  # The interpreter basedpyright resolves imports against.
+  devPython = python3.withPackages dependencies;
 
   checks = flake.lib.pythonChecks {
     inherit pkgs fileset;
@@ -30,10 +32,7 @@ python3.pkgs.buildPythonApplication {
   inherit src;
 
   build-system = [ python3.pkgs.hatchling ];
-  dependencies = [
-    python3.pkgs.tomlkit
-    python3.pkgs.textual
-  ];
+  dependencies = dependencies python3.pkgs;
 
   passthru = {
     inherit devPython;

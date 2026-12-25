@@ -77,12 +77,6 @@ def _is_toml(path: Path) -> bool:
     return path.suffix == ".toml"
 
 
-def _dumps(path: Path, doc: Table) -> str:
-    if _is_toml(path):
-        return tomlkit.dumps(doc)
-    return json.dumps(doc, indent=2) + "\n"
-
-
 def _fingerprint(path: Path) -> _Fingerprint:
     if not path.exists() and not path.is_symlink():
         return None
@@ -95,7 +89,7 @@ def _save(path: Path, doc: Table, before: _Fingerprint) -> None:
     # any other link points at a file someone else owns.
     if path.is_symlink() and not str(path.resolve()).startswith("/nix/store/"):
         raise SettingsError(f"refusing to replace non-Nix symlink: {path}")
-    text = _dumps(path, doc)
+    text = tomlkit.dumps(doc) if _is_toml(path) else json.dumps(doc, indent=2) + "\n"
     if before is not None and before[2] == text.encode() and not path.is_symlink():
         return
     fd, name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)

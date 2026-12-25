@@ -15,8 +15,8 @@ login.
 
 `claude-select` also lists every model each gateway's Codex catalog lists when
 the picker opens (`GET /v1/models?client_version=<codexVersion>`), by its
-catalog display name (falling back to the model ID). The chosen model fills every Claude Code role; choose **fusion**
-to pick a model per role instead, among the main model's gateway. A saved model
+catalog display name (falling back to the model ID). The chosen model fills every
+Claude Code role; choose **fusion** to pick a model per role instead. A saved model
 stays selected after it leaves the gateway's list, and requests to it fail until
 you choose another. When a list cannot be fetched, the picker shows why and
 offers only the saved model from that gateway.
@@ -68,10 +68,8 @@ External config directories are reconciled when selecting a model in them.
   TOML comments survive edits. Retired Nix values are removed only when unchanged.
   These entries are maintained defaults, not security enforcement.
 - `dotfiles.agents.claude.managedSettings.enable` installs Claude's policy in the native
-  managed-settings directory on Darwin and NixOS: the Nix-store permission rules,
-  a year of session history and a 1-hour prompt cache TTL. API-key sessions otherwise get 5-minute caches,
-  and T3 Code offers to compact a thread once its cache expires. It is enabled by
-  the system dev and headless-mac presets. Standalone Home Manager maintains the same user
+  managed-settings directory on Darwin and NixOS; `lib/agent-policy.nix` holds
+  the policy and its reasons. Standalone Home Manager maintains the same user
   settings but cannot enforce system policy. No new Codex sandbox or
   approval restrictions are imposed: add supported requirements through a system
   module when an actual policy is needed, not by making `config.toml` read-only.
@@ -107,12 +105,10 @@ Environments that strip the snapshot variables fall back to the saved default.
 Custom `CODEX_HOME` and `CLAUDE_CONFIG_DIR` directories have independent settings.
 Running an upstream binary directly bypasses runtime credential loading.
 
-## Migration and concurrency
+## Writing files
 
-Activation removes Home Manager's ownership of the old Claude settings symlink
-and reconciles into a regular mode-0600 file. Existing Nix symlinks encountered by
-the editor can be materialized; other symlinks are refused. Login files are not
-rewritten. Malformed configuration is an error, never an excuse to replace it.
+Settings are regular mode-0600 files. A symlink into the Nix store is replaced by
+one; other symlinks are refused. Login files are not rewritten. Malformed configuration is an error, never an excuse to replace it.
 Activation warns with the file's path, leaves that config unreconciled, and
 continues; the next activation retries it.
 

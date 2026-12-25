@@ -3,15 +3,14 @@
 import copy
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import NotRequired, Self, TypedDict
+from typing import NotRequired, TypedDict
 
 from agent_settings.documents import Table
 
 
 class Role(TypedDict):
-    """A fusion role, filled by its own pick among the main model's provider."""
+    """A fusion role, filled by its own pick."""
 
-    name: str
     prompt: str
     export: str
 
@@ -63,7 +62,7 @@ class Manifest(TypedDict):
     name: str
     real: str
     """The wrapped agent executable."""
-    managedLinks: NotRequired[list[str]]
+    managedLinks: list[str]
     entries: list[Entry]
     resetEnv: list[str]
     """Provider variables cleared whenever a selection is active."""
@@ -84,20 +83,8 @@ def model_entry(template: Entry, model: str, name: str | None = None) -> Entry:
 
 @dataclass(frozen=True)
 class Catalog:
-    choices: list[Entry]
-    """Entries offered by the first picker."""
     entries: list[Entry]
-    """Every selectable entry, fusion candidates included."""
-
-    @classmethod
-    def from_choices(cls, choices: list[Entry]) -> Self:
-        candidates = [
-            candidate
-            for entry in choices
-            if "fusion" in entry
-            for candidate in entry["fusion"]["candidates"]
-        ]
-        return cls(choices, choices + candidates)
+    """Every selectable entry; Nix lists the fusion candidates here as well."""
 
     def find(self, label: object) -> Entry | None:
         """Look up an entry, rebuilding discovered models without the network.

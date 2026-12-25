@@ -13,17 +13,12 @@ from typing import final
 from agent_settings.errors import SettingsError
 
 
-def configs_directory(agent: str) -> Path:
-    """Where the named configs of `agent` live."""
-    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share").expanduser()
-    return data / "agent-settings" / agent / "configs"
-
-
 @final
 class Profiles:
     def __init__(self, agent: str, default: Path) -> None:
         self.default = default
-        self.directory = configs_directory(agent)
+        data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share").expanduser()
+        self.directory = data / "agent-settings" / agent / "configs"
 
     def is_managed(self, root: Path) -> bool:
         """Whether `root` is a named config this manager may delete."""
@@ -67,62 +62,47 @@ class Profiles:
         `populate` then completes the new root from the source.
         """
         with self._lock():
-            return self._fork(source, name, settings, files, managed_links, populate)
-
-    def _fork(
-        self,
-        source: Path,
-        name: str,
-        settings: list[str],
-        files: list[str],
-        managed_links: list[str],
-        populate: Callable[[Path, Path], None],
-    ) -> Path:
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name) or name == "default":
-            raise SettingsError(
-                "use 1-64 letters, digits, hyphens or underscores; default is reserved"
-            )
-        target = self.directory / name
-        if target.exists() or target.is_symlink():
-            raise SettingsError(f"config already exists: {name}")
-        temporary = Path(tempfile.mkdtemp(prefix=".fork-", dir=self.directory))
-        root = temporary
-        try:
-            for filename in dict.fromkeys([*settings, *files, *managed_links]):
-                src, dst = source / filename, root / filename
-                follows_default = source == self.default or (
-                    src.is_symlink() and src.readlink() == self.default / filename
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name) or name == "default":
+                raise SettingsError(
+                    "use 1-64 letters, digits, hyphens or underscores; default is reserved"
                 )
-                if filename in managed_links and follows_default:
-                    # Resolve through the default path, never pin a Nix store generation.
-                    dst.symlink_to(self.default / filename)
-                elif src.exists() or src.is_symlink():
-                    # Links resolve through the source, following its Home
-                    # Manager generations, unless it is a config this manager
-                    # can delete; those links are copied as they are.
-                    _copy(
-                        src,
-                        dst,
-                        materialize=filename in settings,
-                        through_source=source.parent != self.directory,
+            target = self.directory / name
+            if target.exists() or target.is_symlink():
+                raise SettingsError(f"config already exists: {name}")
+            temporary = Path(tempfile.mkdtemp(prefix=".fork-", dir=self.directory))
+            try:
+                for filename in dict.fromkeys([*settings, *files, *managed_links]):
+                    src, dst = source / filename, temporary / filename
+                    follows_default = source == self.default or (
+                        src.is_symlink() and src.readlink() == self.default / filename
                     )
-            populate(source, root)
-            temporary.rename(target)
-            return target
-        finally:
-            if temporary.exists():
-                shutil.rmtree(temporary)
+                    if filename in managed_links and follows_default:
+                        # Resolve through the default path, never pin a Nix store generation.
+                        dst.symlink_to(self.default / filename)
+                    elif src.exists() or src.is_symlink():
+                        # Links resolve through the source, following its Home
+                        # Manager generations, unless it is a config this manager
+                        # can delete; those links are copied as they are.
+                        _copy(
+                            src,
+                            dst,
+                            materialize=filename in settings,
+                            through_source=not self.is_managed(source),
+                        )
+                populate(source, temporary)
+                temporary.rename(target)
+                return target
+            finally:
+                if temporary.exists():
+                    shutil.rmtree(temporary)
 
     def delete(self, root: Path) -> None:
         with self._lock():
-            self._delete(root)
-
-    def _delete(self, root: Path) -> None:
-        if root == self.default or root.parent != self.directory or root.is_symlink():
-            raise SettingsError("only configs created by this manager can be deleted")
-        if root.name not in self.configurations():
-            raise SettingsError("config no longer exists")
-        shutil.rmtree(root)
+            if not self.is_managed(root) or root.is_symlink():
+                raise SettingsError("only configs created by this manager can be deleted")
+            if root.name not in self.configurations():
+                raise SettingsError("config no longer exists")
+            shutil.rmtree(root)
 
 
 def _copy(source: Path, target: Path, *, materialize: bool = False, through_source: bool) -> None:

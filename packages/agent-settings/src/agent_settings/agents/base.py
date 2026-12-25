@@ -59,9 +59,9 @@ class Agent(ABC):
 
     def __init__(self, manifest: Manifest) -> None:
         self.manifest = manifest
-        self.catalog = Catalog.from_choices(manifest["entries"])
-        self.root = self.initial_root()
-        self.set_root(self.root)
+        self.catalog = Catalog(manifest["entries"])
+        root = Path(os.environ.get(self.home_env, self.default_root()))
+        self.set_root(root.expanduser().absolute())
         self.session_env = f"DOTFILES_{self.name.upper()}_SESSION"
         self.managed_env = (
             set(manifest["resetEnv"]) | self.catalog.provided_env() | self.extra_managed_env
@@ -69,9 +69,6 @@ class Agent(ABC):
 
     def default_root(self) -> Path:
         return Path.home() / f".{self.name}"
-
-    def initial_root(self) -> Path:
-        return Path(os.environ.get(self.home_env, self.default_root())).expanduser().absolute()
 
     def _profiles(self) -> Profiles:
         return Profiles(self.name, default=self.default_root())
@@ -81,7 +78,7 @@ class Agent(ABC):
         return profiles.fork(
             self.root,
             name,
-            settings=[self.config_name, "dotfiles-settings.json"],
+            settings=[self.config_name, self.state_file.name],
             files=[
                 self.instructions_name,
                 "skills",
@@ -92,7 +89,7 @@ class Agent(ABC):
                 "rules",
                 *self.extra_fork_files(self.root),
             ],
-            managed_links=self.manifest.get("managedLinks", []),
+            managed_links=self.manifest["managedLinks"],
             populate=self.populate_fork,
         )
 
@@ -114,7 +111,8 @@ class Agent(ABC):
         """Bring a still-valid saved selection's fields up to date with Nix."""
         del doc, selection
 
-    def maintained_settings(self, _selection: Entry | None = None) -> Table:
+    def maintained_settings(self, selection: Entry | None = None) -> Table:
+        del selection
         return copy.deepcopy(self.manifest["maintainedSettings"])
 
     def extra_owned_documents(self) -> dict[str, tuple[Path, Table]]:
@@ -138,23 +136,20 @@ class Agent(ABC):
         check_listeners(entry)
         env.update(read_secrets(entry.get("secrets", {})))
 
-    def served_models(self, template: Entry, discover: Discover) -> list[tuple[str, str]]:
-        from agent_settings import discovery
-
-        return discovery.served_models(template, discover)
-
     def live_entries(self, entries: list[Entry]) -> tuple[list[Entry], str]:
         """`entries` with discovery templates replaced by their live models.
 
         An unreachable model list falls back to the saved model, so the picker
         and its config actions stay usable; the returned notice explains it.
         """
+        from agent_settings.discovery import served_models
+
         saved = read_document(self.state_file).get("selection")
         failures: list[str] = []
 
         def served(template: Entry, discover: Discover) -> list[tuple[str, str]]:
             try:
-                return self.served_models(template, discover)
+                return served_models(template, discover)
             except SettingsError as error:
                 prefix = f"{template['label']}/"
                 if isinstance(saved, str) and saved.startswith(prefix):
@@ -201,12 +196,12 @@ class Agent(ABC):
 
         profiles = self._profiles()
         root = self.root
-        choices, notice = self.live_entries(self.catalog.choices)
+        choices, notice = self.live_entries(self.catalog.entries)
         while True:
             if self.root != root:
                 # An unreachable model list falls back to this config's saved model.
                 root = self.root
-                choices, notice = self.live_entries(self.catalog.choices)
+                choices, notice = self.live_entries(self.catalog.entries)
             labels = [entry["label"] for entry in choices]
             displays = [entry.get("display", entry["label"]) for entry in choices]
             current = read_document(self.state_file).get("selection")
@@ -215,7 +210,7 @@ class Agent(ABC):
                 labels.insert(0, labels.pop(index))
                 displays.insert(0, displays.pop(index))
             prompt = f"{self.name} · {profiles.name(self.root)}{notice}"
-            label = self.pick(displays, labels, prompt, manage=True)
+            label = pick(displays, labels, prompt=prompt, manage=True)
             if label not in (SWITCH, FORK, DELETE):
                 entry = copy.deepcopy(next(e for e in choices if e["label"] == label))
                 return self.refine_choice(entry)
@@ -248,43 +243,27 @@ class Agent(ABC):
         self.config_file = root / self.config_name
         self.state_file = root / "dotfiles-settings.json"
 
-    def pick(
-        self,
-        displays: list[str],
-        labels: list[str] | None = None,
-        prompt: str = "",
-        *,
-        manage: bool = False,
-    ) -> str:
-        from agent_settings.picker import pick
-
-        return pick(displays, labels, prompt, manage=manage)
-
     def sync(self) -> None:
         """Reconcile every profile and migrate removed selections to the default."""
-        previous = self.root
-        try:
-            for name, root in self._profiles().configurations().items():
-                self.set_root(root)
-                try:
-                    saved = read_document(self.state_file).get("selection")
-                    # The label alone cannot rebuild fusion role picks or in-app
-                    # choices such as Codex's /model, so only a label that no
-                    # longer resolves is replaced.
-                    if self.catalog.find(saved) is None and self.catalog.choices:
-                        self.reconcile(self.catalog.choices[0])
-                    else:
-                        self.reconcile()
-                except (SettingsError, OSError, ValueError) as error:
-                    # Home Manager activation runs this; a file the user broke
-                    # must not block the switch, and the next activation retries.
-                    print(
-                        f"agent-settings: warning: {self.name} config {name} "
-                        + f"was not reconciled: {error}",
-                        file=sys.stderr,
-                    )
-        finally:
-            self.set_root(previous)
+        for name, root in self._profiles().configurations().items():
+            self.set_root(root)
+            try:
+                saved = read_document(self.state_file).get("selection")
+                # The label alone cannot rebuild fusion role picks or in-app
+                # choices such as Codex's /model, so only a label that no
+                # longer resolves is replaced.
+                if self.catalog.find(saved) is None:
+                    self.reconcile(self.catalog.entries[0])
+                else:
+                    self.reconcile()
+            except (SettingsError, OSError, ValueError) as error:
+                # Home Manager activation runs this; a file the user broke
+                # must not block the switch, and the next activation retries.
+                print(
+                    f"agent-settings: warning: {self.name} config {name} "
+                    + f"was not reconciled: {error}",
+                    file=sys.stderr,
+                )
 
     def export_root(self, env: MutableMapping[str, str]) -> None:
         if self.root == self._profiles().default:

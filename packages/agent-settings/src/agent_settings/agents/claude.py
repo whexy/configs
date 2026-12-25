@@ -21,8 +21,6 @@ from agent_settings.errors import SettingsError
 _BASE_URL = "ANTHROPIC_BASE_URL"
 _MODEL = "ANTHROPIC_MODEL"
 _HEADERS = "ANTHROPIC_CUSTOM_HEADERS"
-_SUBAGENT_MODEL = "CLAUDE_CODE_SUBAGENT_MODEL"
-_ALLOW_UNKNOWN_MODELS = "CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT"
 
 # Credentials Claude may carry from its own login; never saved or pinned.
 _CREDENTIAL_ENV = frozenset({"ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", _HEADERS})
@@ -34,7 +32,7 @@ class ClaudeAgent(Agent):
     home_env = "CLAUDE_CONFIG_DIR"
     config_name = "settings.json"
     instructions_name = "CLAUDE.md"
-    extra_managed_env = frozenset({_HEADERS, _SUBAGENT_MODEL, _ALLOW_UNKNOWN_MODELS})
+    extra_managed_env = frozenset({_HEADERS})
 
     @property
     def routing_env(self) -> set[str]:
@@ -57,15 +55,7 @@ class ClaudeAgent(Agent):
     def refresh_selection(self, doc: Table, selection: Entry) -> None:
         # Model picks stay as saved, since the label cannot rebuild fusion
         # roles; the variables the gateway entry itself sets follow Nix.
-        model_env = {_MODEL, _SUBAGENT_MODEL}
-        for entry in self.catalog.entries:
-            if "discover" in entry:
-                model_env.update(entry["discover"]["modelEnv"])
-            if "fusion" in entry:
-                model_env.update(role["export"] for role in entry["fusion"]["roles"])
-        endpoint_env = {
-            key for entry in self.catalog.entries for key in entry.get("env", {})
-        } - model_env
+        endpoint_env = {key for entry in self.catalog.entries for key in entry.get("env", {})}
         wanted = {
             key: value for key, value in selection.get("env", {}).items() if key in endpoint_env
         }
@@ -97,24 +87,19 @@ class ClaudeAgent(Agent):
         return self._resolve_fusion(entry["fusion"]) if "fusion" in entry else entry
 
     def _resolve_fusion(self, fusion: Fusion) -> Entry:
-        """Pick the main model, then one model per role from the same provider."""
+        """Pick the main model, then one model per role."""
+        from agent_settings.picker import pick
+
         candidates, notice = self.live_entries(fusion["candidates"])
         if not candidates:
             raise SettingsError(f"no models to pick from{notice}")
-        main = self.pick(
-            [c.get("display", c["label"]) for c in candidates],
-            [c["label"] for c in candidates],
-            f"main model{notice}",
-        )
+        displays = [c.get("display", c["label"]) for c in candidates]
+        labels = [c["label"] for c in candidates]
+        main = pick(displays, labels, prompt=f"main model{notice}")
         entry = copy.deepcopy(next(c for c in candidates if c["label"] == main))
-        provider, model = main.split("/", 1)
-        same = [c for c in candidates if c["label"].startswith(f"{provider}/")]
-        displays = [c.get("display", c["label"]) for c in same]
-        labels = [c["label"] for c in same]
         env = entry.setdefault("env", {})
-        env.update({_SUBAGENT_MODEL: model, _ALLOW_UNKNOWN_MODELS: "1"})
         for role in fusion["roles"]:
-            env[role["export"]] = self.pick(displays, labels, role["prompt"]).split("/", 1)[1]
+            env[role["export"]] = pick(displays, labels, prompt=role["prompt"]).split("/", 1)[1]
         return entry
 
     @override
@@ -193,9 +178,9 @@ def _load_settings(value: str) -> Table:
     elif Path(value).is_file():
         source = read_document(Path(value))
     else:
-        raise SettingsError("inherited launch: settings file does not exist")
+        raise SettingsError(f"--settings: file does not exist: {value}")
     if not is_table(source):
-        raise SettingsError("inherited launch: expected a settings object")
+        raise SettingsError("--settings: expected an object")
     return source
 
 

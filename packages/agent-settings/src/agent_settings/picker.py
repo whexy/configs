@@ -34,10 +34,10 @@ class Picker(App[str]):
     def __init__(
         self,
         labels: list[str],
-        values: list[str] | None = None,
-        prompt: str = "",
+        values: list[str] | None,
+        prompt: str,
         *,
-        manage: bool = False,
+        manage: bool,
     ) -> None:
         super().__init__()
         # Options render `labels`; a pick returns the parallel `values` entry,
@@ -130,8 +130,8 @@ class TextPrompt(App[str]):
 def pick(
     labels: list[str],
     values: list[str] | None = None,
-    prompt: str = "",
     *,
+    prompt: str,
     manage: bool = False,
 ) -> str:
     result = Picker(labels, values, prompt, manage=manage).run()

@@ -24,12 +24,11 @@ class CodexAgent(Agent):
         return [p.name for p in source.glob("*.config.toml")]
 
     @override
-    def maintained_settings(self, _selection: Entry | None = None) -> Table:
+    def maintained_settings(self, selection: Entry | None = None) -> Table:
         # Keep every gateway's provider definition available for saved selections.
-        selection = _selection
         desired = super().maintained_settings(selection)
         providers = child_table(desired, "model_providers")
-        for entry in self.catalog.choices:
+        for entry in self.catalog.entries:
             providers.update(table_or_empty(entry.get("settings", {}).get("model_providers")))
         if selection is None:
             provider = read_document(self.config_file).get("model_provider", "openai")
