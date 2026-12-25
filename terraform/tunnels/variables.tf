@@ -8,9 +8,8 @@ variable "zone_id" {
 }
 
 variable "tunnels" {
-  description = "flake.lib.hostTunnels: every tunnel a home declares, by name, with its public name and the home that runs it."
+  description = "flake.lib.hostTunnels: every tunnel a home declares, by name, with its public name."
   type = map(object({
     hostname = string
-    home     = string
   }))
 }
