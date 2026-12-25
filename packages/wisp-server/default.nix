@@ -6,23 +6,6 @@
 let
   inherit (pkgs) lib;
   python = pkgs.python3.pkgs;
-
-  # nixpkgs has no asyncudp. Its last release is from 2023, so it is pinned
-  # here with no updater of its own.
-  asyncudp = python.buildPythonPackage (finalAttrs: {
-    pname = "asyncudp";
-    version = "0.11.0";
-    pyproject = true;
-
-    src = pkgs.fetchPypi {
-      inherit (finalAttrs) pname version;
-      hash = "sha256-yKtkWfTcjrxC9AHTvXLCpsaAjRDkIjHzngxDOsZGq/k=";
-    };
-
-    build-system = [ python.setuptools ];
-
-    pythonImportsCheck = [ "asyncudp" ];
-  });
 in
 python.buildPythonApplication (finalAttrs: {
   pname = "wisp-server";
@@ -41,7 +24,7 @@ python.buildPythonApplication (finalAttrs: {
   ];
 
   dependencies = [
-    asyncudp
+    python.asyncudp
     python.psutil
     python.python-socks
     python.uvloop
