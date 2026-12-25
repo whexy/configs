@@ -15,7 +15,8 @@ in
       allow = map (path: "Read(${path})") readable;
       deny = map (path: "Edit(${path})") readOnly;
     };
-    # API-key sessions otherwise get 5-minute prompt caches.
+    # API-key sessions otherwise get 5-minute prompt caches, and T3 Code offers
+    # to compact a thread once its cache expires.
     promptCacheTtl = "1h";
     # Claude Code otherwise deletes sessions after 30 days. The other agents
     # keep theirs until told to delete them.

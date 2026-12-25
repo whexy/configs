@@ -5,22 +5,18 @@
 let
   roles = [
     {
-      name = "fable";
       prompt = "FABLE model";
       export = "ANTHROPIC_DEFAULT_FABLE_MODEL";
     }
     {
-      name = "opus";
       prompt = "OPUS model";
       export = "ANTHROPIC_DEFAULT_OPUS_MODEL";
     }
     {
-      name = "sonnet";
       prompt = "SONNET model";
       export = "ANTHROPIC_DEFAULT_SONNET_MODEL";
     }
     {
-      name = "haiku";
       prompt = "HAIKU model";
       export = "ANTHROPIC_DEFAULT_HAIKU_MODEL";
     }
@@ -78,8 +74,9 @@ lib.concatMap (gateway: [
   gateway.models
 ]) gateways
 ++ [
-  # Fusion mode: the main pick fixes the provider (endpoint + key), and
-  # each remaining role is then picked from that provider's models only.
+  # Fusion mode: the main model and each remaining role are picked from the
+  # gateway's models. All of them share the main pick's endpoint and key, so
+  # a second gateway would need the roles limited to the main pick's.
   # Roles override the ANTHROPIC_DEFAULT_*_MODEL vars; the main model
   # itself comes from the picked candidate's ANTHROPIC_MODEL.
   {
