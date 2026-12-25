@@ -134,10 +134,10 @@ async function servedStamp(url) {
 }
 
 // The machine the launcher booted and saved, which the kernel resumes.
-async function fetchSnapshot({ url, size }) {
+async function fetchSnapshot({ url, size }, signal) {
   const label = "Downloading the saved machine";
   bootStep(label, { pending: true });
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const bytes = new Uint8Array(size);
   const reader = response.body.getReader();
@@ -746,21 +746,27 @@ async function boot() {
     isolated &&
     cpus === machine.cpus &&
     memory === machine.memoryMiB;
-  void kernelModule.then(() =>
-    bootStepBeside("Compiled the kernel", {
-      detail: elapsed(performance.now() - compileStarted),
-    }),
-  );
+  void kernelModule
+    .then(() =>
+      bootStepBeside("Compiled the kernel", {
+        detail: elapsed(performance.now() - compileStarted),
+      }),
+    )
+    .catch(() => {});
   // The login shell the snapshot kept, for the first shell tab.
   let savedShell;
   const kernel = (async () => {
     if (resumed) {
       // The resumed guest is past init, so its output names no PID 1.
       initStarted = true;
+      const download = new AbortController();
       try {
         const [module, restore, stamp] = await Promise.all([
           kernelModule,
-          fetchSnapshot(config.snapshot),
+          fetchSnapshot(
+            config.snapshot,
+            AbortSignal.any([bootAbort.signal, download.signal]),
+          ),
           servedStamp(options.distro),
         ]);
         restore.disks[0].stamp = stamp;
@@ -772,6 +778,7 @@ async function boot() {
           transferRestore: true,
         });
       } catch (error) {
+        download.abort();
         if (bootAbort.signal.aborted) throw error;
         resumed = initStarted = false;
         savedShell = undefined;
