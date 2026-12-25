@@ -6,7 +6,7 @@
 #
 # Windows tools are called by absolute path: systemd user services such as
 # t3code.service run without the Windows directories on PATH. The prefix
-# follows wsl.wslConf.automount.root in modules/hosts/platform/wsl/nixos.nix.
+# is NixOS-WSL's default wsl.wslConf.automount.root.
 wsl_system32=/mnt/c/Windows/System32
 
 # A Windows environment variable that names a directory, as a WSL path.
