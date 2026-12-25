@@ -70,7 +70,11 @@ let
       # password, which must not count against the PIN.
       [[ -f $dir/hash && $secret =~ ^[0-9]+$ ]] || exit 1
       # One line per failed attempt; a successful PIN or `lock-pin set` clears it.
-      failures=$(wc -l <"$dir/failures" 2>/dev/null || echo 0)
+      # A log that cannot be read rejects the PIN rather than counting as none.
+      failures=0
+      if [[ -e $dir/failures ]]; then
+        failures=$(wc -l <"$dir/failures")
+      fi
       ((failures < ${toString lockPinMaxFailures})) || exit 1
       stored=$(<"$dir/hash")
       IFS='$' read -r _ _ salt _ <<<"$stored"
