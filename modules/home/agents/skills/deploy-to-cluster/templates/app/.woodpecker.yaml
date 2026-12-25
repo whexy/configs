@@ -109,7 +109,6 @@ steps:
       username: whexy
       password:
         from_secret: ghcr_token
-      dockerfile: Dockerfile
       context: .image
       platforms: linux/amd64
       tags:

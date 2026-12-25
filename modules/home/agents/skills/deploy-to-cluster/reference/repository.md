@@ -25,7 +25,5 @@ requires `ci/woodpecker/pr/woodpecker` on a branch that is up to date with
 the base. Woodpecker names that check after the event and the workflow file,
 so keep the pipeline in one `.woodpecker.yaml`.
 
-The strict up-to-date check is what makes the CI design sound. Every commit
-on the default branch has exactly the tree its PR pipeline validated, release
-PRs included, so pushes and tags never re-validate. Never relax it without
-restoring validation on push and tag events.
+Never relax the strict up-to-date check; the comment above `when:` in
+`.woodpecker.yaml` says why.

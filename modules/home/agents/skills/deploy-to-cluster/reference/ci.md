@@ -1,10 +1,10 @@
 # Woodpecker CI
 
-Woodpecker runs on the cluster's Kubernetes backend. Its web UI is
-tailnet-only at <https://woodpecker.at-basking.ts.net>; its API, which
-`woodpecker-cli` and GitHub's webhooks use, is public at
-<https://make.clusters.work>. There are no GitHub Actions. Activating a repo also installs its
-GitHub webhook:
+Woodpecker runs on the cluster's Kubernetes backend.
+<https://make.clusters.work> serves its API and its web UI publicly, so anyone
+can read a public repository's pipelines and logs; logging in works only at
+<https://woodpecker.at-basking.ts.net>. There are no GitHub Actions.
+Activating a repo also installs its GitHub webhook:
 
 ```sh
 woodpecker-cli repo add "$(gh api repos/whexy/<name> --jq .id)"
@@ -67,9 +67,6 @@ Build outside Docker
 3. Give the repo a script or flake app that runs the build and then
    `docker build`, for local builds.
 
-whexy/t3code's `.woodpecker/self-hosted-build.yaml` builds two images this
-way.
-
 ## Pipeline shape (`templates/app/.woodpecker.yaml`)
 
 | Event                        | Steps                                                                                              |
@@ -99,19 +96,13 @@ way.
 - Steps default to 1 vCPU / 2 GiB and are OOMKilled above that. Heavy steps
   declare `backend_options.kubernetes.resources`; the image build requests 2
   CPU / 4 GiB with limits of 4 CPU / 6 GiB.
-- Pipeline Pods reach only each other, DNS, the CI cache and the public
-  internet. Nothing else in the cluster, no node and nothing on the tailnet;
+- Pipeline Pods reach only each other, DNS, the CI cache, ntfy and the
+  public internet. Nothing else in the cluster, no node and nothing on the tailnet;
   a step that needs more needs a NetworkPolicy change in clusters-work. A step
   that calls its pipeline's service container must retry for its first few
   seconds.
-- Images are built with `woodpeckerci/plugin-docker-buildx`, the only plugin
-  allowed to run privileged. It is configured with:
-  - `context: .image`, the `build` step's output;
-  - `mtu: 1230`, because the pod network runs over Tailscale;
-  - `storage_path: /woodpecker/docker`, so layers live on the workspace
-    volume;
-  - `provenance: false`;
-  - explicit OCI labels.
+- `woodpeckerci/plugin-docker-buildx` is the only plugin allowed to run
+  privileged. The template's `publish` step holds its settings.
 
 Lint before pushing:
 

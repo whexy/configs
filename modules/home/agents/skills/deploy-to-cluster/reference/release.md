@@ -9,8 +9,9 @@ packaging, linters and typecheck.
 - `github-app.mjs` mints an App installation token scoped to `CI_REPO_NAME`.
 - `release-please.mjs` opens or updates the release PR and creates releases.
 - `publish-release.mjs` finalizes the draft release.
-- `release.test.mjs` covers all three plus the configuration, and runs on
-  every PR.
+- `release.test.mjs` covers `github-app.mjs`, `publish-release.mjs` and the
+  configuration, and runs on every PR. The dry run below exercises
+  `release-please.mjs`.
 
 The flow:
 

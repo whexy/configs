@@ -276,7 +276,9 @@ test("registry digest comes from the published manifest and malformed responses 
     imageDigest(env.CI_REPO, "0.1.0-alpha.3", "secret", async (url) =>
       url.includes("/token?")
         ? Response.json({ token: "pull-token" })
-        : new Response(null, { headers: { "docker-content-digest": "latest" } }),
+        : new Response(null, {
+            headers: { "docker-content-digest": "latest" },
+          }),
     ),
     /invalid image digest/,
   );

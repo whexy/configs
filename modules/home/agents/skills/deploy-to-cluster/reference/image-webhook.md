@@ -15,5 +15,5 @@ gh api repos/whexy/<name>/hooks --method POST --silent \
 unset secret
 ```
 
-Reading it needs the clusters-work dev shell's kubeconfig. If `kubectl`
-cannot reach the cluster on this machine, ask Wenxuan. Never print the secret.
+Select the cluster with `kubectx` first. If `kubectl` cannot reach it from this
+machine, ask Wenxuan. Never print the secret.

@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { githubRequest, githubToken } from "./github-app.mjs";
 
-export function releaseVersion(env, manifestVersion) {
+function releaseVersion(env, manifestVersion) {
   if (env.CI_PIPELINE_EVENT !== "tag")
     throw new Error("Release publication requires a tag event");
   if (env.CI_COMMIT_TAG !== `v${manifestVersion}`)

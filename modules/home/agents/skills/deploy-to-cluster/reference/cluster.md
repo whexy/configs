@@ -63,16 +63,9 @@ and the env.
 
 ## Image auto-updater
 
-The Application template enrolls the image:
-
-```yaml
-argocd-image-updater.argoproj.io/image-list: <name>=ghcr.io/whexy/<name>:>=0.1.0-alpha.1 <0.2.0-0
-argocd-image-updater.argoproj.io/<name>.update-strategy: semver
-argocd-image-updater.argoproj.io/<name>.allow-tags: regexp:^0\.1\.[0-9]+-alpha\.[0-9]+$
-argocd-image-updater.argoproj.io/write-back-method: git
-argocd-image-updater.argoproj.io/write-back-target: kustomization
-argocd-image-updater.argoproj.io/git-branch: master
-```
+The Application template's `image-list`, `update-strategy` and `allow-tags`
+annotations enroll the image. clusters-work's kustomization adds the write-back
+settings.
 
 - The image name must be identical in the annotation, the kustomization's
   `images[].name` and the Deployment. Kustomize matches names literally.
