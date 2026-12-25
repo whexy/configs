@@ -11,6 +11,7 @@
 let
   cfg = config.dotfiles.panel;
 
+  jq = lib.getExe pkgs.jq;
   niri = lib.getExe config.programs.niri.package;
   sshWindow = lib.getExe config.programs.ssh-window.package;
   niriEvents = import ./niri-events.nix { inherit lib pkgs niri; };
@@ -20,13 +21,24 @@ let
   # One JSON record per workspace so the widget can render per-workspace
   # buttons with focused/occupied/empty states (niri's fields are
   # is_focused/active_window_id).
-  workspacesScript = niriEvents.listen "eww-niri-workspaces" "-c" ''
+  allWorkspaces = niriEvents.listen "niri-workspaces" "-c" ''
     .workspaces | [sort_by(.idx)[]
       | {
           idx: (.idx | tostring),
+          output,
           focused: .is_focused,
           occupied: (.active_window_id != null)
         }]
+  '';
+
+  # niri numbers workspaces per output, so the bar shows those of its own.
+  # The output is unknown until the bar's window is up; show all until then.
+  workspacesScript = pkgs.writeShellScript "eww-niri-workspaces" ''
+    ${allWorkspaces} | while IFS= read -r workspaces; do
+      output="$(${niri} msg --json layers | ${jq} -r 'first(.[] | select(.namespace == "eww-bar")).output // ""')"
+      ${jq} -c --arg output "$output" \
+        'map(select($output == "" or .output == $output))' <<< "$workspaces"
+    done
   '';
 
   windowTitleScript =
