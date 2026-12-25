@@ -70,6 +70,9 @@ end)
 test("fixture: windows sorted by span, pace from reset time", function()
 	local doc = read_json(assert(arg[1], "usage: lua tests.lua FIXTURE.json"))
 	local now = model.parse_time("2026-09-22T22:09:00Z")
+	-- The fixture lists its windows by span already.
+	local meters = doc.providers[1].accounts[1].meters
+	meters[1], meters[3] = meters[3], meters[1]
 	local view = model.build(doc, SPECS, now)
 	local claude, codex = view.providers[1], view.providers[2]
 	eq(claude.plan, "Max plan")
