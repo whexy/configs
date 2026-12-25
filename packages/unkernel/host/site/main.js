@@ -637,12 +637,20 @@ async function launchWindow(vm, config, app) {
   say(opening);
   try {
     const [file, ...args] = app.command;
-    const result = await vm.exec(file, args, {
+    // exec() would kill an app whose log outgrows its buffer.
+    const process = await vm.spawn(file, args, {
       user: config.user,
-      maxBuffer: 65536,
+      pty: false,
     });
-    if (result.exitCode !== 0)
-      throw new Error(result.stderr.trim() || "The app exited.");
+    void process.stdin.close().catch(() => {});
+    void process.stdout.cancel().catch(() => {});
+    const decoder = new TextDecoder();
+    let log = "";
+    for await (const bytes of process.stderr)
+      log = (log + decoder.decode(bytes, { stream: true })).slice(-4096);
+    const end = await process.ended;
+    if (end.type !== "exit" || end.code !== 0)
+      throw new Error(log.trim() || "The app exited.");
     if (statusText === opening) say("");
   } catch (error) {
     say(`Could not open ${app.name}. ${error.message}`);
