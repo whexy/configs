@@ -28,18 +28,17 @@ WHITE = "\033[37m"
 GRAY = "\033[90m"
 
 ANSI_RE = re.compile(r"\033\[[0-9;]*m")
-COLOR_MODE = os.environ.get("MOTD_COLOR", "auto").lower()
 COLOR = (
     "NO_COLOR" not in os.environ
     and os.environ.get("TERM") != "dumb"
-    and (COLOR_MODE == "always" or (COLOR_MODE != "never" and sys.stdout.isatty()))
+    and (os.environ.get("MOTD_COLOR") == "always" or sys.stdout.isatty())
 )
 
 
 def paint(text: str, *codes: str) -> str:
-    if not COLOR or not codes:
-        return str(text)
-    return "".join(codes) + str(text) + RESET
+    if not COLOR:
+        return text
+    return "".join(codes) + text + RESET
 
 
 def visible_len(text: str) -> int:
@@ -49,8 +48,6 @@ def visible_len(text: str) -> int:
 def truncate(text: str, width: int) -> str:
     if visible_len(text) <= width:
         return text
-    if width <= 1:
-        return "…"[:width]
 
     result = []
     visible = 0
@@ -75,19 +72,17 @@ def truncate(text: str, width: int) -> str:
 
 def fit(text: str, width: int) -> str:
     text = truncate(text, width)
-    return text + " " * max(0, width - visible_len(text))
+    return text + " " * (width - visible_len(text))
 
 
 def human_bytes(value: float) -> str:
     units = ["B", "KiB", "MiB", "GiB", "TiB"]
-    value = float(value)
     for unit in units:
         if value < 1024.0 or unit == units[-1]:
             if unit in ("B", "KiB", "MiB"):
                 return f"{value:.0f} {unit}"
             return f"{value:.1f} {unit}"
         value /= 1024.0
-    return "unknown"
 
 
 def severity_color(pct: float) -> str:
@@ -98,8 +93,8 @@ def severity_color(pct: float) -> str:
     return GREEN
 
 
-def meter(pct: float, width: int = 6) -> str:
-    pct = max(0.0, min(100.0, pct))
+def meter(pct: float) -> str:
+    width = 6
     filled = round(width * pct / 100.0)
     bar = paint("━" * filled, severity_color(pct)) + paint("─" * (width - filled), GRAY)
     return f"{bar} {paint(f'{pct:2.0f}%', severity_color(pct), BOLD)}"
@@ -222,25 +217,27 @@ def darwin_memory():
         return None
 
 
+def usage_row(used: int, total: int):
+    pct = used / total * 100.0
+    return f"{human_bytes(used)} / {human_bytes(total)}  {meter(pct)}", pct
+
+
 def get_memory():
     usage = linux_memory() or darwin_memory()
     if not usage:
         return "unknown", None
-    used, total = usage
-    pct = used / total * 100.0
-    text = f"{human_bytes(used)} / {human_bytes(total)}  {meter(pct)}"
-    return text, pct
+    return usage_row(*usage)
+
+
+def disk_usage(path: str):
+    # Reserved blocks count as used: nobody but root can fill them.
+    total, _, free = shutil.disk_usage(path)
+    return max(0, total - free), total
 
 
 def get_root_disk():
     try:
-        stats = os.statvfs("/")
-        total = stats.f_blocks * stats.f_frsize
-        available = stats.f_bavail * stats.f_frsize
-        used = max(0, total - available)
-        pct = used / total * 100.0
-        text = f"{human_bytes(used)} / {human_bytes(total)}  {meter(pct)}"
-        return text, pct
+        return usage_row(*disk_usage("/"))
     except Exception:
         return "unknown", None
 
@@ -313,10 +310,9 @@ def describe_update(status, activated):
     # The daemon is overdue to rewrite its status when it has stopped, or
     # when the host has just woken and it has yet to catch up. It rewrites
     # the file every 2 minutes except during a rebuild (updatedAt), since
-    # with CI's announcements its next check can be hours away; a daemon
-    # from before updatedAt is judged by nextCheck alone.
+    # with CI's announcements its next check can be hours away.
     updated = timestamp(status.get("updatedAt"))
-    if updated is not None and phase != "switching":
+    if phase != "switching":
         if now > updated + 600:
             return update_row("silent", YELLOW, "for " + span(now - updated)), 1
     elif next_check is not None and now > next_check + 300:
@@ -363,8 +359,6 @@ def nix_store_cache_fresh(cache_path: Path) -> bool:
 
 
 def refresh_nix_store(cache_path: Path):
-    if not Path("/nix/store").exists():
-        return
     try:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         lock = os.open(f"{cache_path}.lock", os.O_WRONLY | os.O_CREAT, 0o600)
@@ -401,13 +395,9 @@ def refresh_nix_store(cache_path: Path):
 
 
 def get_nix_store():
-    if not Path("/nix/store").exists():
-        return "not mounted"
     try:
         if Path("/").stat().st_dev != Path("/nix/store").stat().st_dev:
-            stats = os.statvfs("/nix/store")
-            total = stats.f_blocks * stats.f_frsize
-            used = max(0, total - stats.f_bavail * stats.f_frsize)
+            used, total = disk_usage("/nix/store")
             return f"{human_bytes(used)} / {human_bytes(total)}"
 
         cache_path = Path("~/.cache/nix-store-size").expanduser()
@@ -477,7 +467,7 @@ def get_tailscale_ipv4():
 
 
 def get_sessions():
-    output = command(["who"], timeout=0.3)
+    output = command(["who"])
     sessions = []
     for line in output.splitlines():
         parts = line.split()
@@ -496,7 +486,6 @@ def get_tmux_info():
             "-F",
             "#{session_name}\t#{session_windows}\t#{?session_attached,attached,detached}",
         ],
-        timeout=0.3,
     )
     sessions = []
     for line in output.splitlines():
@@ -527,48 +516,33 @@ def get_zellij_info():
     return ", ".join(sessions) if sessions else paint("inactive", DIM)
 
 
-def card(title: str, rows, width: int):
-    inner_width = width - 4
-    title_text = f"─ {paint(title.upper(), BOLD, CYAN)} "
-    top = (
-        paint("╭", GRAY)
-        + title_text
-        + paint("─" * max(0, width - 2 - visible_len(title_text)), GRAY)
-        + paint("╮", GRAY)
-    )
-    bottom = paint("╰" + "─" * (width - 2) + "╯", GRAY)
-    label_width = min(11, max(len(label) for label, _ in rows))
-    lines = [top]
-    for label, value in rows:
-        prefix = f"{paint('◆', MAGENTA)} {paint(label.ljust(label_width), DIM)}"
-        content = prefix + "  " + value
-        lines.append(paint("│ ", GRAY) + fit(content, inner_width) + paint(" │", GRAY))
-    lines.append(bottom)
-    return lines
-
-
-def header(hostname: str, os_name: str, kernel: str, width: int):
-    inner_width = width - 4
-    title = paint("●", GREEN) + " " + paint(hostname.upper(), BOLD, CYAN)
-    subtitle = paint(os_name, WHITE) + paint("  //  " + kernel, DIM)
-    timestamp = datetime.now().astimezone().strftime("%A, %d %B %H:%M %Z")
-    eyebrow = paint(" NIX // SYSTEM STATUS ", BOLD, MAGENTA)
-    top = (
-        paint("╭", GRAY)
-        + eyebrow
-        + paint("─" * max(0, width - 2 - visible_len(eyebrow)), GRAY)
-        + paint("╮", GRAY)
-    )
+def box(label: str, lines, width: int):
+    rule = paint("─" * (width - 2 - visible_len(label)), GRAY)
     return [
-        top,
-        paint("│ ", GRAY) + fit(title, inner_width) + paint(" │", GRAY),
-        paint("│ ", GRAY) + fit(subtitle, inner_width) + paint(" │", GRAY),
-        paint("│ ", GRAY) + fit(paint(timestamp, DIM), inner_width) + paint(" │", GRAY),
+        paint("╭", GRAY) + label + rule + paint("╮", GRAY),
+        *(paint("│ ", GRAY) + fit(line, width - 4) + paint(" │", GRAY) for line in lines),
         paint("╰" + "─" * (width - 2) + "╯", GRAY),
     ]
 
 
-def print_pair(left, right, gap=2):
+def card(title: str, rows, width: int):
+    label_width = max(len(label) for label, _ in rows)
+    lines = [
+        f"{paint('◆', MAGENTA)} {paint(label.ljust(label_width), DIM)}  {value}"
+        for label, value in rows
+    ]
+    return box(f"─ {paint(title.upper(), BOLD, CYAN)} ", lines, width)
+
+
+def header(hostname: str, os_name: str, kernel: str, width: int):
+    title = paint("●", GREEN) + " " + paint(hostname.upper(), BOLD, CYAN)
+    subtitle = paint(os_name, WHITE) + paint("  //  " + kernel, DIM)
+    timestamp = datetime.now().astimezone().strftime("%A, %d %B %H:%M %Z")
+    eyebrow = paint(" NIX // SYSTEM STATUS ", BOLD, MAGENTA)
+    return box(eyebrow, [title, subtitle, paint(timestamp, DIM)], width)
+
+
+def print_pair(left, right):
     left_width = visible_len(left[0])
     right_width = visible_len(right[0])
     height = max(len(left), len(right))
@@ -577,7 +551,7 @@ def print_pair(left, right, gap=2):
     left = left[:-1] + [left_blank] * (height - len(left)) + left[-1:]
     right = right[:-1] + [right_blank] * (height - len(right)) + right[-1:]
     for left_line, right_line in zip(left, right, strict=True):
-        print(fit(left_line, left_width) + " " * gap + right_line)
+        print(left_line + "  " + right_line)
 
 
 def main():
@@ -617,14 +591,8 @@ def main():
     else:
         update_label, update, update_level = "Activated", get_activation(profile), 0
 
-    try:
-        terminal_width = int(os.environ.get("MOTD_COLUMNS", ""))
-    except ValueError:
-        terminal_width = 0
-    if terminal_width <= 0:
-        terminal_width = shutil.get_terminal_size((92, 24)).columns
+    terminal_width = shutil.get_terminal_size((92, 24)).columns
     width = max(24, min(terminal_width - 2, 108))
-    wide = width >= 88
 
     overview = [
         ("Uptime", uptime()),
@@ -652,7 +620,7 @@ def main():
         print(line)
     print()
 
-    if wide:
+    if width >= 88:
         card_width = min(44, (width - 2) // 2)
         print_pair(
             card("Overview", overview, card_width),

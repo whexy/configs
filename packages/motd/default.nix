@@ -4,7 +4,7 @@
 pkgs.writers.writePython3Bin "motd" {
   flakeIgnore = [
     "E203" # whitespace before ':' in slices
-    "E501" # line length, which ruff checks at 100
+    "E501" # line length
     "W503" # line break before binary operator
   ];
 } (builtins.readFile ./motd.py)

@@ -40,7 +40,7 @@ in
           export MOTD_SHOWN=1
           # Powerlevel10k's instant prompt captures startup output through a file,
           # so preserve the terminal's styling and dimensions for the later replay.
-          MOTD_COLOR=always MOTD_COLUMNS="$COLUMNS" ${motd}/bin/motd
+          MOTD_COLOR=always COLUMNS="$COLUMNS" ${motd}/bin/motd
         fi
       ''
     );
