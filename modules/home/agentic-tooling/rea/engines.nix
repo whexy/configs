@@ -1,16 +1,15 @@
 # REA's optional engines.
 #
 # REA never installs or searches for these; each is selected by an absolute
-# path in a `REA_*` variable. Enabled groups are baked into a wrapper around
-# the package, so the MCP server and the CLI on PATH see the same set.
+# path in a `REA_*` variable. They are baked into a wrapper around the package,
+# so the MCP server and the CLI on PATH see the same set.
 {
   pkgs,
   lib,
-  cfg,
   perSystem,
 }:
 let
-  base = perSystem.self.rea-agents;
+  base = pkgs.llm-agents.rea;
 
   # pwntools on the exact profile REA was verified against.
   pwntoolsPython =
@@ -47,59 +46,57 @@ let
 
   browser = lib.getExe pkgs.chromium;
 
-  environment =
-    lib.optionalAttrs cfg.browser.enable {
-      REA_BROWSER_EXECUTABLE = browser;
-    }
-    // lib.optionalAttrs cfg.android.enable {
-      REA_ADB_PATH = lib.getExe' pkgs.android-tools "adb";
-      REA_APKTOOL_COMMAND = lib.getExe pkgs.apktool;
-      REA_JADX_MCP_JAR = perSystem.self.jadx-headless-mcp;
-    }
-    // lib.optionalAttrs cfg.binary.enable {
-      REA_PWNTOOLS_PYTHON = lib.getExe pwntoolsPython;
-      REA_PWNDBG_GDB = "${pwndbgGdb}";
-      REA_PWNDBG_GDBINIT = "${pwndbgVenv}/share/pwndbg/gdbinit.py";
-      REA_PWNDBG_VENV_PATH = "${pwndbgVenv}";
-    }
-    // lib.optionalAttrs cfg.firmware.enable {
-      REA_BINWALK_COMMAND = lib.getExe pkgs.binwalk;
-      # REA's adapter targets 26.6.x.
-      REA_UNBLOB_COMMAND = lib.getExe pkgs.unblob;
-    }
-    // lib.optionalAttrs cfg.javascript.enable {
-      REA_WAKARU_COMMAND = lib.getExe perSystem.self.wakaru;
-    }
-    // lib.optionalAttrs cfg.networkCapture.enable {
-      REA_MITMDUMP_COMMAND = lib.getExe' pkgs.mitmproxy "mitmdump";
-    }
-    // lib.optionalAttrs cfg.dotnet.enable {
-      REA_ILSPY_CMD_PATH = lib.getExe pkgs.ilspycmd;
-    }
-    // cfg.environment;
+  prlimit = lib.getExe' pkgs.util-linux "prlimit";
+
+  environment = {
+    GHIDRA_INSTALL_DIR = "${pkgs.ghidra}/lib/ghidra";
+    JAVA_HOME = "${pkgs.openjdk25}";
+
+    # REA's sandboxed tools fall back to /usr/bin/prlimit, which NixOS does
+    # not have.
+    REA_EVM_PRLIMIT_COMMAND = prlimit;
+    REA_FIRMWARE_PRLIMIT_COMMAND = prlimit;
+    REA_JAVASCRIPT_PRLIMIT_COMMAND = prlimit;
+    REA_SIGROK_PRLIMIT_COMMAND = prlimit;
+    REA_TSHARK_PRLIMIT_COMMAND = prlimit;
+
+    REA_BROWSER_EXECUTABLE = browser;
+
+    REA_ADB_PATH = lib.getExe' pkgs.android-tools "adb";
+    REA_APKTOOL_COMMAND = lib.getExe pkgs.apktool;
+    REA_JADX_MCP_JAR = "${perSystem.self.jadx-headless-mcp}";
+
+    REA_PWNTOOLS_PYTHON = lib.getExe pwntoolsPython;
+    REA_PWNDBG_GDB = "${pwndbgGdb}";
+    REA_PWNDBG_GDBINIT = "${pwndbgVenv}/share/pwndbg/gdbinit.py";
+    REA_PWNDBG_VENV_PATH = "${pwndbgVenv}";
+
+    REA_BINWALK_COMMAND = lib.getExe pkgs.binwalk;
+    # REA's adapter targets 26.6.x.
+    REA_UNBLOB_COMMAND = lib.getExe pkgs.unblob;
+
+    REA_WAKARU_COMMAND = lib.getExe perSystem.self.wakaru;
+    REA_MITMDUMP_COMMAND = lib.getExe' pkgs.mitmproxy "mitmdump";
+    REA_ILSPY_CMD_PATH = lib.getExe pkgs.ilspycmd;
+  };
 in
 {
-  package =
-    if environment == { } then
-      base
-    else
-      pkgs.symlinkJoin {
-        inherit (base) name meta;
-        paths = [ base ];
-        nativeBuildInputs = [ pkgs.makeWrapper ];
-        postBuild = ''
-          for program in rea rea-agents; do
-            wrapProgram $out/bin/$program \
-              ${lib.concatStringsSep " " (
-                lib.mapAttrsToList (name: value: "--set-default ${name} ${lib.escapeShellArg value}") environment
-              )}
-          done
-        '';
-      };
+  # A caller's own settings still win.
+  package = pkgs.symlinkJoin {
+    inherit (base) name meta;
+    paths = [ base ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      for program in rea rea-agents; do
+        wrapProgram $out/bin/$program \
+          ${lib.concatStringsSep " " (
+            lib.mapAttrsToList (name: value: "--set-default ${name} ${lib.escapeShellArg value}") environment
+          )}
+      done
+    '';
+  };
 
   # Browser scenarios take the executable as a tool argument, so the agent
   # has to be able to read the path from its own environment.
-  sessionVariables = lib.optionalAttrs cfg.browser.enable {
-    REA_BROWSER_EXECUTABLE = browser;
-  };
+  sessionVariables.REA_BROWSER_EXECUTABLE = browser;
 }

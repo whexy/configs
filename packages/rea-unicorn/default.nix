@@ -1,6 +1,4 @@
-# Unicorn at the version REA's pwntools profile names. REA checks the exact
-# profile it was verified against (`PROFILE` in its bridge/pwntools) and
-# refuses others.
+# Unicorn for REA's pwntools profile; see packages/rea-pyelftools.
 { pkgs }:
 pkgs.unicorn.overrideAttrs (
   finalAttrs: old: {
@@ -12,7 +10,7 @@ pkgs.unicorn.overrideAttrs (
       hash = "sha256-qA84xBztyWmt/rUExhhZMkQzvDPx0UE9MAIPG/Su3iE=";
     };
     passthru = old.passthru or { } // {
-      # Moves only with the profile of a new rea-agents release.
+      # Moves only with the profile of a new REA release.
       updater = null;
     };
   }

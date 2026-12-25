@@ -5,7 +5,7 @@
 pkgs.fetchurl {
   url = "https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.8.0/jadx-headless-mcp-0.8.0-all.jar";
   hash = "sha256-S5oBwjhFwSPCF4QBgtK18sJqfKIN7D0IgQsxD8gKI3I=";
-  # Moves only with a rea-agents release that supports another version.
+  # Moves only with a REA release that supports another version.
   passthru.updater = null;
   meta = {
     description = "Headless JADX MCP server, as the JAR REA's Android provider runs";

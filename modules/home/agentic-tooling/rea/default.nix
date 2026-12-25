@@ -1,5 +1,5 @@
-# REA, the reverse-engineering MCP server and CLI, with the engines enabled
-# here baked into its wrapper.
+# REA, the reverse-engineering MCP server and CLI, with its engines baked into
+# its wrapper.
 {
   config,
   lib,
@@ -11,12 +11,7 @@
 let
   cfg = config.dotfiles.agenticTooling.rea;
   rea = import ./engines.nix {
-    inherit
-      pkgs
-      lib
-      cfg
-      perSystem
-      ;
+    inherit pkgs lib perSystem;
   };
 in
 {

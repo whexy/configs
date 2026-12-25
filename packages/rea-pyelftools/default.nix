@@ -9,7 +9,7 @@ pkgs.python3.pkgs.pyelftools.overridePythonAttrs (old: {
     hash = "sha256-NqF5A6PRl4uncwNS9j44fIV7ovlljiucvV2Msv0LK/w=";
   };
   passthru = old.passthru or { } // {
-    # Moves only with the profile of a new rea-agents release.
+    # Moves only with the profile of a new REA release.
     updater = null;
   };
 })

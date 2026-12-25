@@ -22,27 +22,11 @@ args@{
   ];
 
   options.dotfiles.agenticTooling = {
-    rea = {
-      enable = lib.mkEnableOption "the REA reverse-engineering MCP server and CLI, with Ghidra";
-      browser.enable = lib.mkEnableOption "website analysis and module-import tracing through Chromium";
-      android.enable = lib.mkEnableOption "APK decompilation (JADX), resource decoding (Apktool), and adb device tools";
-      binary.enable = lib.mkEnableOption "offline ELF layout and recorded-crash tools (pwntools, pwndbg; Linux x64)";
-      firmware.enable = lib.mkEnableOption "firmware scanning and extraction (Binwalk, Unblob; Linux)";
-      javascript.enable = lib.mkEnableOption "JavaScript source recovery from bundles (Wakaru; Linux)";
-      networkCapture.enable = lib.mkEnableOption "native mitmproxy capture decoding (mitmdump; Linux)";
-      dotnet.enable = lib.mkEnableOption "ILSpy decompilation of .NET assemblies";
-      environment = lib.mkOption {
-        type = lib.types.attrsOf lib.types.str;
-        default = { };
-        example = {
-          REA_JEB_MCP_URL = "http://127.0.0.1:8425/mcp";
-        };
-        description = ''
-          Further `REA_*` settings for engines that cannot come from nixpkgs,
-          such as a licensed JEB or IDA install.
-        '';
-      };
-    };
+    rea.enable = lib.mkEnableOption ''
+      the REA reverse-engineering MCP server and CLI, with Ghidra and engines
+      for ELF, Android, .NET, firmware, JavaScript, network captures and
+      websites. Several engines run only on Linux x64
+    '';
 
     video = {
       editing.enable = lib.mkEnableOption "video editing: cutting a DaVinci Resolve Studio timeline, on macOS or from WSL";
