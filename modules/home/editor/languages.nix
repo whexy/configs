@@ -18,14 +18,16 @@ let
       packages = [
         clang
         cmake
-        gdb
         gnumake
         llvm
         man-pages # Linux API man pages (sections 2-7)
         man-pages-posix # POSIX man pages (listen, socket, etc.)
       ]
       # GDB does not run on Apple silicon.
-      ++ lib.optional stdenv.hostPlatform.isLinux perSystem.pwndbg.pwndbg;
+      ++ lib.optionals stdenv.hostPlatform.isLinux [
+        gdb
+        perSystem.pwndbg.pwndbg
+      ];
       tools = [ clang-tools ];
     };
     config = {
@@ -45,14 +47,6 @@ let
         golangci-lint
         gopls
       ];
-    };
-    haskell = {
-      description = "Haskell";
-      packages = [
-        cabal-install
-        ghc
-      ];
-      tools = [ haskell-language-server ];
     };
     javascript = {
       description = "JavaScript/TypeScript";
