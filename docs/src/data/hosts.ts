@@ -208,7 +208,6 @@ export const stack: { name: string; note: string }[] = [
   { name: "eww", note: "status bar" },
   { name: "sketchybar", note: "status bar for macOS" },
   { name: "aerospace", note: "tiling wm for macOS" },
-  { name: "paneru", note: "tiling wm for macOS, experimental" },
   { name: "karabiner", note: "keyboard remapping" },
   { name: "firefox", note: "browser, policies included" },
   { name: "beszel", note: "fleet monitoring" },
