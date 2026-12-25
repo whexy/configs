@@ -21,10 +21,11 @@ has() {
 
 # On a push, the inputs the announce step needs, so it evaluates nothing.
 record_rollout() {
+  local rollout upgraded
   if has checks && [ "${CI_PIPELINE_EVENT:-}" = push ]; then
-    printf '%s %s\n' \
-      "$(nix eval --read-only --raw .#lib.rollout --apply 'r: r.topic + " " + builtins.concatStringsSep "," r.mldsaPublicKeys')" \
-      "$(nix eval --read-only --raw .#dotfiles-upgraded.outPath)" >"$(git rev-parse --git-dir)/ci-rollout"
+    rollout=$(nix eval --read-only --raw .#lib.rollout --apply 'r: r.topic + " " + builtins.concatStringsSep "," r.mldsaPublicKeys')
+    upgraded=$(nix eval --read-only --raw .#dotfiles-upgraded.outPath)
+    printf '%s %s\n' "$rollout" "$upgraded" >"$(git rev-parse --git-dir)/ci-rollout"
   fi
 }
 
@@ -113,20 +114,23 @@ store="s3://nix?endpoint=$CI_CACHE_ENDPOINT&region=us-east-1&compression=zstd&mu
 
 # A check whose output a cache already holds passed when that output was
 # built, so only the others are built, and no cached output is downloaded. A check is
-# skipped only on a cache's word, so a query that fails builds more.
+# skipped only on a cache's word, so a query that fails builds more. run_jobs
+# runs this in a condition, where errexit is off, so each evaluation returns
+# its own failure.
 build_checks() {
-  local system lines drv out path rest=() build=()
+  local system lines caches drv out path rest=() build=()
   local -A cached=()
-  system=$(nix eval --raw --impure --expr builtins.currentSystem)
+  system=$(nix eval --raw --impure --expr builtins.currentSystem) || return 1
   # shellcheck disable=SC2016
   lines=$(nix eval --accept-flake-config --no-eval-cache --raw ".#checks.$system" --apply 'cs: builtins.concatStringsSep "\n"
     (map (n: "${cs.${n}.drvPath} ${cs.${n}.outPath}")
-      (builtins.filter (n: builtins.match "(nixos|darwin)-.*" n == null) (builtins.attrNames cs)))')
+      (builtins.filter (n: builtins.match "(nixos|darwin)-.*" n == null) (builtins.attrNames cs)))') || return 1
   # Derivation paths name no flake, so the flake's substituters come along
   # explicitly; t3code-fork's output is in the fork's Cachix.
+  caches=$(nix eval --raw --file flake.nix nixConfig --apply 'c: "extra-substituters = "
+    + toString c.extra-substituters + "\nextra-trusted-public-keys = " + toString c.extra-trusted-public-keys') || return 1
   NIX_CONFIG="${NIX_CONFIG:-}
-$(nix eval --raw --file flake.nix nixConfig --apply 'c: "extra-substituters = "
-    + toString c.extra-substituters + "\nextra-trusted-public-keys = " + toString c.extra-trusted-public-keys')"
+$caches"
   export NIX_CONFIG
   # One query per path: given several, `nix path-info` prints nothing as soon
   # as one of them is missing. `echo` writes a line at once, while nix writes
