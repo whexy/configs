@@ -7,12 +7,12 @@ description: Serve a web UI to Wenxuan over the tailnet and hand him the URL. Us
 
 You almost always run on a different machine from the one Wenxuan is sitting
 at. Most of his hosts are headless NixOS servers (`mudd`, `neith`, `phobos`,
-`deimos`, `zoozve`, `wsl`): no display, no `xdg-open`, no browser on
-`PATH`. A `localhost` URL is useless to him, and nothing can open a browser
+`deimos`, `zoozve`, `wsl`): no display and no `xdg-open`. A `localhost` URL is useless to him, and nothing can open a browser
 for him.
 
-Every host is on his tailnet (`at-basking.ts.net`), and so is every device he
-browses from. So: **serve over Tailscale HTTPS, verify it yourself, then hand
+His hosts are on his tailnet (`at-basking.ts.net`), and so is every device he
+browses from. b3srv0, mars and venus run no Tailscale daemon and cannot serve a
+preview; say so instead. Everywhere else: **serve over Tailscale HTTPS, verify it yourself, then hand
 him the `https://` tailnet URL.** That URL also works when he is at the same
 machine, so don't guess where he is.
 
@@ -32,8 +32,11 @@ that it is "open in Firefox". A preview reaches him only as a link he opens.
    ```sh
    tailscale serve status                     # routes already in use
    tailscale serve --bg --https=<port> http://127.0.0.1:<port>
-   # -> https://<hostname>.at-basking.ts.net:<port>
+   # -> https://<node>.at-basking.ts.net:<port>
    ```
+
+   Use the URL it prints: on wsl the node is `whexygamemaster`, not the
+   hostname.
 
    The same number can be used for both ports; Serve listens on the tailnet
    address, the server on loopback.
@@ -42,7 +45,7 @@ Never use port 35338: on dev hosts it serves T3 Code, the session you may be
 running in. Never touch an existing serve route. Serve config persists across
 restarts, so remove yours afterwards with `tailscale serve --https=<port> off`.
 
-The server receives `Host: <hostname>.at-basking.ts.net:<port>`. Dev servers
+The server receives `Host: <node>.at-basking.ts.net:<port>`. Dev servers
 with a host allowlist reject it with a blank page or 403 until you allow it,
 for example Vite's `server.allowedHosts`.
 
@@ -67,7 +70,7 @@ Never expose a preview on a public host or tunnel.
 Check the URL you will hand over, not localhost:
 
 ```sh
-curl -sS -o /dev/null -w '%{http_code}\n' "https://$(hostname).at-basking.ts.net:<port>/"
+curl -sS -o /dev/null -w '%{http_code}\n' "https://<node>.at-basking.ts.net:<port>/"
 ```
 
 A 200 is not enough when the page renders through JavaScript or a WebSocket:
@@ -80,18 +83,18 @@ load it in a browser.
 | Load a page, click, read the DOM, console, network          | firefox-devtools MCP tools (work headless) |
 | Scripted or high-resolution captures, many states, cropping | Playwright with a Nix-built Chromium       |
 
-The T3 Code `preview_*` tools need a desktop client to host them. On a
-headless host `preview_open` fails with "No preview automation host is
-available"; do not retry, use firefox-devtools.
+The T3 Code `preview_*` tools drive the T3 server's own headless browser. When
+`preview_open` fails with "No preview automation host is available", the
+browser may still be starting: call `preview_status`, then `preview_open` once
+more, and fall back to firefox-devtools.
 
 **firefox-devtools:**
 
 - If every call fails with "Process ... unexpectedly closed with status 0",
-  call `restart_firefox` with `headless: true`, then retry.
+  call `close_firefox_session`, then retry.
 - `screenshot_page` returns the image inline. To save a file, `saveTo` must
-  be `true` (writes to `~/.firefox-devtools-mcp/output/`) or an absolute path
-  inside `~/.firefox-devtools-mcp/`. Paths under `/tmp` or the repo are
-  rejected.
+  be `true` (writes to `~/.firefox-devtools-mcp/output/`), an absolute path
+  inside that directory, or a path relative to the server's working directory.
 - `take_snapshot` filters by relevance and can return an almost empty tree.
   Use `includeAll: true`, or read what you need with `evaluate_script`.
 - Set the viewport with `set_viewport_size` before judging layout.

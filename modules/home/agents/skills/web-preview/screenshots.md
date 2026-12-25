@@ -6,7 +6,7 @@ Capture them with Playwright as SKILL.md describes.
 - Use real data from a real run, not mock data, unless he says otherwise.
 - Capture at `deviceScaleFactor: 2`.
 - No scrollbars or cut-off content in the frame. Size the viewport to the
-  content, scroll inner panels to the meaningful part with `evaluate_script`,
+  content, scroll inner panels to the meaningful part with `page.evaluate`,
   and hide scrollbars for the capture only
   (`* { scrollbar-width: none } ::-webkit-scrollbar { display: none }`).
 - Crop to the subject; keep the app's own design.
