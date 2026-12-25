@@ -109,7 +109,12 @@ def changes(old, new):
         if before == after:
             continue
         kind = "added" if not before else "removed" if not after else "updated"
-        yield kind, pname, tuple(sorted(before - after)), tuple(sorted(after - before))
+        gone, came = before - after, after - before
+        # A version that only joins or leaves others is shown beside them, so
+        # neither side of the arrow is empty.
+        if kind == "updated" and not (gone and came):
+            gone, came = before, after
+        yield kind, pname, tuple(sorted(gone)), tuple(sorted(came))
 
 
 def group_changes(per_root):
@@ -192,7 +197,7 @@ def report(inputs, grouped, failures):
             lines += table(rows)
             lines.append("")
 
-    if not grouped:
+    if not grouped and not failures:
         lines += ["No package version changes.", ""]
 
     if failures:
