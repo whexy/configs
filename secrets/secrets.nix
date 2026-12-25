@@ -88,9 +88,9 @@ in
   "github-runner-t3code.age".publicKeys = toPq { inherit (hosts) sheridan; };
 
   # A copy of the Woodpecker secret rollout_mldsa_key, the ML-DSA seed CI signs
-  # rollout announcements with (packages/dotfiles-upgraded). Once hosts take
-  # only ML-DSA, losing it strands every host on its generation. No host
-  # decrypts it.
+  # rollout announcements with (packages/dotfiles-upgraded). Hosts accept no
+  # other signature: without it, they learn of a commit only by polling GitHub
+  # until they carry a new key. No host decrypts it.
   "rollout-mldsa-key.age".publicKeys = toPq { };
   # Bearer token of the auto-upgrade failure webhook, for every
   # dotfiles-upgraded daemon: the system hosts' and those of the standalone
@@ -110,18 +110,12 @@ in
   "ai-proxy-api-key.age".publicKeys = toPq homes;
   "cf-access-dotfiles-id.age".publicKeys = toPq homes;
   "cf-access-dotfiles-secret.age".publicKeys = toPq homes;
-  # Not the shared servers mars and venus either.
-  "kube-clusters-work.age".publicKeys = toPq (
-    removeAttrs homes [
-      "wenxuan@mars"
-      "wenxuan@venus"
-    ]
-  );
+  "kube-clusters-work.age".publicKeys = toPq (devUsers // roots);
   "openai-api-key.age".publicKeys = toPq homes;
   "t3-push-host-token.age".publicKeys = toPq homes;
   # Bearer token for wetype-asr (clusters-work), for the transcribe CLI.
   "wetype-asr-transcribe-token.age".publicKeys = toPq homes;
-  "woodpecker-token.age".publicKeys = toPq (removeAttrs devUsers [ "whexy@sheridan" ]);
+  "woodpecker-token.age".publicKeys = toPq devUsers;
   # A Tailscale OAuth client secret that mints tag:tailnet-relay keys, for
   # the homes that run dotfiles.tailnetRelay.
   "tailnet-relay-oauth.age".publicKeys = toPq {
