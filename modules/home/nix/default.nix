@@ -40,25 +40,7 @@ in
         defaultText = lib.literalExpression "osConfig.dotfiles.autoUpgrade.enable or config.dotfiles.autoUpgrade.enable";
       };
 
-    ghTokenFlakes = {
-      enable = lib.mkEnableOption "using the gh CLI token for private `github:` flake fetches";
-
-      scopes = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [ "github.com/whexy" ];
-        example = [
-          "github.com/whexy"
-          "github.com/some-org"
-        ];
-        description = ''
-          Owner-scoped `access-tokens` keys the gh token is bound to.
-
-          Scoping to owners rather than to `github.com` is a safety property,
-          not a preference: a stale token attached to bare `github.com` makes
-          every public flake fetch fail with HTTP 401.
-        '';
-      };
-    };
+    ghTokenFlakes.enable = lib.mkEnableOption "using the gh CLI token for private `github:` flake fetches";
   };
 
   config = lib.mkMerge [
@@ -121,13 +103,15 @@ in
         # build time and the fragment stays out of nix.settings and git.
         # Without a gh login nothing is written; after `gh auth login`, switch
         # again to write it. If the token is later rotated the fragment goes
-        # stale and every fetch under `scopes` fails with HTTP 401 until
+        # stale and every fetch it covers fails with HTTP 401 until
         # activation runs again, which validates the token and drops the
-        # fragment.
+        # fragment. Bound to bare `github.com`, that would be every public
+        # flake too.
         activation.nixGhToken = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
           run ${perSystem.self.nix-gh-token}/bin/nix-gh-token \
             --out ${lib.escapeShellArg tokenFile} \
-            ${lib.escapeShellArgs cfg.ghTokenFlakes.scopes} || true
+            github.com/whexy \
+            || warnEcho "The GitHub token for Nix was not refreshed"
         '';
       };
     })

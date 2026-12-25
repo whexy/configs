@@ -21,25 +21,7 @@ let
   cfg = config.dotfiles.nix.nh;
 in
 {
-  options.dotfiles.nix.nh = {
-    enable = lib.mkEnableOption "nh, a Nix CLI helper";
-
-    flake = lib.mkOption {
-      type = lib.types.str;
-      default = flake.lib.upstreamRef;
-      example = "/home/wenxuan/Personal/dotfiles";
-      description = ''
-        Flake reference nh falls back to when a command is given no
-        installable, set as the `NH_FLAKE` default in its wrapper. Applies to
-        `nh os`, `nh home`, and `nh darwin` alike; `NH_FLAKE` or nh's
-        per-command `NH_*_FLAKE` variables in the environment take priority.
-
-        A `github:` reference is served from the flake registry cache, so a
-        bare `nh os switch` can lag behind the branch tip until the command
-        is given `--refresh`.
-      '';
-    };
-  };
+  options.dotfiles.nix.nh.enable = lib.mkEnableOption "nh, a Nix CLI helper";
 
   config = lib.mkIf cfg.enable {
     programs.nh = {
@@ -49,7 +31,7 @@ in
         paths = [ pkgs.nh ];
         nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = ''
-          wrapProgram $out/bin/nh --set-default NH_FLAKE ${lib.escapeShellArg cfg.flake}
+          wrapProgram $out/bin/nh --set-default NH_FLAKE ${lib.escapeShellArg flake.lib.upstreamRef}
         '';
       };
     };
