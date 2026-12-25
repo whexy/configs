@@ -41,7 +41,8 @@ pkgs.writeShellApplication {
     EOF
     }
 
-    label=$(hostname -s)
+    self_name=$(hostname -s)
+    label=$self_name
     ttl=5m
     host=""
 
@@ -82,7 +83,6 @@ pkgs.writeShellApplication {
       fi
     done
 
-    self_name=$(hostname -s)
     here=false
     if [ -z "$host" ] || [ "''${host,,}" = "''${self_name,,}" ]; then
       here=true
@@ -171,8 +171,7 @@ pkgs.writeShellApplication {
         copied="Copied to the clipboard."
       # wl-copy forks a server that keeps the selection; leaving it our stdout
       # would hold open any pipe or $(...) reading this command.
-      elif command -v wl-copy >/dev/null &&
-        printf '%s' "$url" | wl-copy >/dev/null 2>&1; then
+      elif printf '%s' "$url" | wl-copy >/dev/null 2>&1; then
         copied="Copied to the clipboard."
       fi
     fi
