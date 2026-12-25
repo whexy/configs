@@ -3,6 +3,7 @@
 
 #include <cstdlib>
 #include <ctime>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <string>
@@ -28,6 +29,7 @@ namespace {
 
 // Long enough for the fake helper to start and answer.
 constexpr uint64_t kSettleUsec = 500'000;
+constexpr char kMarker[] = TEST_DIR "/helper-outlived-stdin";
 
 struct Steps {
     Instance *instance;
@@ -51,8 +53,7 @@ struct Steps {
 };
 
 std::string preedit(InputContext *ic) {
-    const auto &panel = ic->inputPanel();
-    return panel.clientPreedit().toString() + panel.preedit().toString();
+    return ic->inputPanel().preedit().toString();
 }
 
 } // namespace
@@ -107,11 +108,17 @@ int main() {
         },
         [&] {
             FCITX_ASSERT(preedit(ic) == "one two") << preedit(ic);
+            // An ordinary key passes through and leaves the dictation be.
+            FCITX_ASSERT(!key("a", false));
+            key("a", true);
             tap();
         },
         [&] {
             FCITX_ASSERT(preedit(ic).empty()) << preedit(ic);
-            // Escape drops the dictation and commits nothing.
+            // Escape drops the dictation, stops the helper and commits
+            // nothing.
+            std::filesystem::remove(kMarker);
+            setenv("FAKE_MARKER", kMarker, 1);
             tap();
         },
         [&] {
@@ -121,6 +128,8 @@ int main() {
             FCITX_ASSERT(preedit(ic).empty()) << preedit(ic);
         },
         [&] {
+            FCITX_ASSERT(!std::filesystem::exists(kMarker));
+            unsetenv("FAKE_MARKER");
             // A helper error commits what was heard.
             setenv("FAKE_MODE", "error", 1);
             tap();
@@ -131,7 +140,18 @@ int main() {
             FCITX_ASSERT(ic->inputPanel().auxUp().toString() ==
                          "Dictation failed")
                 << ic->inputPanel().auxUp().toString();
-            // So does a helper that dies.
+        },
+        // The message goes away after 3 s.
+        [] {},
+        [] {},
+        [] {},
+        [] {},
+        [] {},
+        [] {},
+        [&] {
+            FCITX_ASSERT(ic->inputPanel().auxUp().toString().empty())
+                << ic->inputPanel().auxUp().toString();
+            // A helper that dies commits what was heard, too.
             setenv("FAKE_MODE", "crash", 1);
             tap();
         },

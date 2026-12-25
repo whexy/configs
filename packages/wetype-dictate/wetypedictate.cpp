@@ -4,10 +4,8 @@
 // polished transcript replaces the preedit. Escape while listening drops
 // the dictation.
 //
-// The key is F19, which nothing else uses. The keyboard module's kanata
-// sends it for a lone tap of the right Super key; telling a tap from a
-// compositor shortcut takes seeing every key, which kanata does and an
-// input method does not.
+// The key is F19, which nothing else uses; modules/hosts/keyboard/nixos.nix
+// has kanata send it, and says why.
 //
 // The microphone and the network live in a helper process
 // (wetype_dictate.py), so nothing here blocks fcitx5's event loop. The
@@ -282,7 +280,7 @@ private:
             if (n < 0 && errno == EINTR) {
                 continue;
             }
-            const bool eof = n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK);
+            const bool eof = n == 0 || errno != EAGAIN;
             size_t start = 0;
             for (size_t nl; (nl = buffer_.find('\n', start)) != std::string::npos;
                  start = nl + 1) {
@@ -381,8 +379,8 @@ private:
         paint(ic, "", status_);
         lingerTimer_ = instance_->eventLoop().addTimeEvent(
             CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + kStatusLingerUsec, 0,
-            [this, ref = ic->watch()](fcitx::EventSourceTime *, uint64_t) {
-                if (auto *ic = ref.get(); ic && state_ == State::Idle) {
+            [ref = ic->watch()](fcitx::EventSourceTime *, uint64_t) {
+                if (auto *ic = ref.get()) {
                     paint(ic, "", "");
                 }
                 return true;
@@ -391,11 +389,9 @@ private:
 
     void finishSession() {
         closeHelper();
-        if (pid_ > 0) {
-            zombies_.push_back(pid_);
-            pid_ = -1;
-            reap();
-        }
+        zombies_.push_back(pid_);
+        pid_ = -1;
+        reap();
         if (auto *ic = ic_.get()) {
             paint(ic, "", "");
         }

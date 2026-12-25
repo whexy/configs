@@ -17,8 +17,8 @@ dropped connection.
 
 The arguments carry the addon's settings: the streaming engine, polish and
 its model, and the glossary. The batch API runs on WeType alone, so a
-fallback keeps everything but the engine. Each one left out takes the
-service's default.
+fallback keeps everything but the engine. A model or glossary left out takes
+the service's default.
 """
 
 import argparse
@@ -40,7 +40,7 @@ import wave
 from websockets.sync.client import connect
 
 # wetype-asr asks callers on the tailnet for no token.
-BASE_URL = os.environ.get("WETYPE_DICTATE_URL", "https://wetype-asr.at-basking.ts.net")
+HOST = "wetype-asr.at-basking.ts.net"
 RATE = 16000
 # The service ends a session past 5 minutes of audio.
 MAX_BYTES = 300 * RATE * 2
@@ -110,14 +110,14 @@ class Recording:
             w.setnchannels(1)
             w.setsampwidth(2)
             w.setframerate(RATE)
-            w.writeframes(bytes(self.pcm))
+            w.writeframes(self.pcm)
         return buf.getvalue()
 
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(prog="wetype-dictate")
-    parser.add_argument("--engine", choices=["wetype", "openai"])
-    parser.add_argument("--polish", action=argparse.BooleanOptionalAction)
+    parser.add_argument("--engine", choices=["wetype", "openai"], required=True)
+    parser.add_argument("--polish", action=argparse.BooleanOptionalAction, required=True)
     parser.add_argument("--polish-model")
     parser.add_argument("--glossary", help="terms whose spelling polish keeps, one per line")
     return parser.parse_args(argv)
@@ -126,23 +126,21 @@ def parse_args(argv):
 def stream(rec, seen, opts):
     """The transcript over the realtime endpoint. The raw text recognised so
     far is kept in seen["raw"] for a failure to report."""
-    url = BASE_URL.replace("https://", "wss://", 1).replace("http://", "ws://", 1)
-    query = {"intent": "transcription"}
-    if opts.engine:
-        query["engine"] = opts.engine
+    query = {"intent": "transcription", "engine": opts.engine}
     session = {
         "input_audio_format": "pcm16",
         "input_audio_sample_rate": RATE,
         "include_partials": True,
+        "polish": opts.polish,
     }
-    if opts.polish is not None:
-        session["polish"] = opts.polish
     if opts.polish_model:
         session["polish_model"] = opts.polish_model
     if opts.glossary:
         session["prompt"] = opts.glossary
     with connect(
-        f"{url}/v1/realtime?{urllib.parse.urlencode(query)}", open_timeout=10, close_timeout=2
+        f"wss://{HOST}/v1/realtime?{urllib.parse.urlencode(query)}",
+        open_timeout=10,
+        close_timeout=2,
     ) as ws:
         ws.send(json.dumps({"type": "transcription_session.update", "session": session}))
 
@@ -158,7 +156,7 @@ def stream(rec, seen, opts):
                         )
                     )
                 ws.send(json.dumps({"type": "input_audio_buffer.commit"}))
-                emit("status", "Finishing…" if opts.polish is False else "Polishing…")
+                emit("status", "Polishing…" if opts.polish else "Finishing…")
 
         threading.Thread(target=send, daemon=True).start()
         for message in ws:
@@ -176,9 +174,7 @@ def stream(rec, seen, opts):
 
 
 def batch(rec, opts):
-    fields = {"model": "whisper-1"}
-    if opts.polish is not None:
-        fields["polish"] = "1" if opts.polish else "0"
+    fields = {"model": "whisper-1", "polish": "1" if opts.polish else "0"}
     if opts.polish_model:
         fields["polish_model"] = opts.polish_model
     if opts.glossary:
@@ -196,14 +192,12 @@ def batch(rec, opts):
     ).encode()
     body += rec.wav()
     body += f"\r\n--{boundary}--\r\n".encode()
-    parts = urllib.parse.urlsplit(BASE_URL)
-    cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
-    conn = cls(parts.netloc, timeout=120)
+    conn = http.client.HTTPSConnection(HOST, timeout=120)
     try:
         conn.request(
             "POST",
             "/v1/audio/transcriptions",
-            bytes(body),
+            body,
             {"Content-Type": f"multipart/form-data; boundary={boundary}"},
         )
         resp = conn.getresponse()

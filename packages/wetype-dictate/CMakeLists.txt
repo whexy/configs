@@ -13,7 +13,6 @@ function(dictate_addon target dir helper)
   add_library(${target} MODULE wetypedictate.cpp)
   set_target_properties(${target} PROPERTIES
     OUTPUT_NAME wetypedictate
-    PREFIX lib
     LIBRARY_OUTPUT_DIRECTORY ${dir})
   target_compile_definitions(${target} PRIVATE WETYPE_DICTATE_HELPER="${helper}")
   target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)

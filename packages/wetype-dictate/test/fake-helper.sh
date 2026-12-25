@@ -1,9 +1,11 @@
 #!/bin/sh
 # Stands in for wetype_dictate.py: FAKE_MODE picks how the session ends;
 # "args" commits the arguments, each followed by |, with ~ for newlines.
+# FAKE_MARKER names a file to create if it outlives stdin.
 printf 'status\tListening…\n'
 printf 'partial\tone two\n'
 cat >/dev/null
+[ -z "$FAKE_MARKER" ] || : >"$FAKE_MARKER"
 case "$FAKE_MODE" in
 final) printf 'status\tPolishing…\npartial\tone two three\nfinal\tOne, two.\\nThree \\\\o/\n' ;;
 error) printf 'status\tDictation failed\nerror\t\n' ;;
