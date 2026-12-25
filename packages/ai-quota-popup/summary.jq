@@ -8,7 +8,8 @@
 # Emits a single object:
 #   {present, state, label, countdown, lines, compact_lines, compact_meters}
 #   state: ok | warning | critical | error
-# …or {present: false} when the provider has no usable accounts.
+# …or {present: false} when the provider has no account with a quota or an
+# error to show.
 #
 # Pill semantics ("can I keep working with confidence?"):
 #   - an account's constraint is its most-exhausted CODING window (codex's
@@ -182,15 +183,14 @@ def matches_provider($target):
   or ($target == "grok" and .provider == "xai")
   or ($target == "xai" and .provider == "grok");
 
-. as $root
-| ([$root.providers[] | select(matches_provider($provider))] | .[0] // null)
-| if . == null then
+([.providers[] | select(matches_provider($provider))] | .[0] // {accounts: []})
+# An account without meters and without an error (OpenCode's free plan) has no
+# quota to show; keeping it would cost the pill an empty column.
+| .accounts |= map(select(.error != null or (.meters | length > 0)))
+| if .accounts == [] then
     { present: false }
   else
-    # An account without meters and without an error (OpenCode's free plan)
-    # has no quota to show; keeping it would cost the pill an empty column.
-    (.accounts |= map(select(.error != null or (.meters | length > 0))))
-    | (.accounts | sort_by(.id // .name)) as $accounts
+    (.accounts | sort_by(.id // .name)) as $accounts
     | ($ARGS.named.accent // "gray") as $accent
     | ([$accounts[] | coding[]] | unique_by(.label) | sort_by(window_span, .label) | .[:3] | map(.label)) as $windows
     | [$accounts[] | . as $account | account_info + {
