@@ -140,7 +140,10 @@ vim.api.nvim_create_autocmd("Signal", {
 -- terminal profile sets it.
 if vim.g.neovide then
 	local paste = vim.fn.has("mac") == 1 and "<D-v>" or "<C-S-v>"
-	vim.keymap.set("n", paste, '"+p', { desc = "Paste from system clipboard" })
-	vim.keymap.set("v", paste, '"+p', { desc = "Paste from system clipboard" })
+	vim.keymap.set({ "n", "v" }, paste, '"+p', { desc = "Paste from system clipboard" })
 	vim.keymap.set("i", paste, "<C-r>+", { desc = "Paste from system clipboard" })
+
+	-- Ghostty's opacity (modules/home/terminal/style.nix) and blur.
+	vim.g.neovide_opacity = 0.9
+	vim.g.neovide_window_blurred = true
 end
