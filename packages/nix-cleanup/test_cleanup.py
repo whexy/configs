@@ -1,7 +1,6 @@
 import subprocess
 import tempfile
 import unittest
-from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -9,14 +8,18 @@ from unittest.mock import patch
 import cleanup
 from cleanup import Generation, parse_generations, profiles_in, retained
 
+EIGHT_GENERATIONS = "".join(
+    f"{i} 2026-10-31 12:00:{i:02d}" + (" (current)" if i == 8 else "") + "\n" for i in range(1, 9)
+)
+
 
 class RetentionTest(unittest.TestCase):
     def test_sparse_history_after_rollback(self):
         generations = [
-            Generation(12, datetime(2026, 10, 1)),
-            Generation(2, datetime(2026, 1, 1)),
-            Generation(9, datetime(2026, 10, 1), True),
-            Generation(5, datetime(2026, 4, 1)),
+            Generation(12),
+            Generation(2),
+            Generation(9, True),
+            Generation(5),
         ]
         self.assertEqual(retained(generations), {5, 9})
         self.assertEqual(retained(generations[:1] + generations[2:3]), {9, 12})
@@ -26,7 +29,7 @@ class RetentionTest(unittest.TestCase):
             root = Path(temporary)
             profile = root / "system"
             active = root / "current-system"
-            generations = [Generation(i, datetime(2026, 1, i), i == 3) for i in range(1, 4)]
+            generations = [Generation(i, i == 3) for i in range(1, 4)]
             for i in range(1, 4):
                 (root / f"system-{i}-link").symlink_to(root / f"store-{i}")
             profile.symlink_to("system-3-link")
@@ -36,12 +39,12 @@ class RetentionTest(unittest.TestCase):
 
     def test_small_history(self):
         self.assertEqual(retained([]), set())
-        self.assertEqual(retained([Generation(1, datetime(2026, 1, 1), True)]), {1})
+        self.assertEqual(retained([Generation(1, True)]), {1})
 
     def test_listing_fails_closed(self):
         self.assertEqual(
             parse_generations("  12   2026-10-31 12:34:56   (current)\n"),
-            [Generation(12, datetime(2026, 10, 31, 12, 34, 56), True)],
+            [Generation(12, True)],
         )
         for output in ["invalid", "12 2026-10-31 12:34:56"]:
             with self.assertRaises(ValueError):
@@ -57,15 +60,11 @@ class RetentionTest(unittest.TestCase):
             self.assertEqual(profiles_in(directory), {directory / "home-manager"})
 
     def test_deletion_and_gc_and_dry_run(self):
-        listing = "".join(
-            f"{i} 2026-10-31 12:00:{i:02d}" + (" (current)" if i == 8 else "") + "\n"
-            for i in range(1, 9)
-        )
         for dry_run in [False, True]:
             with (
                 patch("sys.argv", ["nix-cleanup"] + (["--dry-run"] if dry_run else [])),
                 patch.object(cleanup, "discover_profiles", return_value=[Path("/profile")]),
-                patch.object(cleanup.subprocess, "check_output", return_value=listing),
+                patch.object(cleanup.subprocess, "check_output", return_value=EIGHT_GENERATIONS),
                 patch.object(cleanup.subprocess, "run") as run,
             ):
                 cleanup.main()
@@ -165,17 +164,13 @@ class RetentionTest(unittest.TestCase):
                     )
 
     def test_gc_and_other_profiles_after_current_generation_rejection(self):
-        listing = "".join(
-            f"{i} 2026-10-31 12:00:{i:02d}" + (" (current)" if i == 8 else "") + "\n"
-            for i in range(1, 9)
-        )
         with (
             patch("sys.argv", ["nix-cleanup"]),
             patch.object(cleanup, "discover_profiles", return_value=[Path("/bad"), Path("/good")]),
             patch.object(
                 cleanup.subprocess,
                 "check_output",
-                side_effect=[listing, "1 2026-10-31 12:00:01 (current)"],
+                side_effect=[EIGHT_GENERATIONS, "1 2026-10-31 12:00:01 (current)"],
             ) as listing_call,
             patch.object(
                 cleanup.subprocess,

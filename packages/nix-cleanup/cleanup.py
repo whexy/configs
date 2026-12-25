@@ -7,14 +7,12 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
 
 @dataclass(frozen=True)
 class Generation:
     number: int
-    created: datetime
     current: bool = False
 
 
@@ -53,14 +51,12 @@ def parse_generations(output):
         if not line.strip():
             continue
         match = re.fullmatch(
-            r"\s*(\d+)\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(\s+\(current\))?\s*",
+            r"\s*(\d+)\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\s+\(current\))?\s*",
             line,
         )
         if match is None:
             raise ValueError(f"Unrecognised generation listing: {line!r}")
-        generations.append(
-            Generation(int(match[1]), datetime.fromisoformat(match[2]), bool(match[3]))
-        )
+        generations.append(Generation(int(match[1]), bool(match[2])))
     if generations and sum(g.current for g in generations) != 1:
         raise ValueError("Expected exactly one current generation")
     return generations
