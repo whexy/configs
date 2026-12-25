@@ -11,6 +11,6 @@ update:
 check:
     nix build ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).pre-commit" -L --no-link
 
-# Evaluate every host and standalone home, as CI does (EVAL_MEMORY=<MiB> caps the memory used)
-verify:
-    ci/eval-all.sh
+# Evaluate every host and standalone home, as CI does, or only KINDS: darwin, nixos, home (EVAL_MEMORY=<MiB> caps the memory used)
+verify *KINDS:
+    ci/eval-all.sh {{ KINDS }}
