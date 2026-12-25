@@ -38,5 +38,5 @@ Windows, and run `Install-FirefoxConfig.ps1` in PowerShell.
   if desired.
 - **policies.json** goes in the installation directory (requires admin) — on
   NixOS it is baked into the wrapped package instead.
-- The macOS-only prefs (fullscreen behavior, titlebar) and HiDPI compensation
-  are intentionally excluded.
+- The macOS-only prefs (fullscreen behavior, titlebar) are intentionally
+  excluded.

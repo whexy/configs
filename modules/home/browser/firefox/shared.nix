@@ -2,8 +2,8 @@
 # - ../firefox.nix          (Home Manager on NixOS/Darwin, via programs.firefox)
 # - packages/firefox-windows-profile (plain file bundle for Windows Firefox)
 #
-# Platform-specific settings (macOS fullscreen quirks, HiDPI compensation) stay
-# in firefox.nix; everything here must make sense on any OS.
+# Platform-specific settings (macOS fullscreen quirks) stay in firefox.nix;
+# everything here must make sense on any OS.
 let
   # Force-install an extension from addons.mozilla.org. Firefox downloads the
   # latest build itself and keeps it up to date, so no hashes to bump here.

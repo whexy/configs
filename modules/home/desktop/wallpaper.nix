@@ -1,4 +1,3 @@
-# Desktop wallpaper (cross-platform)
 {
   config,
   lib,

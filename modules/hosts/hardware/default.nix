@@ -45,9 +45,8 @@
 
     display = {
       macbookScreen = lib.mkEnableOption ''
-        this machine is using a MacBook Retina panel. Home modules size
-        terminal and editor text and the space around the status bar for it,
-        and on Linux scale GTK text from its 96-DPI baseline to macOS's 72
+        this machine is using a MacBook Retina panel, for which terminals and
+        editors pick a font size
       '';
 
       dynamicIsland = lib.mkEnableOption ''

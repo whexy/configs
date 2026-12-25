@@ -1,4 +1,3 @@
-# Btop configuration
 {
   config,
   lib,

@@ -23,7 +23,6 @@ in
       xdg.enable = lib.mkDefault (!isDarwin);
       mako.enable = lib.mkDefault (!isDarwin);
       udiskie.enable = lib.mkDefault (!isDarwin);
-      macbookScreenDensity.enable = lib.mkDefault (!isDarwin);
       liveTranslate.enable = lib.mkDefault true;
     };
     t3code = {

@@ -45,9 +45,7 @@ in
       config.common.default = [ "gnome" ];
     };
 
-    # dconf: GSettings storage backend. Required for home-manager's
-    # dconf.settings to take effect (used by macbook-screen-density.nix to
-    # set text-scaling-factor on hosts sharing a MacBook Retina panel).
+    # dconf: GSettings storage backend, where GTK apps keep their settings.
     programs.dconf.enable = true;
   };
 }

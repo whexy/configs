@@ -10,14 +10,7 @@
     xdg.enable = lib.mkEnableOption "XDG user directories and default applications (Linux)";
     mako.enable = lib.mkEnableOption "the mako notification daemon (Wayland)";
     udiskie.enable = lib.mkEnableOption "automounting removable media with udiskie";
-    session.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = config.dotfiles.wm.niri.enable;
-      defaultText = lib.literalExpression "config.dotfiles.wm.niri.enable";
-      description = "Whether to run the Wayland session's lock screen and tray applets.";
-    };
     wallpaper.enable = lib.mkEnableOption "desktop wallpaper";
-    macbookScreenDensity.enable = lib.mkEnableOption "GTK text-scaling compensation on MacBook Retina panels";
     liveTranslate.enable = lib.mkEnableOption "live-translate, live speech translation into Chinese with my OpenAI key";
   };
 
@@ -27,7 +20,6 @@
     ./session.nix
     ./udiskie.nix
     ./wallpaper.nix
-    ./macbook-screen-density.nix
     ./live-translate.nix
   ];
 

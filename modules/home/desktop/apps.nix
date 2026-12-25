@@ -21,8 +21,6 @@ in
         pavucontrol
         playerctl
         vlc
-      ]
-      ++ lib.optionals (!isDarwin && pkgs.stdenv.hostPlatform.system != "aarch64-linux") [
         zoom-us
       ];
   };

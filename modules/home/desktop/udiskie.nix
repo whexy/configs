@@ -2,20 +2,14 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
   cfg = config.dotfiles.desktop;
 in
 {
-  config = lib.mkIf (cfg.udiskie.enable && pkgs.stdenv.hostPlatform.isLinux) {
-    services.udiskie = {
-      enable = true;
-      automount = true;
-      notify = true;
-      tray = "auto";
-    };
+  config = lib.mkIf cfg.udiskie.enable {
+    services.udiskie.enable = true;
 
     xsession.preferStatusNotifierItems = true;
   };

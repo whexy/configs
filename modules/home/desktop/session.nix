@@ -6,11 +6,10 @@ args@{
 }:
 let
   osConfig = args.osConfig or null;
-  cfg = config.dotfiles.desktop;
   inherit (import ./style.nix) colors font;
 in
 {
-  config = lib.mkIf cfg.session.enable {
+  config = lib.mkIf config.dotfiles.wm.niri.enable {
     programs.swaylock = {
       enable = true;
       settings = {
