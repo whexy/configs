@@ -1,11 +1,9 @@
 { lib }:
-# Import all matching .nix files from a directory recursively.
-# example:
-#   importDir { dir = ./.; }                                            # Import all .nix files
-#   importDir { dir = ./.; pattern = "default.nix"; }                   # Import only default.nix files
-#   importDir { dir = ./.; exclude = [ "old/" "test.nix" ]; }           # Exclude patterns (prefix/suffix)
-#   importDir { dir = ./.; excludeExact = [ "nixos.nix" ]; }            # Exclude exact filenames
-#   importDir { dir = ./.; exclude = [ "darwin.nix" ]; excludeExact = [ "default.nix" ]; } # Combine both
+# The files below a directory whose relative path ends in `pattern`, but for
+# its own default.nix. `exclude` drops paths by prefix or suffix,
+# `excludeExact` by the whole path:
+#   importDir ./. { }
+#   importDir ./. { pattern = "default.nix"; exclude = [ "caps/" ]; }
 
 dir:
 {

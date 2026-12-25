@@ -1,4 +1,4 @@
-# What the T3 Code server module and t3-pair share.
+# Fleet-wide constants of the T3 Code servers.
 { tailnetHost }:
 {
   # Loopback port of the server, which Tailscale Serve and the public tunnel

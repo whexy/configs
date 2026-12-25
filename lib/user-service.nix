@@ -1,6 +1,5 @@
 # Long-running and periodic user services for both platforms: systemd user
-# units on Linux, launchd agents on Darwin. A plain function, so checks can
-# build units without evaluating a home.
+# units on Linux, launchd agents on Darwin.
 {
   lib,
   isDarwin,
@@ -21,7 +20,6 @@ let
       wants = [ ];
       # Seconds a stop may take before the service is killed.
       stopTimeout = null;
-      restartSec = 10;
       log = name;
       # { seconds; description; } runs the command periodically to
       # completion instead of keeping it alive.
@@ -55,7 +53,7 @@ let
         else
           {
             Restart = "on-failure";
-            RestartSec = s.restartSec;
+            RestartSec = 10;
           }
       );
     }
