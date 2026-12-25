@@ -5,8 +5,9 @@
 {
   # Where this repo is published. Machines fetch their own definition from
   # here when they upgrade themselves, so it is a runtime input to the
-  # configuration rather than a documentation string. Changing the repo
-  # location means changing it here.
+  # configuration rather than a documentation string. The daemon also asks
+  # GitHub about this repository. CI names it too: main.go's defaultRepo, which
+  # announcements carry, .woodpecker.yml and ci/lib.sh.
   upstreamRef = "github:whexy/dotfiles";
 
   # n8n workflow (n8n/failure-report.json) that files each switch a daemon

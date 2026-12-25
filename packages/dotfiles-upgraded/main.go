@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -24,6 +25,12 @@ import (
 	"dotfiles-upgraded/internal/report"
 	"dotfiles-upgraded/internal/state"
 	"dotfiles-upgraded/internal/switcher"
+)
+
+// What CI announces, and what a daemon follows unless told otherwise.
+const (
+	defaultRepo = "whexy/dotfiles"
+	defaultRef  = "master"
 )
 
 func main() {
@@ -47,7 +54,6 @@ type options struct {
 	mode            string
 	configuration   string
 	flakeRef        string
-	repo            string
 	ref             string
 	stateDir        string
 	pollInterval    time.Duration
@@ -66,9 +72,8 @@ func run() error {
 	var opt options
 	flag.StringVar(&opt.mode, "mode", "", "rebuild mode: nixos, darwin or home-manager (required)")
 	flag.StringVar(&opt.configuration, "configuration", "", "flake output name to switch to, e.g. mudd or wenxuan@mars (required)")
-	flag.StringVar(&opt.flakeRef, "flake", "github:whexy/dotfiles", "flake reference to switch to")
-	flag.StringVar(&opt.repo, "repo", "whexy/dotfiles", "GitHub owner/name used for API queries")
-	flag.StringVar(&opt.ref, "ref", "master", "tracked branch")
+	flag.StringVar(&opt.flakeRef, "flake", "github:"+defaultRepo, "github:owner/name reference to switch to, whose tip and CI status are followed")
+	flag.StringVar(&opt.ref, "ref", defaultRef, "tracked branch")
 	flag.StringVar(&opt.stateDir, "state-dir", "", "directory holding state.json, status.json and the switch lock (required)")
 	flag.DurationVar(&opt.pollInterval, "poll-interval", 10*time.Minute, "base interval between ref checks")
 	flag.IntVar(&opt.maxAttempts, "max-attempts", 3, "switch attempts before a commit is ignored")
@@ -89,6 +94,10 @@ func run() error {
 	mode, err := switcher.ParseMode(opt.mode)
 	if err != nil {
 		return err
+	}
+	repo, ok := strings.CutPrefix(opt.flakeRef, "github:")
+	if !ok {
+		return fmt.Errorf("--flake must be a github:owner/name reference, not %q", opt.flakeRef)
 	}
 	if opt.configuration == "" {
 		return fmt.Errorf("--configuration is required")
@@ -125,7 +134,7 @@ func run() error {
 		hostname = opt.configuration
 	}
 
-	client := github.New(opt.repo, os.Getenv("GITHUB_TOKEN"), nil)
+	client := github.New(repo, os.Getenv("GITHUB_TOKEN"), nil)
 	sw := &switcher.Exec{
 		Mode:          mode,
 		FlakeRef:      opt.flakeRef,
@@ -159,7 +168,7 @@ func run() error {
 	defer stop()
 
 	if opt.notifyURL != "" {
-		sub := announce.NewSubscriber(opt.notifyURL, verifier, opt.repo, opt.ref, log)
+		sub := announce.NewSubscriber(opt.notifyURL, verifier, repo, opt.ref, log)
 		eng.Notifier = sub
 		go sub.Run(ctx)
 	}
@@ -167,7 +176,7 @@ func run() error {
 	log.Info("starting",
 		"mode", string(mode),
 		"configuration", opt.configuration,
-		"repo", opt.repo,
+		"repo", repo,
 		"ref", opt.ref,
 		"pollInterval", opt.pollInterval.String(),
 		"authenticated", os.Getenv("GITHUB_TOKEN") != "",
@@ -187,8 +196,6 @@ func run() error {
 func runAnnounce() error {
 	fs := flag.NewFlagSet("announce", flag.ExitOnError)
 	url := fs.String("url", "", "ntfy topic URL to publish to (required)")
-	repo := fs.String("repo", "whexy/dotfiles", "GitHub owner/name the commit belongs to")
-	ref := fs.String("ref", "master", "branch the commit is the tip of")
 	sha := fs.String("sha", "", "commit that passed CI (required)")
 	narHash := fs.String("nar-hash", "", "NAR hash of the commit's source tree, which hosts pin their fetch to (required)")
 	seq := fs.Int64("seq", 0, "CI pipeline number, which orders announcements (required)")
@@ -219,8 +226,8 @@ func runAnnounce() error {
 	}
 
 	message, err := announce.Sign(key, announce.Announcement{
-		Repo:    *repo,
-		Ref:     *ref,
+		Repo:    defaultRepo,
+		Ref:     defaultRef,
 		Sha:     *sha,
 		NarHash: *narHash,
 		Seq:     *seq,

@@ -59,7 +59,7 @@ type Subscriber struct {
 	Verifier Verifier
 	Repo     string
 	Ref      string
-	// Grace is how long the stream may stay down before Healthy turns false,
+	// Grace is how long the stream may carry nothing before Healthy turns false,
 	// so a relay restart does not send the whole fleet to GitHub.
 	Grace time.Duration
 	HTTP  *http.Client
@@ -70,7 +70,7 @@ type Subscriber struct {
 	delivered int64
 	connected bool
 	healthy   bool
-	downSince time.Time
+	lastAlive time.Time
 	lastEvent *time.Time
 	wake      chan struct{}
 }
@@ -116,7 +116,7 @@ func (s *Subscriber) Take() (Announcement, bool) {
 	return a, true
 }
 
-// Healthy reports whether the stream is up, or was down for less than Grace.
+// Healthy reports whether the stream has carried something within Grace.
 func (s *Subscriber) Healthy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -191,6 +191,9 @@ func (s *Subscriber) stream(ctx context.Context) (opened bool, err error) {
 			continue
 		}
 		s.touch()
+		if ev.Event == "keepalive" {
+			s.alive()
+		}
 		if ev.Event != "message" {
 			continue
 		}
@@ -203,6 +206,7 @@ func (s *Subscriber) stream(ctx context.Context) (opened bool, err error) {
 			s.Log.Warn("announcement for another branch", "repo", a.Repo, "ref", a.Ref)
 			continue
 		}
+		s.alive()
 		s.offer(a)
 	}
 	if err := scanner.Err(); err != nil {
@@ -231,23 +235,25 @@ func (s *Subscriber) touch() {
 
 func (s *Subscriber) setConnected(up bool) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if up {
-		s.connected, s.healthy = true, true
-		return
-	}
-	if s.connected {
-		s.downSince = time.Now()
-	}
-	s.connected = false
+	s.connected = up
+	s.mu.Unlock()
 }
 
-// checkGrace turns the subscription unhealthy once it has been down longer
-// than Grace, and wakes the engine so it resumes polling GitHub at once.
+// alive records that the stream works: it carried an announcement, or stayed up
+// long enough for a keepalive. Being accepted proves neither, since a broken
+// proxy can answer 200 and drop every stream.
+func (s *Subscriber) alive() {
+	s.mu.Lock()
+	s.healthy, s.lastAlive = true, time.Now()
+	s.mu.Unlock()
+}
+
+// checkGrace turns the subscription unhealthy once it has carried nothing for
+// longer than Grace, and wakes the engine so it resumes polling GitHub at once.
 func (s *Subscriber) checkGrace() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.connected || !s.healthy || time.Since(s.downSince) < s.Grace {
+	if s.connected || !s.healthy || time.Since(s.lastAlive) < s.Grace {
 		return
 	}
 	s.healthy = false

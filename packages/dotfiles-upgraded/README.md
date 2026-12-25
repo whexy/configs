@@ -65,9 +65,10 @@ announced, and the two paths cannot disagree: the newest announcement is never
 older than a commit the GitHub path switched to.
 
 While the stream is up, GitHub is only the fallback for a lost announcement and
-is asked every `--notified-poll-interval` (6h). Once the stream has been down
-for 5 minutes (a relay restart stays under that), the daemon is woken and polls
-every `--poll-interval` until the stream returns. Hosts off the tailnet turn
+is asked every `--notified-poll-interval` (6h). Once the stream has carried
+nothing for 5 minutes (a relay restart stays under that), the daemon is woken
+and polls every `--poll-interval` until an announcement or a keepalive arrives
+again. Hosts off the tailnet turn
 announcements off and poll as before.
 
 ## Cycle
@@ -181,7 +182,8 @@ branch, and `phaseSince` when it started:
 | `switch-failed` | every rebuild attempt failed                             |
 
 The last three ignore the tip, so the host stays where it is until a newer
-commit lands. The reason is persisted with the ignore set, so a restarted
+commit lands. CI's announcement of a rerun that passed also lifts `ci-failed`
+and `ci-timed-out`. The reason is persisted with the ignore set, so a restarted
 daemon still reports it.
 
 `notify` is present when the daemon subscribes to announcements. `lastEventAt` is the last line
@@ -262,8 +264,7 @@ match, reports wait in `state.json`.
 | `--mode`                       | required                | `nixos`, `darwin`, or `home-manager`                         |
 | `--configuration`              | required                | flake output name, e.g. `mudd` or `wenxuan@mars`             |
 | `--state-dir`                  | required                | directory for the files above                                |
-| `--flake`                      | `github:whexy/dotfiles` | flake reference to switch to                                 |
-| `--repo`                       | `whexy/dotfiles`        | GitHub owner/name for API queries                            |
+| `--flake`                      | `github:whexy/dotfiles` | GitHub repository to follow and switch to                    |
 | `--ref`                        | `master`                | tracked branch                                               |
 | `--poll-interval`              | `10m`                   | base interval between ref checks                             |
 | `--max-attempts`               | `3`                     | switch attempts before a commit is ignored                   |

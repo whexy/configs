@@ -181,12 +181,16 @@ func (e *Engine) wait(ctx context.Context, d time.Duration) bool {
 // sleep waits for d in steps of statusRefresh, refreshing status.json after
 // each. It returns false once ctx has ended.
 func (e *Engine) sleep(ctx context.Context, d time.Duration) bool {
+	// The steps still ahead when the host is suspended must not all be waited
+	// out after it wakes, so what is left is also measured by the wall clock.
+	// Round strips the monotonic reading, which stops during a suspend.
+	deadline := e.Clock.Now().Round(0).Add(d)
 	for d > 0 {
 		chunk := min(d, statusRefresh)
 		if !e.Clock.Sleep(ctx, chunk) {
 			return false
 		}
-		d -= chunk
+		d = min(d-chunk, deadline.Sub(e.Clock.Now().Round(0)))
 		if d > 0 {
 			e.refreshStatus()
 		}
@@ -225,20 +229,7 @@ func (e *Engine) cycle(ctx context.Context) time.Duration {
 
 	head, err := e.Refs.Head(ctx, e.Config.Ref, e.st.ETag)
 	if err != nil {
-		e.setPhase(state.PhaseCheckFailed)
-		var rl *github.RateLimitError
-		if errors.As(err, &rl) {
-			e.recordFailure(fmt.Sprintf("rate limited: %v", err))
-			wait := rl.RetryAfter
-			if wait <= 0 {
-				wait = rateLimitFallback
-			}
-			e.Log.Warn("backing off after rate limit", "status", rl.StatusCode, "wait", wait.String())
-			return wait
-		}
-		e.recordFailure(fmt.Sprintf("ref lookup failed: %v", err))
-		e.Log.Warn("ref lookup failed", "error", err)
-		return e.nextInterval()
+		return e.checkFailed("ref lookup", err)
 	}
 
 	if head.PollInterval > 0 {
@@ -286,19 +277,7 @@ func (e *Engine) cycle(ctx context.Context) time.Duration {
 	if e.Config.RequireCIPass {
 		ciState, err := e.Refs.CombinedStatus(ctx, sha)
 		if err != nil {
-			e.setPhase(state.PhaseCheckFailed)
-			var rl *github.RateLimitError
-			if errors.As(err, &rl) {
-				e.recordFailure(fmt.Sprintf("rate limited: %v", err))
-				wait := rl.RetryAfter
-				if wait <= 0 {
-					wait = rateLimitFallback
-				}
-				return wait
-			}
-			e.recordFailure(fmt.Sprintf("ci status failed: %v", err))
-			e.Log.Warn("ci status lookup failed", "sha", sha, "error", err)
-			return e.nextInterval()
+			return e.checkFailed("ci status", err)
 		}
 
 		switch ciState {
@@ -321,6 +300,25 @@ func (e *Engine) cycle(ctx context.Context) time.Duration {
 	}
 
 	e.attemptSwitch(ctx, sha, "")
+	return e.nextInterval()
+}
+
+// checkFailed records that GitHub could not answer what was asked and returns
+// how long to wait before asking again.
+func (e *Engine) checkFailed(what string, err error) time.Duration {
+	e.setPhase(state.PhaseCheckFailed)
+	var rl *github.RateLimitError
+	if errors.As(err, &rl) {
+		e.recordFailure(fmt.Sprintf("rate limited: %v", err))
+		wait := rl.RetryAfter
+		if wait <= 0 {
+			wait = rateLimitFallback
+		}
+		e.Log.Warn("backing off after rate limit", "status", rl.StatusCode, "wait", wait.String())
+		return wait
+	}
+	e.recordFailure(fmt.Sprintf("%s failed: %v", what, err))
+	e.Log.Warn(what+" failed", "error", err)
 	return e.nextInterval()
 }
 
@@ -351,6 +349,12 @@ func (e *Engine) applyAnnouncement(ctx context.Context, a announce.Announcement)
 		// The stored ETag names an older tip; a 304 against it would now be
 		// read as this commit.
 		e.st.ETag = ""
+	}
+	// CI announces only what passed, so a rerun's announcement overrules a
+	// failure or timeout GitHub showed earlier. A failed switch still stands.
+	switch e.st.IgnoreReasons[a.Sha] {
+	case state.PhaseCIFailed, state.PhaseCITimedOut:
+		e.st.Unignore(a.Sha)
 	}
 	e.persist()
 

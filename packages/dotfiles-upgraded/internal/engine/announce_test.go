@@ -148,6 +148,23 @@ func TestAnnouncedIgnoredShaStaysIgnored(t *testing.T) {
 	}
 }
 
+// CI announces a commit only once its push pipeline passed, so a rerun that is
+// announced overrules the failure or timeout GitHub showed before.
+func TestAnnouncementOverrulesCIVerdict(t *testing.T) {
+	for _, reason := range []state.Phase{state.PhaseCIFailed, state.PhaseCITimedOut} {
+		st := state.State{LastSuccessSha: shaA, LastSeenSha: shaB, AnnouncedSeq: 12}
+		st.Ignore(shaB, reason)
+		e, sw, store, notifier, _ := announcedEngine(t, shaB, st)
+		notifier.pending = []announce.Announcement{{Repo: "whexy/dotfiles", Ref: "master", Sha: shaB, Seq: 13}}
+
+		e.RunOnce(context.Background())
+
+		if len(sw.shas) != 1 || store.st.LastSuccessSha != shaB || e.phase != state.PhaseUpToDate {
+			t.Errorf("%s: switches = %v, phase = %s; want a switch to the announced commit", reason, sw.shas, e.phase)
+		}
+	}
+}
+
 func TestUnhealthyStreamPollsGitHub(t *testing.T) {
 	e, sw, _, notifier, calls := announcedEngine(t, shaB, state.State{LastSuccessSha: shaA, LastSeenSha: shaA})
 	notifier.healthy = false
@@ -201,6 +218,36 @@ func (c *steppingClock) Now() time.Time { return c.now }
 func (c *steppingClock) Sleep(ctx context.Context, d time.Duration) bool {
 	c.now = c.now.Add(d)
 	return ctx.Err() == nil
+}
+
+// suspendingClock is a host that is suspended for 8 hours during its first
+// Sleep, which ends soon after it wakes.
+type suspendingClock struct {
+	now   time.Time
+	awake time.Duration
+}
+
+func (c *suspendingClock) Now() time.Time { return c.now }
+func (c *suspendingClock) Sleep(_ context.Context, d time.Duration) bool {
+	if c.awake == 0 {
+		c.now = c.now.Add(8 * time.Hour)
+	}
+	c.now = c.now.Add(d)
+	c.awake += d
+	return true
+}
+
+func TestWaitEndsAfterSuspend(t *testing.T) {
+	e, _, _, _, _ := announcedEngine(t, shaA, state.State{})
+	clock := &suspendingClock{now: time.Unix(1000, 0)}
+	e.Clock = clock
+
+	if !e.sleep(context.Background(), 6*time.Hour) {
+		t.Fatal("sleep reported the context ending")
+	}
+	if clock.awake > statusRefresh {
+		t.Fatalf("the wait went on for %s awake after its deadline passed", clock.awake)
+	}
 }
 
 type statusStore struct {

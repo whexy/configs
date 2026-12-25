@@ -228,15 +228,21 @@ func (e *Exec) Switch(ctx context.Context, sha, narHash string) error {
 // failure leaves a readable trace in the journal. The reader is always drained
 // to EOF: a child blocked on a full pipe could never be reaped.
 func (e *Exec) stream(r io.Reader, stream string, output *tail) {
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		e.Log.Info("switch output", "stream", stream, "line", scanner.Text())
-		output.add(scanner.Text())
-	}
-	if err := scanner.Err(); err != nil {
-		e.Log.Warn("switch output truncated", "stream", stream, "error", err)
-		io.Copy(io.Discard, r)
+	reader := bufio.NewReaderSize(r, maxLogLine)
+	for {
+		raw, more, err := reader.ReadLine()
+		if err != nil {
+			if err != io.EOF {
+				e.Log.Warn("switch output truncated", "stream", stream, "error", err)
+			}
+			return
+		}
+		line := string(raw)
+		e.Log.Info("switch output", "stream", stream, "line", line)
+		output.add(line)
+		for more && err == nil {
+			_, more, err = reader.ReadLine()
+		}
 	}
 }
 
@@ -254,6 +260,8 @@ func (e *OutputError) Unwrap() error { return e.Err }
 func (e *OutputError) RebuildOutput() []string { return e.Output }
 
 const (
+	// maxLogLine is where a line of rebuild output is cut off in the log.
+	maxLogLine = 1 << 20
 	// Nix prints a failed build's log tail and the error itself last, so the
 	// end of the output is enough to diagnose a failure.
 	tailLines = 40

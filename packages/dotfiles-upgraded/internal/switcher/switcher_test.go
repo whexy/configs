@@ -63,6 +63,7 @@ func TestRebuildFixture(t *testing.T) {
 		for i := 0; i < 100; i++ {
 			fmt.Fprintf(os.Stderr, "build-%d\n", i)
 		}
+		fmt.Fprintln(os.Stderr, strings.Repeat("x", maxLogLine+1))
 		fmt.Fprintln(os.Stderr, "error: builder failed")
 		os.Exit(1)
 	}
@@ -178,7 +179,7 @@ func TestFailureCarriesOutputTail(t *testing.T) {
 		t.Fatalf("err = %v, want OutputError", err)
 	}
 	lines := failed.RebuildOutput()
-	if len(lines) != tailLines || lines[len(lines)-1] != "error: builder failed" || lines[0] != fmt.Sprintf("build-%d", 101-tailLines) {
+	if len(lines) != tailLines || lines[len(lines)-1] != "error: builder failed" || lines[0] != fmt.Sprintf("build-%d", 102-tailLines) {
 		t.Fatalf("tail = %q", lines)
 	}
 }

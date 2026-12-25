@@ -1,12 +1,14 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,5 +66,28 @@ func TestBotRolloutRequiresSuccessfulPush(t *testing.T) {
 				t.Fatal("same bot commit was not adopted")
 			}
 		})
+	}
+}
+
+// A backoff the journal does not mention reads as a daemon that stopped.
+func TestRateLimitIsLogged(t *testing.T) {
+	for _, limited := range []string{"/repos/whexy/dotfiles/commits/master", "/repos/whexy/dotfiles/commits/" + shaA + "/status"} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == limited {
+				w.Header().Set("Retry-After", "600")
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			fmt.Fprint(w, shaA)
+		}))
+		refs := github.New("whexy/dotfiles", "", server.Client())
+		refs.BaseURL = server.URL
+		var log bytes.Buffer
+		e := New(Config{Ref: "master", RequireCIPass: true, PollInterval: time.Minute, MaxAttempts: 1}, refs, &rolloutSwitch{}, &rolloutStore{}, rolloutClock{}, slog.New(slog.NewTextHandler(&log, nil)))
+		wait := e.RunOnce(context.Background())
+		server.Close()
+		if wait != 10*time.Minute || !strings.Contains(log.String(), "backing off after rate limit") {
+			t.Errorf("%s: wait = %s, log = %q; want a logged 10m backoff", limited, wait, log.String())
+		}
 	}
 }

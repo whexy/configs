@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -99,6 +100,12 @@ func (s *State) Ignore(sha string, reason Phase) {
 		}
 		s.IgnoredShas = s.IgnoredShas[dropped:]
 	}
+}
+
+// Unignore makes sha a candidate again.
+func (s *State) Unignore(sha string) {
+	s.IgnoredShas = slices.DeleteFunc(s.IgnoredShas, func(ignored string) bool { return ignored == sha })
+	delete(s.IgnoreReasons, sha)
 }
 
 // ClearIgnored forgets every ignored SHA.

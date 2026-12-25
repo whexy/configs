@@ -264,6 +264,33 @@ func TestSubscriber(t *testing.T) {
 	waitFor(t, "disconnect", func() bool { return !sub.Status().Connected })
 }
 
+// A proxy that accepts every subscription and drops it, or a relay whose every
+// line is too long to read, delivers nothing: the host must go back to GitHub.
+func TestDroppedStreamsTurnUnhealthy(t *testing.T) {
+	for name, body := range map[string]string{
+		"empty":     "",
+		"long line": `{"event":"open"}` + "\n" + strings.Repeat("x", maxLine+1),
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			io.WriteString(w, body)
+		}))
+		sub := NewSubscriber(server.URL, verifier(testKey(t, 1)), "whexy/dotfiles", "master",
+			slog.New(slog.NewTextHandler(io.Discard, nil)))
+		sub.healthy, sub.lastAlive = true, time.Now().Add(-time.Hour)
+
+		if opened, _ := sub.stream(context.Background()); !opened {
+			t.Errorf("%s: the stream did not open", name)
+		}
+		sub.setConnected(false)
+		sub.checkGrace()
+		server.Close()
+
+		if sub.Healthy() {
+			t.Errorf("%s: a stream that carries nothing counts as healthy", name)
+		}
+	}
+}
+
 func TestPublish(t *testing.T) {
 	var gotAuth, gotBody string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
