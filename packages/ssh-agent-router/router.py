@@ -1,8 +1,6 @@
-#!/usr/bin/env python3
 """Newest-live SSH agent routing for persistent terminal sessions."""
 
 import argparse
-import errno
 import fcntl
 import json
 import os
@@ -59,7 +57,7 @@ def register(state, proxy, upstream=None):
     with lock_file(state / "registry.lock") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if upstream is not None:
-            # The legacy shared symlink must never become an upstream to itself.
+            # The proxy must never become an upstream to itself.
             if Path(upstream) == proxy or Path(upstream).resolve() == proxy:
                 raise ValueError("Cannot register the proxy as an upstream")
             identity = socket_identity(upstream)
@@ -120,8 +118,8 @@ def connect_upstream(state):
                 upstream.close()
                 # Only definitive disappearance is evicted. Busy or denied agents
                 # must not silently send authorization to another laptop.
-                if error.errno in (errno.ENOENT, errno.ECONNREFUSED, errno.ENOTDIR) or isinstance(
-                    error, FileNotFoundError
+                if isinstance(
+                    error, (FileNotFoundError, ConnectionRefusedError, NotADirectoryError)
                 ):
                     agents.remove(agent)
                     write_agents(state, agents)
@@ -176,16 +174,12 @@ def serve(state, proxy, lock_fd):
             threading.Thread(target=handle_client, args=(client, state), daemon=True).start()
 
 
-def in_multiplexer():
-    return bool(os.environ.get("TMUX") or os.environ.get("ZELLIJ"))
-
-
 def shell_socket():
     state, proxy = locations()
     current = os.environ.get("SSH_AUTH_SOCK", "")
     if not os.environ.get("SSH_CONNECTION"):
         return current
-    if in_multiplexer():
+    if os.environ.get("TMUX") or os.environ.get("ZELLIJ"):
         register(state, proxy)
         return str(proxy)
     if current and Path(current) != proxy:

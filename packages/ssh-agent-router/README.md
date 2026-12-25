@@ -43,18 +43,14 @@ not by scanning other sockets on the host.
 ## Activation and existing sessions
 
 Rebuild the host/Home Manager configuration, then establish a fresh SSH login.
-The first registration starts the detached daemon and replaces the old shared
-symlink with the real proxy socket. Already-running panes using that shared path
-continue to work without an environment change. Do not source an old, pre-rebuild
-shell configuration that still replaces the path with `ln -sf`.
+The first registration starts the detached daemon.
 
 For a pane that has a raw or missing socket, restart its shell after activation
 (or explicitly set `SSH_AUTH_SOCK` to `$HOME/.ssh/ssh-agent.sock`). The automatic
 pane setup requires `SSH_CONNECTION` inherited from an SSH login; local desktop
 multiplexer sessions are left alone. Existing SSH connections from before
 activation must run `ssh-agent-router register /original/forwarded/socket` or
-reconnect to become registered. The old shared symlink cannot recover every
-connection's original socket.
+reconnect to become registered.
 
 The feature is controlled by `dotfiles.ssh.agentRouter.enable`, which defaults
 to `dotfiles.ssh.enable`. Shell integration supports the managed Zsh and Nushell.
@@ -71,9 +67,3 @@ already-routed socket skip the router. State, the PID-bearing daemon lock, and
 diagnostics live under `~/.ssh/agent-router/`. The proxy is user-only and does
 not cross the existing same-Unix-user trust boundary. It routes live sockets,
 not agent keys.
-
-## Verification
-
-```sh
-nix build .#ssh-agent-router --no-link
-```
