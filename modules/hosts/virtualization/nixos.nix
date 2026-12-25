@@ -17,20 +17,21 @@ in
       virtualisation = {
         docker = {
           enable = true;
-          enableOnBoot = !cfg.docker.onDemand;
+          enableOnBoot = false;
           autoPrune = {
-            enable = cfg.docker.autoPrune;
+            enable = true;
             flags = lib.optionals (cfg.docker.pruneImagesAfter != null) [
               "--all"
               "--filter=until=${cfg.docker.pruneImagesAfter}"
             ];
           };
-          # Update 2026-01-08: enabling gVisor runtime (company contract needs it)
-          extraPackages = lib.optional cfg.docker.gvisor pkgs.gvisor;
+          extraPackages = [ pkgs.gvisor ];
           daemon.settings = lib.mkMerge [
-            (lib.mkIf cfg.docker.gvisor {
+            {
+              # A company contract requires the gVisor runtime.
               runtimes.runsc.path = "${pkgs.gvisor}/bin/runsc";
-            })
+              hosts = [ "unix://${dockerDirectSocket}" ];
+            }
             (lib.mkIf (cfg.docker.buildCacheLimit != null) {
               # Docker drops all of its defaults once one is set, and sizes the
               # allowance for cache mounts, such as cargo's, from the reserved
@@ -54,11 +55,17 @@ in
             })
           ];
         };
+      };
 
-        containers = {
-          enable = true;
-          registries.settings.unqualified-search-registries = [ "docker.io" ];
-        };
+      # beszel-agent polls Docker from boot on, which through docker.sock
+      # would start it.
+      services.beszel.agent.environment.DOCKER_HOST = "unix://${dockerDirectSocket}";
+
+      # Requiring docker.service would start Docker for every weekly prune,
+      # along with each container that has a restart policy.
+      systemd.services.docker-prune = {
+        requires = lib.mkForce [ ];
+        serviceConfig.ExecCondition = "${config.systemd.package}/bin/systemctl is-active --quiet docker.service";
       };
     })
 
@@ -74,31 +81,19 @@ in
       };
     })
 
-    (lib.mkIf (cfg.docker.enable && cfg.docker.onDemand) {
-      virtualisation.docker.daemon.settings.hosts = [ "unix://${dockerDirectSocket}" ];
-
-      # beszel-agent polls Docker from boot on, which through docker.sock
-      # would start it.
-      services.beszel.agent.environment.DOCKER_HOST = "unix://${dockerDirectSocket}";
-
-      # Requiring docker.service would start Docker for every weekly prune,
-      # along with each container that has a restart policy.
-      systemd.services.docker-prune = {
-        requires = lib.mkForce [ ];
-        serviceConfig.ExecCondition = "${config.systemd.package}/bin/systemctl is-active --quiet docker.service";
+    (lib.mkIf cfg.podman.enable {
+      virtualisation = {
+        podman.enable = true;
+        containers.registries.settings.unqualified-search-registries = [ "docker.io" ];
       };
     })
-
-    (lib.mkIf cfg.podman.enable { virtualisation.podman.enable = true; })
 
     (lib.mkIf cfg.incus.enable {
       virtualisation.incus = {
         enable = true;
-        socketActivation = cfg.incus.onDemand;
+        socketActivation = true;
       };
-    })
 
-    (lib.mkIf (cfg.incus.enable && cfg.incus.onDemand) {
       # socketActivation drops incus-startup from boot as well. Its
       # `incusd activateifneeded` starts the daemon only for autostarting
       # instances, a network listener or scheduled snapshots, and its stop

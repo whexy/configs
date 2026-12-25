@@ -3,10 +3,7 @@
   dotfiles = {
     autoUpgrade.enable = true;
     power.alwaysOn.enable = true;
-    ssh.server = {
-      enable = true;
-      hardened = true;
-    };
+    ssh.server.enable = true;
     t3code.testflightRunner.enable = true;
     network = {
       # Ethernet (en0) gives sheridan a public campus address; en1 is Wi-Fi.

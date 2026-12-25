@@ -3,9 +3,13 @@
 {
   options.dotfiles.virtualization = {
     docker = {
-      enable = lib.mkEnableOption "Docker";
-
-      gvisor = lib.mkEnableOption "the gVisor (runsc) container runtime";
+      enable = lib.mkEnableOption ''
+        Docker with the gVisor (runsc) runtime. dockerd starts on first use of
+        its socket instead of at boot, so containers with a restart policy
+        come up only once Docker starts. A weekly `docker system prune`
+        removes stopped containers, unused networks, dangling images and
+        dangling build cache; tagged images and volumes are kept, unless
+        `pruneImagesAfter` is set'';
 
       buildCacheLimit = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
@@ -17,15 +21,6 @@
           Docker's default, a share of the disk.
         '';
       };
-
-      onDemand = lib.mkEnableOption ''
-        starting dockerd on first use of its socket instead of at boot.
-        Containers with a restart policy come up only once Docker starts'';
-
-      autoPrune = lib.mkEnableOption ''
-        a weekly `docker system prune` of stopped containers, unused
-        networks, dangling images and dangling build cache; tagged images
-        and volumes are kept, unless `pruneImagesAfter` is set'';
 
       pruneImagesAfter = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
@@ -73,12 +68,8 @@
 
     podman.enable = lib.mkEnableOption "Podman";
 
-    incus = {
-      enable = lib.mkEnableOption "Incus system containers and VMs";
-
-      onDemand = lib.mkEnableOption ''
-        starting incusd on first use of its socket instead of at boot.
-        Instances that autostart still bring it up at boot'';
-    };
+    incus.enable = lib.mkEnableOption ''
+      Incus system containers and VMs. incusd starts on first use of its
+      socket instead of at boot, unless an instance autostarts'';
   };
 }

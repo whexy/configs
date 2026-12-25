@@ -37,29 +37,20 @@ in
     security.passwordlessSudo.enable = lib.mkDefault true;
     network.networkmanager.enable = lib.mkDefault true;
     # On Darwin the gui cap publishes the Rex app's server.
-    terminal.rex.tailnet.enable = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) (lib.mkDefault true);
+    terminal.rex.tailnet.enable = lib.mkIf (!isDarwin) (lib.mkDefault true);
     # Keeps user services such as the T3 Code server up on headless hosts.
     user.linger = lib.mkDefault true;
-    ssh.server = {
-      enable = lib.mkDefault true;
-      hardened = lib.mkDefault true;
-    };
+    ssh.server.enable = lib.mkDefault true;
     # Agents drive Firefox headlessly. The home browser group follows this;
     # on Darwin the browser comes from a Homebrew cask.
     browser.firefox.automation.enable = lib.mkDefault true;
     virtualization = {
       docker = {
         enable = lib.mkDefault true;
-        gvisor = lib.mkDefault true;
-        onDemand = lib.mkDefault true;
-        autoPrune = lib.mkDefault true;
         buildCacheLimit = lib.mkDefault "50GB";
       };
       podman.enable = lib.mkDefault true;
-      incus = {
-        enable = lib.mkDefault true;
-        onDemand = lib.mkDefault true;
-      };
+      incus.enable = lib.mkDefault true;
     };
   };
 }

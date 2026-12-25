@@ -33,12 +33,11 @@ in
           PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519,rsa-sha2-512,rsa-sha2-256";
           RequiredRSASize = 3072;
         }
-        (lib.mkIf cfg.hardened {
+        {
           PermitRootLogin = "no";
           PasswordAuthentication = false;
           KbdInteractiveAuthentication = false;
-          X11Forwarding = false;
-        })
+        }
       ];
     };
   };
