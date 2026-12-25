@@ -5,8 +5,4 @@
     suffix = " — Mozilla Firefox";
     icon = "󰈹";
   }
-  {
-    suffix = " - fish";
-    icon = "";
-  }
 ]

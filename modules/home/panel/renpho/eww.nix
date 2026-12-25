@@ -1,7 +1,8 @@
 # Renpho weight widget for Eww (Linux).
 #
 # One Eww poll runs the shared ./weight.nix script; the 300s tick reads its
-# cache until the server's next check time.
+# cache until the server's next check time. Eww drops the output of a command
+# that fails, and the script fails to mark its weight as stale.
 {
   config,
   lib,
@@ -23,7 +24,7 @@ in
       defs = ''
         (defpoll RENPHO :interval "300s"
           :initial ""
-          "${weightScript}")
+          "${weightScript} || true")
 
         (defwidget renpho []
           (box :class "pill renpho"

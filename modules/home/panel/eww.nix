@@ -177,6 +177,7 @@ let
       :geometry (geometry :x "0%" :y "0%" :width "100%" :height "30px" :anchor "bottom center")
       :stacking "fg"
       :exclusive true
+      :namespace "eww-bar"
       (bar-layout))
   '';
 
@@ -205,7 +206,9 @@ let
       font-size: 12px;
     }
 
-    #bar {
+    // Eww puts the window's name as a class on both the window and its root
+    // box. Styling both would stack the translucent background.
+    box.bar {
       background-color: rgba(20, 18, 24, 0.92);
       color: $on-surface;
       padding: 0 4px;

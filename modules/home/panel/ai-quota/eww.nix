@@ -29,10 +29,11 @@ let
 
   enabled = cfg.renderer == "eww" && cfg.aiQuota.enable;
 
+  # Eww keeps the last value when the script fails, and logs why.
   quotaScript = pkgs.writeShellScript "eww-ai-quota" ''
-    raw="$(${curl} -fsS --max-time 10 ${lib.escapeShellArg apiUrl} 2>/dev/null)" || exit 0
+    raw="$(${curl} -fsS --max-time 10 ${lib.escapeShellArg apiUrl})" || exit 1
     ${lib.concatMapStringsSep "\n" (p: ''
-      ${p.variable}="$(printf '%s\n' "$raw" | ${jq} -c -f ${summaryFilter} --arg provider ${p.name} --arg accent ${p.accent.name} 2>/dev/null)" || exit 0
+      ${p.variable}="$(printf '%s\n' "$raw" | ${jq} -c -f ${summaryFilter} --arg provider ${p.name} --arg accent ${p.accent.name})" || exit 1
     '') providers}
     ${jq} -cn \
       ${
