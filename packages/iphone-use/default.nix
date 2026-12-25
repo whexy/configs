@@ -37,20 +37,19 @@ pkgs.stdenv.mkDerivation (finalAttrs: {
     cp -R ${finalAttrs.passthru.agentSkills}/share/skills $out/share/skills
     install -m644 plugin.json $out/share/iphone-use/plugin.json
 
-    # The setup worker copies these four files into its state directory and
-    # runs `npm ci` there, so node_modules must not come from the store.
+    # The server copies these files into its state directory and runs `npm ci`
+    # there, so node_modules must not come from the store.
     for file in package.json package-lock.json forward.mjs screen-stream.mjs; do
       install -m644 tooling/$file $out/share/iphone-use/tooling/$file
     done
 
     # The server shells out to Xcode, Node and git; keep the system paths so
-    # xcrun and xcodebuild resolve through xcode-select. Analytics stays off
-    # unless a user opts in.
+    # xcrun and xcodebuild resolve through xcode-select. Analytics is
+    # always off.
     makeWrapper ${pkgs.python3}/bin/python3 $out/bin/iphone-use-mcp \
       --add-flags ${placeholder "out"}/share/iphone-use/server/iphone_use.py \
       --prefix PATH : ${
         lib.makeBinPath [
-          pkgs.python3
           pkgs.nodejs_24
           pkgs.git
         ]
