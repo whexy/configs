@@ -31,8 +31,9 @@ bash packages/dotfiles-upgraded/darwin-launcher/build.sh \
 ```
 
 The output directory must not exist yet, and the identity must not be `-`: an
-ad-hoc signature keeps no grant across rebuilds. Never link the app out of a
-user-writable checkout.
+ad-hoc signature keeps no grant across rebuilds. Install it as in step 7 of
+[SKILL.md](SKILL.md), from `/tmp/dotfiles-updater-production` instead of `/tmp`.
+Never link the app out of a user-writable checkout.
 
 `scp -rp` can drop the launcher's executable bit, hence the explicit
 `chmod 755` in the install. If launchd already failed to start a
@@ -48,8 +49,7 @@ the Nix-managed parts. A manual step comes back only when:
 - **Replacing the launcher.** Stop the daemon, replace the app, start it. Do
   not swap the binary under a live job.
 - **Rotating the signing certificate, or after a macOS upgrade.** Check a full
-  daemon-driven switch afterwards. The FDA probe under
-  `packages/dotfiles-upgraded/fda-probe/` covers only part of the activation.
+  daemon-driven switch afterwards.
 - **Changing the plist or turning auto-upgrade off.** An unattended switch that
   rewrites the plist can unload the job running it, so make the change with a
   switch by hand.

@@ -82,7 +82,7 @@ built from those two sets. Rekey and push with the host:
 cd secrets && agenix -r -i ~/.config/age/key.txt
 ```
 
-This must be on master before step 9. The updater follows master, and a first
+This must be on master, with CI passed, before step 9. The updater follows master, and a first
 switch from a master without this host's auto-upgrade turns the updater off
 for good, with no error.
 
@@ -126,7 +126,8 @@ path and signature. [updater.md](updater.md) says why.
    ```
 4. System Settings → Privacy & Security → Full Disk Access → **+**, add
    `/Applications/Dotfiles Updater.app` and switch it on. The copied app does
-   not bring the grant from the other Mac.
+   not bring the grant from the other Mac. Grant only the app, not Bash or Nix
+   binaries.
 
 ## 8. Mac: build the system
 

@@ -12,56 +12,17 @@ configuration. Failed and pending candidates retain the ordinary retry and
 polling behavior. Launchd's plist contains no Nix-store paths, preventing normal
 package upgrades from unloading the process performing activation.
 
-## One-time setup
+Full Disk Access is granted to this app alone, not to Nix-store Bash or Nix
+binaries. The launcher stays alive as the responsible process, so its grant
+covers everything the switch starts, across Nix Bash, `launchctl asuser` and
+`sudo` into the user's Home Manager activation. The grant belongs to the
+signature: a replacement must be signed with the same identity.
 
-1. Build with a persistent signing identity available in your login Keychain:
+Building, installing, replacing and restarting it is part of the
+`onboard-new-mac` skill (`.agents/skills/onboard-new-mac`): `SKILL.md` for a new
+Mac, `updater.md` for the app itself.
 
-   ```sh
-   security find-identity -v -p codesigning
-   bash packages/dotfiles-upgraded/darwin-launcher/build.sh \
-     /tmp/dotfiles-updater-production SIGNING_IDENTITY_HASH
-   ```
-
-2. Install the app as root (do not symlink it into a user-writable checkout):
-
-   ```sh
-   sudo ditto '/tmp/dotfiles-updater-production/Dotfiles Updater.app' \
-     '/Applications/Dotfiles Updater.app'
-   sudo chown -R root:wheel '/Applications/Dotfiles Updater.app'
-   sudo chmod -R go-w '/Applications/Dotfiles Updater.app'
-   sudo chmod 755 '/Applications/Dotfiles Updater.app/Contents/MacOS/dotfiles-updater-launcher'
-   codesign --verify --strict '/Applications/Dotfiles Updater.app'
-   ```
-
-3. Add **Dotfiles Updater.app** to Full Disk Access in System Settings and enable
-   it. This is a different identity from **Dotfiles Updater Probe**; the probe's
-   grant does not transfer. Grant access to the app, not individual Nix-store
-   Bash or Nix binaries.
-
-4. Enable `dotfiles.autoUpgrade.enable` for the host. **Publish this
-   configuration to the tracked upstream and let CI pass before starting the
-   daemon.** Otherwise it can immediately converge back to an older upstream
-   configuration which disables the service. Signing keys and the installed app
-   are local bootstrap assets, not part of the public flake or CI build.
-
-5. Build and perform one authenticated bootstrap switch:
-
-   ```sh
-   nix build .#darwinConfigurations.<name>.system --out-link /tmp/<name>-bootstrap
-   sudo /tmp/<name>-bootstrap/sw/bin/darwin-rebuild switch --flake .#<name>
-   ```
-
-   Thereafter the root LaunchDaemon polls upstream and switches without sudo
-   prompts. The initial foreground switch may still need your terminal's privacy
-   access; it is not evidence of the daemon's FDA attribution. Verify a subsequent
-   daemon-driven switch through its log.
-
-When transferring the bundle to another Mac, use `scp -rp` to preserve executable
-permissions. Still apply the explicit executable mode above after installation.
-If launchd previously failed to spawn a non-executable launcher, unload and
-bootstrap the job after fixing permissions rather than issuing `kickstart`.
-
-## Observe and recover
+## Observe
 
 ```sh
 launchctl print system/org.nixos.dotfiles-upgraded
@@ -73,28 +34,3 @@ A log entry `switched` and matching `lastSuccessSha` in status are the success
 criteria, not merely a running service. Previous failed commits remain ignored;
 a new pushed commit becomes a new candidate. An empty error alone does not
 establish that a switch succeeded.
-
-To stop the service explicitly:
-
-```sh
-sudo launchctl bootout system/org.nixos.dotfiles-upgraded
-```
-
-To start it again:
-
-```sh
-sudo launchctl bootstrap system /Library/LaunchDaemons/org.nixos.dotfiles-upgraded.plist
-```
-
-Changing the launchd plist or disabling auto-upgrade from an unattended switch
-can still unload the active job. Make those lifecycle changes through an
-interactive maintenance switch. Normal updates change only the Nix-managed
-entrypoint and daemon, not the plist or signed launcher.
-
-The native launcher intentionally stays outside Nix's changing store paths.
-Updating it requires an explicit signed replacement while the daemon is stopped.
-After changing the signing certificate or upgrading macOS, verify a full
-daemon-driven activation; the FDA probe alone does not exercise all activation
-operations. There is no unauthenticated arbitrary
-local-flake activation endpoint; routine updates follow the configured upstream
-and existing CI gate.

@@ -29,6 +29,5 @@ clang -Wall -Wextra -Werror -O2 "$source_dir/launcher.c" \
   -o "$app/Contents/MacOS/dotfiles-updater-launcher"
 /usr/bin/codesign --force --sign "$identity" --timestamp=none "$app"
 /usr/bin/codesign --verify --strict --verbose=2 "$app"
-/usr/bin/codesign -d -r- "$app" >"$out/signing-requirement.txt" 2>&1
 /usr/bin/plutil -lint "$app/Contents/Info.plist"
 printf 'Built %s\nInstall as root and grant Full Disk Access before enabling the service.\n' "$app"
