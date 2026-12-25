@@ -15,7 +15,7 @@ let
   aerospace = "${config.programs.aerospace.package}/bin/aerospace";
 in
 {
-  config = lib.mkIf (cfg.darwin.enable && cfg.darwin.windowManager == "aerospace") {
+  config = lib.mkIf cfg.darwin.enable {
     programs.aerospace = {
       enable = true;
       package = pkgs.aerospace;

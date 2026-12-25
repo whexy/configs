@@ -1,4 +1,4 @@
-# What niri, AeroSpace and Paneru bind alike.
+# What niri and AeroSpace bind alike.
 { config, pkgs }:
 {
   # The modifier chords the keyboard group's remappers (kanata on NixOS,
@@ -8,12 +8,10 @@
   hyper = {
     niri = "Ctrl+Alt+Shift+Super";
     aerospace = "cmd-alt-ctrl-shift";
-    paneru = "ctrl + alt + shift + cmd";
   };
   meh = {
     niri = "Ctrl+Alt+Super";
     aerospace = "cmd-alt-ctrl";
-    paneru = "ctrl + alt + cmd";
   };
 
   # What Hyper+T opens. Rex (macOS) takes the key over ssh-window, which

@@ -1,11 +1,7 @@
 # SketchyBar window-manager items (macOS).
 #
-# Renders one item per workspace plus a front-app item, driven by AeroSpace
-# or Paneru depending on dotfiles.wm.darwin.windowManager. Both WMs signal
-# changes through the shared `wm_state_change` event (registered via the
-# events extension point in ../default.nix): AeroSpace triggers it from
-# its own hooks, while the paneru-events launchd agent bridges
-# `paneru subscribe` into it.
+# Renders one item per workspace plus a front-app item. AeroSpace's hooks
+# (../../wm/aerospace.nix) signal changes through the `wm_state_change` event.
 {
   config,
   lib,
@@ -19,22 +15,16 @@ let
 
   sketchybar = lib.getExe pkgs.sketchybar;
   aerospace = lib.getExe pkgs.aerospace;
-  paneru = lib.getExe config.services.paneru.finalPackage;
-  jq = lib.getExe pkgs.jq;
   sshWindow = lib.getExe config.programs.ssh-window.package;
 
-  wmEnabled = config.dotfiles.wm.darwin.enable;
-  windowManager = config.dotfiles.wm.darwin.windowManager;
-  isPaneru = windowManager == "paneru";
+  enabled = cfg.renderer == "sketchybar" && config.dotfiles.wm.darwin.enable;
 
-  enabled = cfg.renderer == "sketchybar" && wmEnabled;
+  workspaces = lib.range 1 9;
 
   mkPlugin = name: pkgs.writeShellScript "sketchybar-wm-${name}";
 
   # Workspace items live inside the shared `spaces` capsule (bracket below):
   # only the active workspace gets an inset blue pill, the rest are bare text.
-  # Paneru workspaces are rendered together by paneruStatePlugin from one state
-  # snapshot below.
   # The plugin only toggles background.drawing, never background.color:
   # assigning background.color implicitly re-enables background.drawing in
   # sketchybar, which would turn every workspace's pill back on. The pill
@@ -61,12 +51,7 @@ let
     if [ "$SENDER" = "front_app_switched" ] && [ -n "''${INFO:-}" ]; then
       app="$INFO"
     else
-      ${
-        if isPaneru then
-          ''app="$(${paneru} query active --json 2>/dev/null | ${jq} -r '.focused_app_name // empty')"''
-        else
-          ''app="$(${aerospace} list-windows --focused --format '%{app-name}' 2>/dev/null | /usr/bin/head -n 1)"''
-      }
+      app="$(${aerospace} list-windows --focused --format '%{app-name}' 2>/dev/null | /usr/bin/head -n 1)"
     fi
 
     ${sketchybar} --set "$NAME" label="''${app:-Desktop}"
@@ -80,62 +65,6 @@ let
     else
       ${sketchybar} --set "$NAME" drawing=off
     fi
-  '';
-
-  # Paneru events are invalidation hints rather than durable state. Query one
-  # snapshot and update every WM item together so the bar always converges.
-  paneruStatePlugin = mkPlugin "paneru-state" ''
-    state="$(${paneru} query state --json 2>/dev/null)" || exit 0
-    ${jq} -e '.active and (.virtual_workspaces | type == "array")' >/dev/null 2>&1 <<<"$state" || exit 0
-
-    args=()
-    for workspace in {1..9}; do
-      workspace_state="$(${jq} -r --argjson n "$workspace" '
-        .active.native_workspace_id as $native
-        | first(
-            .virtual_workspaces[]
-            | select(.native_workspace_id == $native and .number == $n)
-            | "\(.active) \(.windows | length)"
-          ) // "false 0"
-      ' <<<"$state")"
-      active="''${workspace_state%% *}"
-      count="''${workspace_state#* }"
-
-      if [ "$active" = "true" ]; then
-        highlight=on
-        icon_color=${colors.fg}
-        pill=on
-      elif [ "$count" -gt 0 ] 2>/dev/null; then
-        highlight=off
-        icon_color=${colors.fg}
-        pill=off
-      else
-        highlight=off
-        icon_color=${colors.fgDim}
-        pill=off
-      fi
-      args+=(--set "space.$workspace" icon.highlight="$highlight" icon.color="$icon_color" background.drawing="$pill")
-    done
-
-    app="$(${jq} -r '.active.focused_app_name // "Desktop"' <<<"$state")"
-    args+=(--set front_app label="$app")
-    ${sketchybar} "''${args[@]}"
-  '';
-
-  # Bridges `paneru subscribe` events into the sketchybar `wm_state_change`
-  # event that workspace and front-app items subscribe to.
-  paneruEventBridge = mkPlugin "paneru-events" ''
-    while true; do
-      if ${paneru} query state --json >/dev/null 2>&1; then
-        # Reconcile state before subscribing so startup and reconnect gaps do
-        # not leave the bar waiting indefinitely for the next Paneru event.
-        ${sketchybar} --trigger wm_state_change
-        ${paneru} subscribe --json | while IFS= read -r _event; do
-          ${sketchybar} --trigger wm_state_change
-        done
-      fi
-      /bin/sleep 1
-    done
   '';
 
   workspaceItem = n: {
@@ -154,29 +83,10 @@ let
       "background.color" = colors.blue;
       "background.height" = style.capsule.height - 6;
       "background.corner_radius" = (style.capsule.height - 6) / 2;
-    }
-    // lib.optionalAttrs (!isPaneru) { script = workspacePlugin; };
-    clickScript =
-      if isPaneru then
-        "${paneru} send-cmd window virtualnum ${toString n}"
-      else
-        "${aerospace} workspace ${toString n}";
-    subscribe = lib.optional (!isPaneru) "wm_state_change";
-  };
-
-  paneruStateItem = {
-    name = "paneru_state";
-    side = "left";
-    settings = {
-      drawing = "off";
-      updates = "on";
-      update_freq = 10;
-      script = paneruStatePlugin;
+      script = workspacePlugin;
     };
-    subscribe = [
-      "wm_state_change"
-      "system_woke"
-    ];
+    clickScript = "${aerospace} workspace ${toString n}";
+    subscribe = [ "wm_state_change" ];
   };
 
   frontAppItem = {
@@ -187,9 +97,9 @@ let
       "icon.color" = colors.fgDim;
       "label.color" = colors.fgDim;
       "label.max_chars" = 40;
-    }
-    // lib.optionalAttrs (!isPaneru) { script = frontAppPlugin; };
-    subscribe = lib.optionals (!isPaneru) [
+      script = frontAppPlugin;
+    };
+    subscribe = [
       "front_app_switched"
       "wm_state_change"
     ];
@@ -214,8 +124,7 @@ let
   };
 
   wmItems =
-    (map workspaceItem (lib.range 1 9))
-    ++ lib.optional isPaneru paneruStateItem
+    (map workspaceItem workspaces)
     ++ [ frontAppItem ]
     ++ lib.optional config.programs.ssh-window.enable sshContextItem;
 
@@ -231,14 +140,10 @@ in
       brackets = [
         {
           name = "spaces";
-          members = map (n: "space.${toString n}") (lib.range 1 9);
+          members = map (n: "space.${toString n}") workspaces;
           settings = style.capsuleSettings;
         }
       ];
     };
-
-    launchd.agents.sketchybar-paneru-events = lib.mkIf isPaneru (
-      style.mkAgent "sketchybar-paneru" [ "${paneruEventBridge}" ]
-    );
   };
 }

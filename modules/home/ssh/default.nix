@@ -23,7 +23,7 @@ let
   # The WM owning the terminal-spawn keybinding owns window identity too.
   wmBackend =
     if isDarwin then
-      config.dotfiles.wm.darwin.windowManager
+      "aerospace"
     else if config.dotfiles.wm.niri.enable then
       "niri"
     else
