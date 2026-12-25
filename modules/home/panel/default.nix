@@ -172,7 +172,7 @@ in
         type = lib.types.bool;
         readOnly = true;
         default = dynamicIsland;
-        defaultText = lib.literalMD "whether the host has a Dynamic Island";
+        defaultText = lib.literalMD "whether the host's built-in display has a Dynamic Island";
         description = "Whether SketchyBar shapes its built-in display's bar and capsules after the Dynamic Island.";
       };
 
@@ -203,12 +203,11 @@ in
                 islandGap
               else
                 sketchybarReserve;
-            bottom = 0;
           };
         defaultText = lib.literalMD "the bar's height at the top while it renders";
         description = ''
-          Points a window manager leaves free for the bar at the top and
-          bottom screen edges; `builtInTop` is the top on the built-in display.
+          Points a window manager leaves free for the bar at the top screen
+          edge; `builtInTop` is the top on the built-in display.
         '';
       };
     };
