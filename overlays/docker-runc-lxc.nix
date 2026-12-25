@@ -22,13 +22,14 @@
 # The bundled runc is what dockerd executes; pkgs.runc is a different package
 # and overriding it has no effect, so the pin goes through docker's own args.
 #
-# Trade-off: these hosts stay exposed to CVE-2025-52881 and its two sibling
-# escapes. Acceptable only because they run trusted, first-party workloads.
-# Do not apply this overlay where untrusted images or `docker build` input run.
+# Trade-off: these hosts stay exposed to every runc CVE fixed after 1.3.2,
+# starting with CVE-2025-52881 and its two sibling escapes. Acceptable only
+# because they run trusted, first-party workloads. Do not apply this overlay
+# where untrusted images or `docker build` input run.
 #
 # Removal is gated on the Incus *host*, not on nixpkgs: the fix is lxc/incus#2624,
-# released in Incus 6.0.6 and 6.19. These hosts run Incus 6.0, and upgrading it
-# requires a newer kernel than we control. Newer nixpkgs only ships newer runc,
+# released in Incus 6.0.6 and 6.19. These hosts run Incus 6.0, and the
+# machine's administrator upgrades it. Newer nixpkgs only ships newer runc,
 # which keeps the breakage, so there is nothing to detect from inside Nix.
 # Drop this overlay (and its use in dotfiles.platform.incusContainer) once the
 # host is on Incus >= 6.0.6.
