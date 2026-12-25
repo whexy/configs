@@ -10,17 +10,11 @@ let
 in
 {
   config = lib.mkMerge [
-    # Export metrics
     (lib.mkIf cfg.nodeExporter.enable {
       services.prometheus.exporters.node = {
         enable = true;
         listenAddress = "127.0.0.1";
-        port = 9100;
       };
-
-      # Work around nix-darwin string comparison: the existing system user has
-      # /private/var/… but the module defaults to /var/… (a symlink on macOS).
-      users.users._prometheus-node-exporter.home = lib.mkForce "/private/var/lib/prometheus-node-exporter";
     })
 
     # The cluster scrapes the exporter over the tailnet, so it listens on the
@@ -34,8 +28,6 @@ in
     })
 
     (lib.mkIf cfg.beszel.enable {
-      age.secrets.beszel-token.file = ../../../secrets/beszel-token.age;
-
       # nix-darwin has no beszel module; run the agent as a root launchd daemon.
       launchd.daemons.beszel-agent = {
         script = ''
@@ -65,7 +57,7 @@ in
           while kill -0 "$agent" 2>/dev/null; do
             ${pkgs.coreutils}/bin/sleep 30 &
             wait $!
-            if [ "$(${pkgs.coreutils}/bin/cksum < "$token" 2>/dev/null)" != "$loaded" ]; then
+            if [ "$(${pkgs.coreutils}/bin/cksum < "$token")" != "$loaded" ]; then
               echo "beszel-token changed; restarting the agent" >&2
               kill "$agent"
               wait "$agent"
@@ -76,11 +68,7 @@ in
         '';
         serviceConfig = {
           KeepAlive.PathState.${config.age.secrets.beszel-token.path} = true;
-          EnvironmentVariables = {
-            KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBlZA5rswnKHS8M8ZMxqTxlJ8FM0Y9Pt9jrt52kGfC3m";
-            HUB_URL = "https://if.clusters.work";
-            PORT = "45876";
-          };
+          EnvironmentVariables = import ../../../lib/beszel-hub.nix;
           StandardOutPath = "/var/log/beszel-agent.log";
           StandardErrorPath = "/var/log/beszel-agent.log";
         };

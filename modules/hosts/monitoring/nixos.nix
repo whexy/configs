@@ -25,8 +25,8 @@ let
       #   Inst <name> [<installed>] (<candidate> <origin>)
       # where "-security" in the origin marks a security update.
       jq -r '
-        select(.tipSha != null and .tipSha != "" and .tipSha != .lastSuccessSha)
-        | (.lastSuccessSha // "" | if . == "" then "unknown" else .[0:7] end) as $installed
+        select(.tipSha != "" and .tipSha != .lastSuccessSha)
+        | (.lastSuccessSha | if . == "" then "unknown" else .[0:7] end) as $installed
         | (if .phase == "switch-failed" then "dotfiles-security" else "dotfiles" end) as $origin
         | "Inst dotfiles:\(.phase) [\($installed)] (\(.tipSha[0:7]) \($origin))"
       ' ${upgradeStatus}
@@ -38,13 +38,10 @@ let
   };
 in
 {
-  # Export metrics
   config = lib.mkMerge [
     (lib.mkIf cfg.nodeExporter.enable {
       services.prometheus.exporters.node = {
         enable = true;
-        listenAddress = "0.0.0.0";
-        port = 9100;
         enabledCollectors = [
           "systemd"
           "processes"
@@ -53,14 +50,9 @@ in
     })
 
     (lib.mkIf cfg.beszel.enable {
-      age.secrets.beszel-token.file = ../../../secrets/beszel-token.age;
-
       services.beszel.agent = {
         enable = true;
-        environment = {
-          KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBlZA5rswnKHS8M8ZMxqTxlJ8FM0Y9Pt9jrt52kGfC3m";
-          HUB_URL = "https://if.clusters.work";
-        };
+        environment = import ../../../lib/beszel-hub.nix;
         environmentFile = config.age.secrets.beszel-token.path;
       };
       # The agent reads TOKEN only at start, and the decrypted path stays the
