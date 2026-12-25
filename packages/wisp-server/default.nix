@@ -31,6 +31,15 @@ python.buildPythonApplication (finalAttrs: {
     python.websockets
   ];
 
+  # On Python 3.14 the server runs each thread in a subinterpreter, where
+  # psutil refuses to load, so it never listens. This keeps the processes it
+  # uses on older versions. It can go once psutil supports subinterpreters
+  # and upstream passes them sys.path, which the wrapper below extends.
+  postPatch = ''
+    substituteInPlace src/wisp/server/cli.py \
+      --replace-fail "has_subinterpreters = True" "has_subinterpreters = False"
+  '';
+
   # The project declares no entry point; upstream runs `python -m wisp.server`.
   postInstall = ''
     install -Dm755 src/wisp/server/__main__.py $out/bin/wisp-server
@@ -38,6 +47,13 @@ python.buildPythonApplication (finalAttrs: {
   '';
 
   pythonImportsCheck = [ "wisp.server" ];
+
+  __darwinAllowLocalNetworking = true;
+  checkPhase = ''
+    runHook preCheck
+    python ${./check.py} $out/bin/wisp-server
+    runHook postCheck
+  '';
 
   passthru.updater = flake.lib.updater { kind = "nix-update"; };
 
