@@ -43,16 +43,7 @@ function windowTitle(win) {
 }
 
 // One relay carries every toplevel. It connects when the first GUI app opens.
-export function attachWayland(
-  vm,
-  openWindow,
-  reportError,
-  container = document.getElementById("workspace"),
-) {
-  if (!vm.vsock || !vm.shm) {
-    throw new Error("Wayland needs vsock and guest shared memory.");
-  }
-
+export function attachWayland(vm, openWindow, reportError) {
   const listener = vm.vsock.listen(relayPort);
   const windows = new Map();
   let compositor;
@@ -162,7 +153,7 @@ export function attachWayland(
         close: () => listener.close(),
       };
       const instance = await createWland({
-        container,
+        container: document.getElementById("workspace"),
         wasm: new URL("./wland/wland.wasm", import.meta.url),
         link: createStreamLink(connections),
         buffers: guestBuffers(vm.shm),

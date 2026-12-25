@@ -18,8 +18,6 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [ pkgs.makeWrapper ];
 
-  dontBuild = true;
-
   installPhase = ''
     runHook preInstall
 

@@ -4,7 +4,6 @@ import {
   createKernel,
   decodeSnapshot,
   loadKernelModule,
-  wispBackend,
 } from "./unkernel/web.mjs";
 import { attachWayland } from "./wayland.js";
 
@@ -66,7 +65,7 @@ function bootStep(label, { pending = false, detail = "", fraction = 0 } = {}) {
 }
 
 // A step that finished while another is still pending, listed before it.
-function bootStepBeside(label, { detail = "" } = {}) {
+function bootStepBeside(label, { detail }) {
   const step = document.createElement("li");
   fillStep(step, label, { detail });
   bootSteps.insertBefore(step, pendingStep);
@@ -118,19 +117,6 @@ function reportBoot(progress, resuming) {
       }
       break;
   }
-}
-
-// A disk's stamp names where it is read from, and the launcher saved the
-// machine from the image as a file. The image's name carries its hash and the
-// restore still checks its content, so the stamp of the URL it is served at
-// stands in. It is the stamp unkernel's HTTP disk gives (`base URL SIZE
-// VALIDATOR`); should that change, the resume fails and the page boots.
-async function servedStamp(url) {
-  const response = await fetch(url, { method: "HEAD" });
-  if (!response.ok) throw new Error(`HTTP ${response.status} for the image`);
-  const { headers } = response;
-  const validator = headers.get("etag") ?? headers.get("last-modified") ?? "";
-  return `base ${url} ${headers.get("content-length")} ${validator}`;
 }
 
 // The machine the launcher booted and saved, which the kernel resumes.
@@ -206,7 +192,7 @@ function savePreferences(values) {
 const requestedCpus = Number(params.get("cpus")) || saved.cpus;
 const requestedMemory = Number(params.get("mem")) || saved.memory;
 fields.cpus.disabled = !isolated;
-fontSizeField.value = saved.fontSize ?? 14;
+if (saved.fontSize) fontSizeField.value = saved.fontSize;
 
 // ================= Tabs =================
 
@@ -295,10 +281,7 @@ function addTab(title, className, kind) {
   };
   setTitle(title);
   const entry = { pane, chip, setTitle };
-  close.addEventListener("click", (event) => {
-    event.stopPropagation();
-    entry.close?.();
-  });
+  close.addEventListener("click", () => entry.close?.());
   chip.append(tab, close);
   tabList.append(chip);
   workspace.append(pane);
@@ -311,8 +294,7 @@ function removeTab(tab) {
   if (!entry) return;
   const neighbor =
     entry.chip.nextElementSibling?.querySelector('[role="tab"]') ??
-    entry.chip.previousElementSibling?.querySelector('[role="tab"]') ??
-    consoleTab;
+    entry.chip.previousElementSibling.querySelector('[role="tab"]');
   entry.blur?.();
   entry.dispose?.();
   entry.pane.remove();
@@ -465,7 +447,7 @@ function makeTerminal(entry) {
   const term = new Terminal({
     cursorBlink: allowBlink,
     fontFamily: getComputedStyle(surface).fontFamily,
-    fontSize: fontSizeField.valueAsNumber || 14,
+    fontSize: fontSizeField.valueAsNumber || Number(fontSizeField.defaultValue),
     theme: {
       background: style.backgroundColor,
       foreground: style.color,
@@ -479,7 +461,7 @@ function makeTerminal(entry) {
 
   // Soft keyboards can insert plain text without dispatching a keydown.
   const input = surface.querySelector("textarea");
-  input?.addEventListener("beforeinput", (event) => {
+  input.addEventListener("beforeinput", (event) => {
     if (event.isComposing || event.inputType !== "insertText" || !event.data)
       return;
     event.preventDefault();
@@ -503,8 +485,6 @@ function makeTerminal(entry) {
   layout();
   return term;
 }
-
-const login = "/run/current-system/sw/bin/bash";
 
 async function openSession(vm, user, app, { select = true, attach } = {}) {
   const abort = new AbortController();
@@ -533,7 +513,7 @@ async function openSession(vm, user, app, { select = true, attach } = {}) {
     const args = app
       ? ["-lc", 'exec "$@"', "tabos", ...app.command]
       : ["-lc", 'exec "$SHELL" -l'];
-    pty ??= await vm.spawn(login, args, {
+    pty ??= await vm.spawn("/run/current-system/sw/bin/bash", args, {
       user,
       cols: term.cols,
       rows: term.rows,
@@ -570,11 +550,7 @@ async function openSession(vm, user, app, { select = true, attach } = {}) {
 }
 
 function openWindow(window) {
-  const { tab, entry } = addTab(
-    window.title || "Wayland window",
-    "wayland-pane",
-    "window",
-  );
+  const { tab, entry } = addTab(window.title, "wayland-pane", "window");
   entry.pane.append(window.element);
   const layout = () => {
     if (!entry.pane.hidden)
@@ -593,9 +569,7 @@ function openWindow(window) {
   say("");
   selectTab(tab, true);
   return {
-    setTitle: (title) => {
-      entry.setTitle(title || "Wayland window");
-    },
+    setTitle: entry.setTitle,
     remove: () => removeTab(tab),
   };
 }
@@ -605,7 +579,7 @@ function setupApps(vm, config) {
     menu.hidePopover();
     openSession(vm, config.user);
   });
-  const apps = config.apps ?? [];
+  const { apps } = config;
   const groups = [
     apps.filter((app) => !app.wayland),
     apps.filter((app) => app.wayland),
@@ -659,6 +633,17 @@ async function launchWindow(vm, config, app) {
 
 // ================= Boot =================
 
+// Runs a guest program to its end, and throws what it says if it fails.
+async function run(vm, file, user) {
+  const result = await vm.exec(file, [], {
+    user,
+    timeout: 45000,
+    signal: AbortSignal.timeout(50000),
+  });
+  if (result.exitCode !== 0)
+    throw new Error(result.stderr.trim() || `It exited ${result.exitCode}.`);
+}
+
 async function boot() {
   bootStep("Checking the browser", { pending: true });
   const support = await checkSupport();
@@ -690,7 +675,6 @@ async function boot() {
   fields.cpus.value = cpus;
   fields.memory.value = memory;
 
-  let allocatedMemory;
   let initStarted = false;
   let consoleTail = "";
   const decoder = new TextDecoder();
@@ -703,7 +687,6 @@ async function boot() {
       initStarted = true;
       bootStep("Started NixOS init");
       bootStep("Starting guest sessions", { pending: true });
-      consoleTail = "";
     } else {
       consoleTail = output.slice(-256);
     }
@@ -725,26 +708,24 @@ async function boot() {
   const options = {
     signal: bootAbort.signal,
     shm: machine.shm,
-    onProgress: (progress) => {
-      if (progress.stage === "memory") allocatedMemory = progress.mib;
-      reportBoot(progress, resumed);
-    },
+    onProgress: (progress) => reportBoot(progress, resumed),
     onOutput,
-    distro: new URL(config.image, location.href).href,
+    // The launcher saved the machine from the image as a file; the hash lets it
+    // resume with the same image from here.
+    distro: {
+      kind: "http",
+      url: new URL(config.image, location.href).href,
+      sha256: config.imageSha256,
+    },
     cmdline: machine.cmdline,
     memoryMiB: memory,
     worker: isolated,
     cpus,
-    net: isolated
-      ? { kind: "net", backend: { kind: "wisp", servers: wisp } }
-      : wispBackend(wisp),
+    net: { kind: "net", backend: { kind: "wisp", servers: wisp } },
   };
   // A resume needs the snapshot's own CPUs and memory, and SMP's worker.
   let resumed =
-    Boolean(config.snapshot) &&
-    isolated &&
-    cpus === machine.cpus &&
-    memory === machine.memoryMiB;
+    isolated && cpus === machine.cpus && memory === machine.memoryMiB;
   void kernelModule
     .then(() =>
       bootStepBeside("Compiled the kernel", {
@@ -760,15 +741,13 @@ async function boot() {
       initStarted = true;
       const download = new AbortController();
       try {
-        const [module, restore, stamp] = await Promise.all([
+        const [module, restore] = await Promise.all([
           kernelModule,
           fetchSnapshot(
             config.snapshot,
             AbortSignal.any([bootAbort.signal, download.signal]),
           ),
-          servedStamp(options.distro),
         ]);
-        restore.disks[0].stamp = stamp;
         savedShell = restore.ttys?.[0];
         return await createKernel({
           ...options,
@@ -818,55 +797,33 @@ async function boot() {
     attachWayland(vm, openWindow, (error) => say(String(error)));
   setupApps(vm, config);
 
-  const image = vm.distro;
-  if (image) {
-    $("#image-info").textContent =
-      `${mebibytes(image.size)} ${image.fs.toUpperCase()} · streamed`;
-  }
-  const running = `${vm.stats().cpus ?? cpus} CPUs · ${allocatedMemory ?? memory} MiB`;
+  $("#image-info").textContent =
+    `${mebibytes(vm.distro.size)} ${vm.distro.fs.toUpperCase()} · streamed`;
+  const running = `${vm.stats().cpus} CPUs · ${vm.memoryMiB} MiB`;
   $("#resources").textContent = running;
 
   let ready = false;
   let stopped = false;
   if (resumed && config.snapshot.resume) {
-    void vm
-      .exec(config.snapshot.resume, [], {
-        user: "root",
-        timeout: 45000,
-        signal: AbortSignal.timeout(50000),
-      })
-      .then((result) => {
-        if (result.exitCode !== 0)
-          throw new Error(
-            result.stderr.trim() || `It exited ${result.exitCode}.`,
-          );
-      })
-      .catch((error) => {
-        if (!stopped)
-          say(
-            `NixOS resumed, but its services did not restart. ${error.message}`,
-          );
-      });
+    void run(vm, config.snapshot.resume, "root").catch((error) => {
+      if (!stopped)
+        say(
+          `NixOS resumed, but its services did not restart. ${error.message}`,
+        );
+    });
   }
   // The launcher saved the machine only once it took sessions.
   const sessions = resumed
-    ? Promise.resolve({ exitCode: 0 })
-    : vm.exec("/run/current-system/sw/bin/true", [], {
-        user: config.user,
-        timeout: 45000,
-        signal: AbortSignal.timeout(50000),
-      });
+    ? Promise.resolve()
+    : run(vm, "/run/current-system/sw/bin/true", config.user);
   void sessions
-    .then((result) => {
-      if (result.exitCode !== 0)
-        throw new Error(result.stderr.trim() || "Guest session check failed.");
+    .then(() => {
       if (stopped) return;
       ready = true;
       newButton.disabled = false;
       bootStep("Guest sessions ready");
       clearInterval(clock);
-      const bootTime = elapsed(performance.now());
-      $("#boot-time").textContent = bootTime;
+      $("#boot-time").textContent = elapsed(performance.now());
       hostState.textContent = running;
       $("#boot-log-slot").replaceWith(bootSteps);
       $("#boot-log").hidden = false;

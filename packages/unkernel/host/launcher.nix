@@ -45,14 +45,14 @@ let
     pkgs.runCommand "${hostName}-snapshot"
       {
         nativeBuildInputs = [
-          pkgs.gzip
           pkgs.nodejs
           pkgs.zstd
         ];
       }
       ''
         mkdir $out
-        node ${./snapshot.mjs} ${unkernel.web} ${image} $out/machine.kwsnap ${
+        sha256sum ${image} | cut -d' ' -f1 > $out/image.sha256
+        node ${./snapshot.mjs} ${unkernel.web} ${image} "$(< $out/image.sha256)" $out/machine.kwsnap ${
           lib.escapeShellArg (
             builtins.toJSON (
               machine
@@ -72,9 +72,7 @@ let
     pkgs.runCommand "${hostName}-site"
       {
         nativeBuildInputs = [
-          pkgs.gzip
           pkgs.jq
-          pkgs.patch
           pkgs.tailwindcss_4
           pkgs.woff2
           pkgs.zstd
@@ -85,14 +83,12 @@ let
         cp ${wxstack}/share/skills/frost/assets/{tokens,components}.css styles/frost/
         cp ${./site}/{index.html,main.js,wayland.js} $out/
         cp ${./site}/styles.css .
-        chmod u+w styles.css
         cp ${./site}/{index.html,main.js} .
         tailwindcss -i styles.css -o $out/styles.css --minify
 
         firaCode=${pkgs.nerd-fonts.fira-code}/share/fonts/truetype/NerdFonts/FiraCode
         for font in "$firaCode"/FiraCodeNerdFont-{Regular,Bold}.ttf \
-          ${pkgs.lato}/share/fonts/lato/Lato-{Regular,Bold}.ttf \
-          ${pkgs.fira-sans}/share/fonts/truetype/FiraSans-Regular.ttf; do
+          ${pkgs.lato}/share/fonts/lato/Lato-{Regular,Bold}.ttf; do
           cp "$font" .
           woff2_compress "''${font##*/}"
         done
@@ -117,7 +113,8 @@ let
         # The page fills the snapshot's memory as it arrives, and
         # Content-Length gives only the compressed size.
         jq --argjson size "$(stat -c %s ${snapshot}/machine.kwsnap)" \
-          '.snapshot.size = $size' ${
+          --rawfile sha256 ${snapshot}/image.sha256 \
+          '.snapshot.size = $size | .imageSha256 = ($sha256 | rtrimstr("\n"))' ${
             pkgs.writeText "config.json" (
               builtins.toJSON {
                 image = imageName;
@@ -218,7 +215,7 @@ pkgs.writeShellApplication {
       ;;
     console)
       shift
-      exec unkernel --distro ${image} --user ${user} --cpus 4 "$@"
+      exec unkernel --distro ${image} --user ${user} --cpus ${toString machine.cpus} "$@"
       ;;
     *)
       echo "usage: ${hostName} [serve [ADDRESS:PORT [ORIGIN...]] | console [UNKERNEL OPTIONS]]" >&2

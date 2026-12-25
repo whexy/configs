@@ -3,10 +3,10 @@
 // The machine keeps a login shell, detached, which the page's first shell
 // tab takes over with its prompt already drawn.
 //
-// usage: node snapshot.mjs SDK_DIR IMAGE OUT OPTIONS_JSON
+// usage: node snapshot.mjs SDK_DIR IMAGE IMAGE_SHA256 OUT OPTIONS_JSON
 import { writeFileSync } from "node:fs";
 
-const [sdk, image, out, json] = process.argv.slice(2);
+const [sdk, image, sha256, out, json] = process.argv.slice(2);
 const { user, cmdline, cpus, memoryMiB, shm, prepare } = JSON.parse(json);
 const { createKernel, encodeSnapshot } = await import(`${sdk}/node.mjs`);
 
@@ -14,7 +14,7 @@ const { createKernel, encodeSnapshot } = await import(`${sdk}/node.mjs`);
 const QUIET_MS = 3000;
 
 const vm = await createKernel({
-  distro: image,
+  distro: { kind: "file", path: image, sha256 },
   cmdline,
   memoryMiB,
   cpus,
@@ -26,14 +26,14 @@ const vm = await createKernel({
   onOutput: (bytes) => process.stderr.write(bytes),
 });
 
-async function run(file, args, as) {
-  const result = await vm.exec(file, args, { user: as, timeout: 600000 });
+async function run(file, as) {
+  const result = await vm.exec(file, [], { user: as, timeout: 600000 });
   if (result.exitCode !== 0)
     throw new Error(`${file} exited ${result.exitCode}: ${result.stderr}`);
 }
 
-await run("/run/current-system/sw/bin/true", [], user);
-if (prepare) await run(prepare, [], "root");
+await run("/run/current-system/sw/bin/true", user);
+if (prepare) await run(prepare, "root");
 
 // The page's shell session (main.js openSession).
 const shell = await vm.spawn(
