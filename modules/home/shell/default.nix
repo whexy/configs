@@ -1,36 +1,26 @@
 # Shell group: zsh, nushell, motd.
 args@{
-  config,
   inputs,
   lib,
   ...
 }:
 let
   osConfig = args.osConfig or null;
-  cfg = config.dotfiles.shell;
   # Integrated homes follow the system shell group, which installs the
-  # shells and sets the login shell. Without osConfig, the shell `default`
-  # names is on.
+  # shells. Standalone homes have zsh, the login shell, on.
   shellEnable =
     name:
     lib.mkOption {
       type = lib.types.bool;
-      default = if osConfig != null then osConfig.dotfiles.shell.${name}.enable else cfg.default == name;
-      defaultText = lib.literalExpression ''osConfig.dotfiles.shell.${name}.enable, or `default == "${name}"` without osConfig'';
+      default = if osConfig != null then osConfig.dotfiles.shell.${name}.enable else name == "zsh";
+      defaultText = lib.literalExpression "osConfig.dotfiles.shell.${name}.enable, or ${
+        lib.boolToString (name == "zsh")
+      } without osConfig";
       description = "Whether to enable ${name}.";
     };
 in
 {
   options.dotfiles.shell = {
-    default = lib.mkOption {
-      type = lib.types.enum [
-        "zsh"
-        "nushell"
-      ];
-      default = if osConfig != null then osConfig.dotfiles.shell.default else "zsh";
-      defaultText = lib.literalExpression ''osConfig.dotfiles.shell.default, or "zsh" without osConfig'';
-      description = "Default user shell.";
-    };
     motd = {
       enable = lib.mkEnableOption "system status message of the day (motd)";
     };

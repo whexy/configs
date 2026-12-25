@@ -10,7 +10,6 @@
       pinRegistry.enable = lib.mkDefault true;
       gc.enable = lib.mkDefault true;
     };
-    shell.zsh.enable = lib.mkDefault true;
     # No-op on Darwin: the compat group only ships a nixos.nix.
     compat.envfs.enable = lib.mkDefault true;
   };

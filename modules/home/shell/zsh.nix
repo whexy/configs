@@ -52,8 +52,7 @@ in
           # instead re-exec into it from the distro zsh's .zshrc.
           (lib.mkIf config.targets.genericLinux.enable (
             let
-              targetShellBin =
-                if cfg.default == "nushell" then "${pkgs.nushell}/bin/nu" else "${pkgs.zsh}/bin/zsh";
+              targetShellBin = "${pkgs.zsh}/bin/zsh";
             in
             lib.mkOrder 100 ''
               # Re-exec into the nix-managed shell once, before any output.
