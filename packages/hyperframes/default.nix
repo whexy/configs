@@ -117,33 +117,12 @@ pkgs.buildNpmPackage (finalAttrs: {
 
   # `init` copies its templates out of the store with their read-only modes,
   # then fails to rewrite them; the copies get their owner write bit back.
+  # The module's file name changes with every release.
   postPatch = npm.postPatch + ''
 
-    # Module file names change with every release, and the copies go through
-    # whichever helpers upstream currently uses, so they are found by their
-    # arguments: the template's top-level copy, and the single files.
-    copyTemplate='[A-Za-z_$][A-Za-z0-9_$]*\(templateDir, destDir\);'
-    copyFile='[A-Za-z_$][A-Za-z0-9_$]*\(src, dest\);'
-    init=$(grep -lE "$copyTemplate" dist/*.js)
-    [ "$(printf '%s\n' "$init" | wc -l)" -eq 1 ]
-    [ "$(grep -cE "$copyTemplate" "$init")" -eq 1 ]
-    grep -qE "$copyFile" "$init"
-    sed -Ei \
-      -e "s/$copyTemplate/& makeCopyWritable(templateDir, destDir);/" \
-      -e "s/$copyFile/& makeCopyWritable(src, dest);/" \
-      "$init"
-    cat >> "$init" <<'EOF'
-    function makeCopyWritable(src, dest) {
-      const fs = require("node:fs");
-      const path = require("node:path");
-      fs.chmodSync(dest, fs.statSync(dest).mode | 0o200);
-      if (fs.statSync(src).isDirectory()) {
-        for (const entry of fs.readdirSync(src)) {
-          makeCopyWritable(path.join(src, entry), path.join(dest, entry));
-        }
-      }
-    }
-    EOF
+    copy='copyFileSync(src, beside, constants.COPYFILE_EXCL)'
+    substituteInPlace "$(grep -lF "$copy" dist/*.js)" --replace-fail "$copy" \
+      "($copy, require('node:fs').chmodSync(beside, require('node:fs').statSync(beside).mode | 0o200))"
   '';
 
   inherit (npm) dontNpmBuild;
