@@ -38,12 +38,6 @@ pkgs.runCommand "${toplevel.name}.erofs"
 
     # zstd is the only compressor the wasm kernel reads reliably.
     mkfs.erofs -zzstd,level=15 -C131072 -Efragments -L kwroot -T0 \
-      -U ${
-        let
-          h = builtins.hashString "sha256" toplevel.outPath;
-          part = start: len: builtins.substring start len h;
-        in
-        "${part 0 8}-${part 8 4}-${part 12 4}-${part 16 4}-${part 20 12}"
-      } \
+      -U ${import ../../../lib/uuid.nix toplevel.outPath} \
       --force-uid=0 --force-gid=0 $out $root
   ''
