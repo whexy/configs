@@ -40,7 +40,10 @@ def read_secrets(secrets: Mapping[str, str]) -> dict[str, str]:
     """Read each single-line credential into its environment variable."""
     values: dict[str, str] = {}
     for key, fragment in secrets.items():
-        value = secret_path(fragment).read_text().rstrip("\n")
+        try:
+            value = secret_path(fragment).read_text().rstrip("\n")
+        except OSError as error:
+            raise SettingsError(f"cannot read the credential for {key}: {error}") from error
         if not value or "\n" in value or "\r" in value:
             raise SettingsError(f"missing or invalid credential for {key}")
         values[key] = value

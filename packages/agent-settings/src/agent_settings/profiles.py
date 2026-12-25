@@ -15,7 +15,7 @@ from agent_settings.errors import SettingsError
 
 def configs_directory(agent: str) -> Path:
     """Where the named configs of `agent` live."""
-    data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")).expanduser()
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share").expanduser()
     return data / "agent-settings" / agent / "configs"
 
 

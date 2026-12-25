@@ -1,7 +1,7 @@
 """Live model lists named by discovery templates, fetched only while picking."""
 
 import json
-from http.client import HTTPResponse
+from http.client import HTTPException, HTTPResponse
 from typing import cast, override
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -35,7 +35,7 @@ def served_models(template: Entry, discover: Discover) -> list[tuple[str, str]]:
         request = Request(discover["url"], headers=headers)
         with cast(HTTPResponse, opener.open(request, timeout=10)) as response:
             payload = cast(object, json.load(response))
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, HTTPException) as error:
         raise SettingsError(f"{template['label']}: model discovery failed: {error}") from error
     models = payload.get("models") if is_table(payload) else None
     if not is_list(models):
