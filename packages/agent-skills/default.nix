@@ -11,20 +11,11 @@ let
   inherit (pkgs) lib;
   skills = import ../../modules/home/agents/skill-tree/build.nix { inherit pkgs; };
 
-  features = map (file: import file { inherit pkgs perSystem flake; }) (
+  features = map (file: import file { inherit pkgs perSystem; }) (
     flake.lib.importDir ../../modules/home { pattern = "/skills.nix"; }
   );
   merge =
-    key:
-    lib.foldl' (
-      acc: feature:
-      let
-        new = feature.${key} or { };
-        both = lib.intersectLists (lib.attrNames acc) (lib.attrNames new);
-      in
-      assert lib.assertMsg (both == [ ]) "${key}.${toString both} comes from two skills.nix files";
-      acc // new
-    ) { } features;
+    key: lib.foldl' lib.attrsets.unionOfDisjoint { } (map (feature: feature.${key} or { }) features);
 in
 (skills.build {
   packages = map (package: package.unwrapped or package) (

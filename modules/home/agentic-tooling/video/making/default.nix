@@ -6,7 +6,6 @@
   lib,
   pkgs,
   perSystem,
-  flake,
   ...
 }:
 let
@@ -65,18 +64,14 @@ in
         pkgs.ffmpeg
       ];
 
-      # HyperFrames' templates load GSAP from a CDN; slots copy this build
-      # instead so renders work offline.
+      # The broll skill copies this into each slot.
       home.file.".local/share/video-edit/vendor/gsap.min.js".source = hyperframes.gsap;
 
-      dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem flake; };
+      dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem; };
     })
 
-    # Cloudflare Access is the server's OAuth provider, and Studio acts as
-    # the account its sign-in names, refusing the agents' service token, so
-    # every agent signs the owner in itself (see ../README.md). Each agent
-    # registers its own loopback callback, so the Access application needs
-    # no redirect URIs.
+    # Each agent signs the owner in itself (see ../README.md) and registers its
+    # own loopback callback, so the Access application needs no redirect URIs.
     (lib.mkIf cfg.studio.enable {
       dotfiles.agents.mcp.servers.studio.url = "https://studio-mcp.clusters.work/mcp";
     })

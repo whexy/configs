@@ -6,7 +6,6 @@
   lib,
   pkgs,
   perSystem,
-  flake,
   ...
 }:
 let
@@ -21,6 +20,6 @@ in
 {
   config = lib.mkIf config.dotfiles.tooling.craft.enable {
     home.packages = [ craft ];
-    dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem flake; };
+    dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem; };
   };
 }

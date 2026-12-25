@@ -6,7 +6,6 @@
   lib,
   pkgs,
   perSystem,
-  flake,
   ...
 }:
 {
@@ -15,6 +14,6 @@
       perSystem.self.celld
       pkgs.esbuild
     ];
-    dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem flake; };
+    dotfiles.agents.skills = import ./skills.nix { };
   };
 }

@@ -4,8 +4,6 @@
 {
   config,
   lib,
-  pkgs,
-  perSystem,
   flake,
   ...
 }:
@@ -19,7 +17,7 @@ in
     lib.mkMerge [
       {
         dotfiles.agents = {
-          skills = import ./skills.nix { inherit pkgs perSystem flake; };
+          skills = import ./skills.nix { };
           mcp.servers.tldraw.url = "${if relay.enable then relay.forwards.tldraw.url else origin}/mcp";
         };
       }

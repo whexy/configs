@@ -2,7 +2,7 @@
 
 `dotfiles.agenticTooling.iphoneUse` gives every agent
 [iPhone Use](https://github.com/zhongerxin/iPhone-use)'s tools for the phones
-in [`phones.nix`](phones.nix). chicago, mudd, deimos and sheridan enable it.
+in [`phones.nix`](phones.nix).
 
 Each phone runs WebDriverAgent on its own: it is launched as an installed app,
 so it keeps serving with no computer attached, on the phone's Tailscale

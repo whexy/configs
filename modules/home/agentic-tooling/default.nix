@@ -4,7 +4,6 @@
 args@{
   config,
   lib,
-  flake,
   ...
 }:
 {
@@ -38,49 +37,11 @@ args@{
       '';
     };
 
-    iphoneUse = {
-      enable = lib.mkEnableOption ''
-        iPhone Use for every agent: its tools drive one of `phones`, chosen
-        by the user per session, through the WebDriverAgent each phone runs
-        on its Tailscale address
-      '';
-      phones = lib.mkOption {
-        type = lib.types.attrsOf (
-          lib.types.submodule {
-            options = {
-              host = lib.mkOption {
-                type = lib.types.str;
-                description = "The phone's MagicDNS name.";
-              };
-              deviceName = lib.mkOption {
-                type = lib.types.str;
-                description = "The name set on the phone, which `iphone-wda` finds it by on a paired Mac.";
-              };
-              description = lib.mkOption {
-                type = lib.types.str;
-                default = "";
-                description = "What the agent shows the user when asking which phone to use.";
-              };
-            };
-          }
-        );
-        default = import ./iphone/phones.nix { inherit flake; };
-        defaultText = lib.literalExpression "import ./iphone/phones.nix { inherit flake; }";
-        description = "The iPhones agents can drive, by the name the agent shows.";
-      };
-      wda = {
-        teamId = lib.mkOption {
-          type = lib.types.str;
-          default = "26DMRHRW6Z";
-          description = "Apple development team that signs WebDriverAgent.";
-        };
-        bundleId = lib.mkOption {
-          type = lib.types.str;
-          default = "dev.whexy.iphoneuse.wda";
-          description = "WebDriverAgent's bundle ID; the runner installs as `<bundleId>.xctrunner`.";
-        };
-      };
-    };
+    iphoneUse.enable = lib.mkEnableOption ''
+      iPhone Use for every agent: its tools drive one of the phones in
+      iphone/phones.nix, chosen by the user per session, through the
+      WebDriverAgent each phone runs on its Tailscale address
+    '';
 
     spark.enable = lib.mkEnableOption "the Spark skill, which searches and reads mail through the `spark` CLI that Spark Desktop installs";
 

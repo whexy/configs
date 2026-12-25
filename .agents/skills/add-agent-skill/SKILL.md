@@ -107,8 +107,6 @@ A package ships its skills at `$out/share/skills/<name>/SKILL.md`.
 Then give the feature that installs the CLI a `skills.nix` beside its module:
 
 ```nix
-# The skills <tool> ships, as a `dotfiles.agents.skills` value; the home
-# module and packages/agent-skills both take it from here.
 { perSystem, ... }:
 {
   packages = [ perSystem.self.<pname> ];
@@ -122,8 +120,8 @@ home sees the skill only where it has the tool:
 dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem; };
 ```
 
-`skills.nix` takes no module arguments, only some of
-`{ pkgs, perSystem, flake }`. `packages/agent-skills` finds every `skills.nix`
+`skills.nix` takes no module arguments, only `pkgs` and `perSystem`.
+`packages/agent-skills` finds every `skills.nix`
 under `modules/home` itself. Add an `override.<name>.ignore` for each
 upstream skill agents must not see.
 

@@ -9,25 +9,27 @@
   ...
 }:
 let
-  cfg = config.dotfiles.agenticTooling.iphoneUse;
   package = perSystem.self.iphone-wda;
 in
 {
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf config.dotfiles.agenticTooling.iphoneUse.enable {
     home.packages = [ package ];
 
     # Read by both `iphone-wda` and the MCP selector.
     home.file.".config/iphone-wda/config.json".text = builtins.toJSON {
-      inherit (cfg) phones;
+      phones = import ./phones.nix { inherit flake; };
       wda = {
-        inherit (cfg.wda) teamId bundleId;
+        # The Apple development team that signs WebDriverAgent.
+        teamId = "26DMRHRW6Z";
+        # The runner installs as `<bundleId>.xctrunner`.
+        bundleId = "dev.whexy.iphoneuse.wda";
         port = 8100;
         mjpegPort = 9100;
       };
     };
 
     dotfiles.agents = {
-      skills = import ./skills.nix { inherit pkgs perSystem flake; };
+      skills = import ./skills.nix { inherit pkgs perSystem; };
       # iPhone Use behind a per-session phone choice; the tool names stay
       # iPhone Use's, so its usage skill applies unchanged.
       mcp.servers.iphone_use.command = "${package}/bin/iphone-use-select";

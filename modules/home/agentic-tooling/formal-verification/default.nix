@@ -6,7 +6,6 @@
   lib,
   pkgs,
   perSystem,
-  flake,
   ...
 }:
 let
@@ -15,6 +14,6 @@ in
 {
   config = lib.mkIf cfg.enable {
     home.packages = [ pkgs.tlaplus ];
-    dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem flake; };
+    dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem; };
   };
 }
