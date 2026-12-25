@@ -37,6 +37,20 @@ committing belong to members.
 A project's own instructions win over "one PR per piece". The dotfiles repo,
 for example, commits straight to master and opens no PRs.
 
+## Budget the machines
+
+Members on one machine share it without seeing each other, so a set of
+individually reasonable jobs can freeze it.
+
+- Before launching members that build, test or run containers, check each
+  machine's free memory, load and disk, and write one budget per machine:
+  how many heavy jobs run at once, and each one's memory, CPU and disk.
+- Leave room for the agents themselves and for work outside this task.
+- Put each member's share in its brief, with the shared `flock` lock file
+  that heavy jobs on that machine take before they start.
+- Watch disk during long runs, and have each case remove its images and
+  volumes when it ends.
+
 ## Releases and CI
 
 - Before you steer CI or a release, list the project's scheduled and webhook
@@ -56,6 +70,7 @@ A member knows only its brief. Give it:
 
 - the goal of its piece and how it fits the whole task;
 - the scope: what it owns, and what belongs to other pieces;
+- its share of the machine budget, if it runs heavy work;
 - ground rules: the project's instruction files, the `git-commit` skill,
   and anything it must not do without asking;
 - what counts as done, and what to report back.

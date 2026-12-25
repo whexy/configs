@@ -44,6 +44,23 @@ If you want to stop or restart some process, never use `pkill`. Always `kill`
 with exact PID. You must not kill process that are not launched by you, unless
 specifically asked.
 
+**Heavy work**
+
+Every agent on a machine shares its CPU, memory and disk, and none sees what
+the others are about to start. Before a build, test suite, VM or container
+that takes gigabytes of memory or many cores:
+
+- Check `free -h`, `uptime` and `df -h`. If it does not fit beside what is
+  running, wait, or run it on a larger machine you already have access to.
+- Set limits explicitly, since tools default to every core they see, even
+  inside a container: `--memory`, `--cpus` and `--pids-limit` for containers,
+  and job counts such as `GOMAXPROCS`, `CARGO_BUILD_JOBS` or `make -j`.
+- Run test VMs and other process trees that may outlive their parent in a
+  scope: `systemd-run --user --scope -p MemoryMax=<n>G -- <command>`. Stop
+  that scope when the work ends or fails.
+- Remove the images, volumes and scratch directories you created once nothing
+  needs them.
+
 ### Skills
 
 My skills hold rules you cannot reconstruct from memory: `git-commit`,
