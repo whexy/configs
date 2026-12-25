@@ -91,38 +91,76 @@ func TestRebuildFixture(t *testing.T) {
 	os.Exit(0)
 }
 
-func fixtureExec(t *testing.T, mode string, output *bytes.Buffer) *Exec {
-	t.Helper()
-	dir := t.TempDir()
+// testGrace outlasts the close-pipes fixture, which closes its pipes 3 s in,
+// after the 2 s timeout.
+const testGrace = 2 * time.Second
+
+// TestMain puts one fake nixos-rebuild on PATH, which runs only this test
+// binary; no live host command is used. It is written before any test forks,
+// since a fork that holds it open for writing makes running it fail.
+func TestMain(m *testing.M) {
+	if os.Getenv("SWITCHER_FIXTURE") != "" {
+		os.Exit(m.Run())
+	}
+	os.Exit(runWithFakeRebuild(m))
+}
+
+func runWithFakeRebuild(m *testing.M) int {
+	dir, err := os.MkdirTemp("", "switcher")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(dir)
 	binary, err := os.Executable()
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	// The fake rebuild runs only this test binary; no live host command is used.
 	shell, err := exec.LookPath("sh")
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
 	script := "#!" + shell + "\nexec '" + strings.ReplaceAll(binary, "'", "'\\''") + "' -test.run=^TestRebuildFixture$\n"
 	if err := os.WriteFile(filepath.Join(dir, "nixos-rebuild"), []byte(script), 0700); err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("SWITCHER_FIXTURE", mode)
-	t.Setenv("SWITCHER_PID", filepath.Join(dir, "child.pid"))
-	return &Exec{Mode: ModeNixOS, FlakeRef: "fixture", Configuration: "fixture", LockPath: filepath.Join(dir, "lock"), Log: slog.New(slog.NewTextHandler(output, nil))}
+	if err := os.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH")); err != nil {
+		panic(err)
+	}
+	return m.Run()
+}
+
+// fixtureExec returns the Exec and the file its fixture writes a PID to.
+func fixtureExec(t *testing.T, mode string, output *bytes.Buffer) (*Exec, string) {
+	t.Helper()
+	dir := t.TempDir()
+	pidFile := filepath.Join(dir, "child.pid")
+	return &Exec{
+		Mode:          ModeNixOS,
+		FlakeRef:      "fixture",
+		Configuration: "fixture",
+		LockPath:      filepath.Join(dir, "lock"),
+		Log:           slog.New(slog.NewTextHandler(output, nil)),
+		grace:         testGrace,
+		env:           []string{"SWITCHER_FIXTURE=" + mode, "SWITCHER_PID=" + pidFile},
+	}, pidFile
 }
 
 func TestNormalOutputCollection(t *testing.T) {
+	t.Parallel()
 	var output bytes.Buffer
-	e := fixtureExec(t, "normal", &output)
+	e, _ := fixtureExec(t, "normal", &output)
 	e.Timeout = 10 * time.Second
 	if err := e.Switch(context.Background(), "sha", ""); err != nil {
 		t.Fatal(err)
 	}
+	logged := map[string]bool{}
+	for _, line := range strings.Split(output.String(), "\n") {
+		_, text, _ := strings.Cut(line, " line=")
+		logged[text] = true
+	}
 	for _, stream := range []string{"out", "err"} {
 		for i := 0; i < 5000; i++ {
-			if !strings.Contains(output.String(), fmt.Sprintf("line=%s-%d\n", stream, i)) {
+			if !logged[fmt.Sprintf("%s-%d", stream, i)] {
 				t.Fatalf("missing %s-%d", stream, i)
 			}
 		}
@@ -130,8 +168,9 @@ func TestNormalOutputCollection(t *testing.T) {
 }
 
 func TestFailureCarriesOutputTail(t *testing.T) {
+	t.Parallel()
 	var output bytes.Buffer
-	e := fixtureExec(t, "failing", &output)
+	e, _ := fixtureExec(t, "failing", &output)
 	e.Timeout = 10 * time.Second
 	err := e.Switch(context.Background(), "sha", "")
 	var failed *OutputError
@@ -145,10 +184,12 @@ func TestFailureCarriesOutputTail(t *testing.T) {
 }
 
 func TestTimeoutKillsProcessGroupAndReleasesLock(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"stubborn", "orphan", "close-pipes", "escaped", "graceful", "stopped"} {
 		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
 			var output bytes.Buffer
-			e := fixtureExec(t, mode, &output)
+			e, pidFile := fixtureExec(t, mode, &output)
 			e.Timeout = 2 * time.Second
 			// This process is outside the rebuild's group and must survive cancellation.
 			unrelated := exec.Command("sleep", "60")
@@ -158,7 +199,7 @@ func TestTimeoutKillsProcessGroupAndReleasesLock(t *testing.T) {
 			defer func() { _ = unrelated.Process.Kill(); _ = unrelated.Wait() }()
 			started := time.Now()
 			switchErr := e.Switch(context.Background(), "sha", "")
-			raw, err := os.ReadFile(os.Getenv("SWITCHER_PID"))
+			raw, err := os.ReadFile(pidFile)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -170,10 +211,10 @@ func TestTimeoutKillsProcessGroupAndReleasesLock(t *testing.T) {
 			if !errors.Is(switchErr, context.DeadlineExceeded) {
 				t.Fatalf("got %v, want deadline error", switchErr)
 			}
-			if elapsed := time.Since(started); elapsed > e.Timeout+terminationGrace+3*time.Second {
+			if elapsed := time.Since(started); elapsed > e.Timeout+e.grace+3*time.Second {
 				t.Fatalf("timeout took %s", elapsed)
 			}
-			if mode == "graceful" && time.Since(started) < e.Timeout+terminationGrace {
+			if mode == "graceful" && time.Since(started) < e.Timeout+e.grace {
 				t.Fatal("cancellation skipped the fixed grace")
 			}
 			if mode == "escaped" {
@@ -224,14 +265,15 @@ func waitGone(t *testing.T, pid int) {
 }
 
 func TestCanceledContextDoesNotStartRebuild(t *testing.T) {
+	t.Parallel()
 	var output bytes.Buffer
-	e := fixtureExec(t, "stubborn", &output)
+	e, pidFile := fixtureExec(t, "stubborn", &output)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := e.Switch(ctx, "sha", ""); !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v, want cancellation", err)
 	}
-	if _, err := os.Stat(os.Getenv("SWITCHER_PID")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(pidFile); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("rebuild started with canceled context: %v", err)
 	}
 }
@@ -252,8 +294,9 @@ func TestWaitForExitDoesNotReapLeader(t *testing.T) {
 }
 
 func TestCallerCancellationKillsGroup(t *testing.T) {
+	t.Parallel()
 	var output bytes.Buffer
-	e := fixtureExec(t, "stubborn", &output)
+	e, pidFile := fixtureExec(t, "stubborn", &output)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
@@ -262,7 +305,7 @@ func TestCallerCancellationKillsGroup(t *testing.T) {
 	defer readiness.Stop()
 	var pid int
 	for pid == 0 {
-		if raw, err := os.ReadFile(os.Getenv("SWITCHER_PID")); err == nil {
+		if raw, err := os.ReadFile(pidFile); err == nil {
 			pid, _ = strconv.Atoi(string(raw))
 		}
 		select {
@@ -281,7 +324,7 @@ func TestCallerCancellationKillsGroup(t *testing.T) {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("got %v, want caller cancellation", err)
 		}
-	case <-time.After(terminationGrace + 3*time.Second):
+	case <-time.After(e.grace + 3*time.Second):
 		t.Fatal("caller cancellation did not return")
 	}
 	waitGone(t, pid)
@@ -301,8 +344,9 @@ func TestWaitForExitRejectsNonChild(t *testing.T) {
 }
 
 func TestExitObservationLosesChildOwnership(t *testing.T) {
+	t.Parallel()
 	var output bytes.Buffer
-	e := fixtureExec(t, "orphan", &output)
+	e, pidFile := fixtureExec(t, "orphan", &output)
 	e.observeExit = func(pid int) error {
 		var status syscall.WaitStatus
 		if _, err := syscall.Wait4(pid, &status, 0, nil); err != nil {
@@ -312,7 +356,7 @@ func TestExitObservationLosesChildOwnership(t *testing.T) {
 	}
 	started := time.Now()
 	switchErr := e.Switch(context.Background(), "sha", "")
-	raw, err := os.ReadFile(os.Getenv("SWITCHER_PID"))
+	raw, err := os.ReadFile(pidFile)
 	if err != nil {
 		t.Fatal(err)
 	}
