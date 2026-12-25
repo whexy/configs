@@ -8,10 +8,14 @@ Its `docs/network-exposure.md` is binding: read it before publishing anything.
   Browser administration stays on the tailnet.
 - **Routing:** copy `templates/cluster/gitops/apps/NAME/httproute.yaml` to
   `gitops/apps/<name>/httproute.yaml`, list only the public paths, and add it
-  to the kustomization. The `*.clusters.work` tunnel route already forwards
-  every subdomain to the public Gateway, so the route is live as soon as
-  ArgoCD applies it. There is no Ingress for public traffic; the API server
+  to the kustomization. There is no Ingress for public traffic; the API server
   rejects any Ingress class but `tailscale`.
+- **Hostname:** a host resolves only once Terraform has created its CNAME and
+  tunnel rule. Add it to `terraform/cloudflare/public-hostnames.json`, with
+  the app that serves it, in the same commit as the HTTPRoute; `just validate`
+  fails when the two differ. When the route merges, run `just cf-tf plan`,
+  read all of it, then `just cf-tf apply`. `docs/cloudflare.md` has the rest,
+  such as a host in a new zone.
 - **NetworkPolicy:** add the public Gateway to the app's allow policy in
   `networkpolicy.yaml`; the block is in `docs/network-exposure.md`.
 - **Authentication:** a public host is reachable from the whole internet.
@@ -22,9 +26,3 @@ Its `docs/network-exposure.md` is binding: read it before publishing anything.
   `terraform/cloudflare/access.tf`, never in the dashboard, where the next
   apply removes it and leaves the host public without its gate. Plan and
   apply as `docs/cloudflare.md` says before the HTTPRoute merges.
-- **Matching:** `PathPrefix` matches whole path segments, a
-  `RegularExpression` must match the entire path, and matching is
-  case-sensitive. Add `method: POST` to a webhook path.
-- **Long-lived responses and uploads** need no settings: the Gateway streams,
-  has no response time limit, allows an hour of idle time and sets no body
-  limit. Cloudflare's free plan caps request bodies at 100 MB.
