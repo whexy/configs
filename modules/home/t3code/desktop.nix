@@ -5,6 +5,7 @@
   lib,
   pkgs,
   perSystem,
+  flake,
   ...
 }:
 let
@@ -13,20 +14,17 @@ let
 
   privacy = import ./privacy.nix { inherit lib pkgs; };
 
-  userdataSetting = import ./userdata.nix {
-    inherit lib pkgs;
-    inherit (config.home) homeDirectory;
-  };
-
   # The desktop app's own server needs ~/.t3/userdata to itself, and the app
   # quits when the server service already holds it. Where the service runs,
   # the app starts no local environment and is a client of that server
   # instead, paired with t3-pair.
-  desktopClientOnly = userdataSetting {
+  desktopClientOnly = flake.lib.jsonKey {
+    inherit pkgs;
     name = "t3-desktop-client-only";
-    file = "desktop-settings.json";
+    document = "${config.home.homeDirectory}/.t3/userdata/desktop-settings.json";
     key = "localEnvironmentEnabled";
     value = false;
+    mode = "644";
   };
 
   # The app's updater replaces the macOS app itself, so activation installs it

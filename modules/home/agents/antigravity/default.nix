@@ -20,39 +20,26 @@
 let
   cfg = config.dotfiles.agents;
   gateways = config.dotfiles.llmGateways;
+  relay = config.dotfiles.tailnetRelay;
   cliproxyapi = gateways.gateways.cliproxyapi;
   route = gateways.routes.cliproxyapi;
-  baseUrl = if gateways.relay.enable then route.baseUrl else cliproxyapi.tailnetUrl;
 
   # agy rewrites its settings file, so activation sets the one key it needs
   # and keeps the rest.
-  settingsFile = "${config.home.homeDirectory}/.gemini/antigravity-cli/settings.json";
-  geminiProvider = pkgs.writeShellScript "agy-gemini-provider" ''
-    set -eo pipefail
-    jq=${lib.getExe pkgs.jq}
-    document=${lib.escapeShellArg settingsFile}
-    if "$jq" -e '.modelProvider == "gemini"' "$document" >/dev/null 2>&1; then
-      exit 0
-    fi
-    if [ ! -e "$document" ]; then
-      after=$("$jq" -n '{modelProvider: "gemini"}')
-    # -s reads a blank file as no document instead of printing nothing.
-    elif ! after=$("$jq" -s '(.[0] // {}) | .modelProvider = "gemini"' "$document"); then
-      echo "agy: could not update $document; leaving it unchanged" >&2
-      exit 0
-    fi
-    mkdir -p "$(dirname "$document")"
-    temporary=$(mktemp "$document.XXXXXX")
-    printf '%s\n' "$after" >"$temporary"
-    chmod 600 "$temporary"
-    mv "$temporary" "$document"
-  '';
+  geminiProvider = flake.lib.jsonKey {
+    inherit pkgs;
+    name = "agy-gemini-provider";
+    document = "${config.home.homeDirectory}/.gemini/antigravity-cli/settings.json";
+    key = "modelProvider";
+    value = "gemini";
+    mode = "600";
+  };
 in
 {
   options.dotfiles.agents.antigravity.enable = lib.mkOption {
     type = lib.types.bool;
-    default = gateways.tailnet.enable || gateways.relay.enable;
-    defaultText = lib.literalExpression "config.dotfiles.llmGateways.tailnet.enable || config.dotfiles.llmGateways.relay.enable";
+    default = gateways.tailnet.enable || relay.enable;
+    defaultText = lib.literalExpression "config.dotfiles.llmGateways.tailnet.enable || config.dotfiles.tailnetRelay.enable";
     description = ''
       Whether to install the Antigravity CLI (`agy`). It needs CLIProxyAPI's
       tailnet origin or the tailnet relay.
@@ -63,7 +50,7 @@ in
     dotfiles.agents.harnesses.agy = {
       package = pkgs.llm-agents.antigravity-cli;
       prelude =
-        lib.optionalString gateways.relay.enable ''
+        lib.optionalString relay.enable ''
           ${route.relayCheck.listenerCheck} ${lib.escapeShellArgs route.relayCheck.listeners} || exit 1
         ''
         + ''
@@ -73,7 +60,7 @@ in
             path = cliproxyapi.apiKeyPath;
             required = true;
           }}
-          export GOOGLE_GEMINI_BASE_URL=${lib.escapeShellArg baseUrl}
+          export GOOGLE_GEMINI_BASE_URL=${lib.escapeShellArg route.baseUrl}
         '';
       rules.file = ".gemini/GEMINI.md";
       skillsRoot = ".gemini/config/skills";
@@ -85,7 +72,7 @@ in
         mcpServers = cfg.mcp.rendered.agy;
       };
       activation.agySettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${geminiProvider}
+        run ${lib.getExe geminiProvider}
       '';
     };
   };

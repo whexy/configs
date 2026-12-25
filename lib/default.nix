@@ -105,6 +105,8 @@ in
 
   secretEnv = import ./secret-env.nix { inherit lib; };
 
+  jsonKey = import ./json-key.nix;
+
   agenixDecrypt = import ./agenix-decrypt.nix;
 
   inherit agenixPq;

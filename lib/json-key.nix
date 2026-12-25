@@ -1,24 +1,21 @@
-# Sets one key of a JSON document in T3's userdata, keeping the keys T3
-# wrote there. A plain function of the home, returning the script's package.
+# Sets one key of a JSON document its application also writes, and keeps the
+# rest. Returns the script's package.
 {
-  lib,
   pkgs,
-  homeDirectory,
-}:
-{
   name,
-  file,
+  document,
   key,
   value,
+  mode,
 }:
 let
+  inherit (pkgs) lib;
   jq = lib.getExe pkgs.jq;
   json = lib.escapeShellArg (builtins.toJSON value);
 in
 pkgs.writeShellScriptBin name ''
   set -eo pipefail
-  userdata=${lib.escapeShellArg "${homeDirectory}/.t3/userdata"}
-  document="$userdata/${file}"
+  document=${lib.escapeShellArg document}
   if ${jq} -e --argjson value ${json} '.${key} == $value' "$document" >/dev/null 2>&1; then
     exit 0
   fi
@@ -29,9 +26,9 @@ pkgs.writeShellScriptBin name ''
     echo "${name}: could not update $document; leaving it unchanged" >&2
     exit 0
   fi
-  mkdir -p "$userdata"
-  temporary=$(mktemp "$userdata/.${file}.XXXXXX")
+  mkdir -p "$(dirname "$document")"
+  temporary=$(mktemp "$document.XXXXXX")
   printf '%s\n' "$after" >"$temporary"
-  chmod 644 "$temporary"
+  chmod ${mode} "$temporary"
   mv "$temporary" "$document"
 ''
