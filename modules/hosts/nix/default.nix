@@ -29,28 +29,8 @@ in
       '';
     };
     pinRegistry.enable = lib.mkEnableOption "pinning the `nixpkgs` flake reference to this system's nixpkgs";
-    gc.enable =
-      lib.mkEnableOption "daily garbage collection keeping the current generation and one fallback per profile"
-      // {
-        default = config.dotfiles.autoUpgrade.enable;
-        defaultText = lib.literalExpression "config.dotfiles.autoUpgrade.enable";
-      };
+    gc.enable = lib.mkEnableOption "daily garbage collection keeping the current generation and one fallback per profile";
     optimise.enable = lib.mkEnableOption "automatic nix store optimisation";
-    fseventsIgnore.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      example = false;
-      description = ''
-        Whether macOS's fseventsd ignores the Nix volume, through the
-        undocumented `/nix/.fseventsd/ignore` marker. Finder relists all of
-        `/nix/store` on every store change once a window has shown a symlink
-        into it, and keeps doing so after the window closes; without events
-        it has nothing to react to. Nothing that relies on FSEvents sees
-        changes under `/nix`; kqueue watchers still do. fseventsd reads the
-        marker when it mounts the volume, so a change takes effect after the
-        next reboot. No effect on NixOS.
-      '';
-    };
     linuxBuilder.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -78,19 +58,14 @@ in
         }
       ];
     }
-    (lib.mkIf config.dotfiles.user.enable {
+    {
       nix.settings.trusted-users = [
         "root"
         config.dotfiles.host.username
       ];
-    })
+    }
 
-    (lib.mkIf cfg.caches.enable {
-      # nixpkgs.config.allowUnfree is set at the blueprint level in flake.nix;
-      # setting it here would trip the "nixpkgs.config with nixpkgs.pkgs" assertion
-      # since blueprint injects nixpkgs.pkgs into every host.
-      nix.settings = import ../../../lib/nix-settings.nix;
-    })
+    (lib.mkIf cfg.caches.enable { nix.settings = import ../../../lib/nix-settings.nix; })
 
     (lib.mkIf cfg.ciCache.enable {
       nix.settings = import ../../../lib/ci-cache-settings.nix;
@@ -115,9 +90,9 @@ in
           ref = "nixpkgs-unstable";
         };
 
-        # Takes precedence over the channel entry so `<nixpkgs>` agrees with
+        # Replaces the default channel entries, so `<nixpkgs>` agrees with
         # the registry.
-        nixPath = lib.mkBefore [ "nixpkgs=${systemNixpkgs}" ];
+        nixPath = [ "nixpkgs=${systemNixpkgs}" ];
       };
     })
 
