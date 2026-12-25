@@ -9,8 +9,7 @@ let
     builtins.head
   ];
 in
-# tsnet's module requires the Go release nixpkgs builds Tailscale with.
-pkgs.buildGo127Module {
+pkgs.buildGoModule {
   pname = "tailnet-relay";
   version = "0.1.0";
   src = lib.fileset.toSource {
