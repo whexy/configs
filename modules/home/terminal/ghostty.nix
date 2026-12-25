@@ -40,17 +40,17 @@ in
         fi
       '';
 
+      # Neovim's default socket is nvim.<pid>.<counter>, in XDG_RUNTIME_DIR or,
+      # without one, as on macOS, in $TMPDIR/nvim.<user>/<random>.
       notifyNeovim = ''
-        runtime_dir="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-        if [ -d "$runtime_dir" ]; then
-          find "$runtime_dir" -maxdepth 1 -type s -name 'nvim.*' -print0 2>/dev/null \
-            | while IFS= read -r -d "" socket; do
-                pid="''${socket##*.}"
-                if [[ "$pid" =~ ^[0-9]+$ ]]; then
-                  kill -${style.nostalgia.signal} "$pid" 2>/dev/null || true
-                fi
-              done
-        fi
+        find "''${XDG_RUNTIME_DIR:-''${TMPDIR:-/tmp}/nvim.$(id -un)}" -maxdepth 2 -type s -name 'nvim.*.*' 2>/dev/null \
+          | while IFS= read -r socket; do
+              pid="''${socket##*/nvim.}"
+              pid="''${pid%%.*}"
+              if [[ "$pid" =~ ^[0-9]+$ ]]; then
+                kill -${style.nostalgia.signal} "$pid" 2>/dev/null || true
+              fi
+            done
       '';
 
       # The nostalgia file switches Neovim's colors along with Ghostty's font.
