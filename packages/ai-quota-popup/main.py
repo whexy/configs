@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Quota detail window shared by Waybar, Eww, and SketchyBar."""
+"""Quota detail window shared by Eww and SketchyBar."""
 
 import argparse
 import ctypes

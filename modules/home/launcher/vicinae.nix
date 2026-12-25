@@ -29,7 +29,7 @@ in
       settings = {
         # Theme ids are the file stems of the .toml themes bundled in the
         # package's share/vicinae/themes, found through XDG_DATA_DIRS, and of
-        # the ones declared below. Dracula matches the waybar and mako palettes.
+        # the ones declared below. Dracula matches the mako palette.
         theme = {
           dark.name = "dracula";
           light.name = "alucard";

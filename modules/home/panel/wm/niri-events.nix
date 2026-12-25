@@ -1,4 +1,4 @@
-# niri event-stream listeners for the Linux bar pills (Eww and Waybar).
+# niri event-stream listeners for the Eww pills.
 #
 # A listener folds `niri msg --json event-stream` through ./niri.jq and
 # prints a projection of niri's state whenever it changes, so the pills

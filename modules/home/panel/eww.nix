@@ -1,11 +1,5 @@
-# Eww status bar configuration (Linux).
-#
-# Renderer counterpart of ./waybar.nix, selected by
-# dotfiles.panel.linuxBar. Feature modules contribute through the
-# dotfiles.panel.eww extension points instead of editing the window
-# definition: defs appends yuck definitions (defpoll/defvar/defwidget), styles
-# appends SCSS (palette variables stay in scope), and left/center/right
-# name the widgets placed in the bar's three slots.
+# Eww status bar configuration (Linux). Feature modules contribute through the
+# dotfiles.panel.eww extension points instead of editing the window definition.
 args@{
   config,
   lib,

@@ -10,7 +10,7 @@ in
     terminal.rex.enable = lib.mkDefault isDarwin;
     ssh.windowMultiplexing.enable = lib.mkDefault true;
     panel = {
-      waybar.enable = lib.mkDefault (!isDarwin);
+      eww.enable = lib.mkDefault (!isDarwin);
       renpho.enable = lib.mkDefault true;
       sketchybar.enable = lib.mkDefault isDarwin;
     };

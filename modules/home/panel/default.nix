@@ -1,9 +1,7 @@
-# Panel group: status bar (Waybar or Eww on Linux, SketchyBar on macOS)
-# and their pills.
+# Panel group: status bar (Eww on Linux, SketchyBar on macOS) and its pills.
 #
 # Feature modules contribute pills through the renderers' extension points
-# declared here (eww.*, sketchybar.*) or, for Waybar, by merging into
-# programs.waybar with mkOrder, so the renderers stay feature-agnostic.
+# declared here, so the renderers stay feature-agnostic.
 args@{
   config,
   lib,
@@ -70,21 +68,11 @@ let
 in
 {
   options.dotfiles.panel = {
-    waybar.enable = lib.mkEnableOption "the Linux status bar";
-    linuxBar = lib.mkOption {
-      type = lib.types.enum [
-        "waybar"
-        "eww"
-      ];
-      default = "waybar";
-      description = "Which renderer renders the Linux status bar.";
-    };
     sketchybar.enable = lib.mkEnableOption "SketchyBar status bar (macOS)";
 
     renderer = lib.mkOption {
       type = lib.types.nullOr (
         lib.types.enum [
-          "waybar"
           "eww"
           "sketchybar"
         ]
@@ -93,8 +81,8 @@ in
       default =
         if pkgs.stdenv.hostPlatform.isDarwin then
           if cfg.sketchybar.enable then "sketchybar" else null
-        else if cfg.waybar.enable then
-          cfg.linuxBar
+        else if cfg.eww.enable then
+          "eww"
         else
           null;
       defaultText = lib.literalMD "the bar the options above select on this platform";
@@ -130,6 +118,8 @@ in
     };
 
     eww = {
+      enable = lib.mkEnableOption "the Eww status bar (Linux)";
+
       defs = lib.mkOption {
         type = lib.types.lines;
         default = "";
@@ -243,7 +233,6 @@ in
   # imports by path string, and ./renpho is not ./renpho/default.nix, so a
   # directory import would load each module twice.
   imports = [
-    ./waybar.nix
     ./eww.nix
     ./sketchybar.nix
     ./renpho/default.nix

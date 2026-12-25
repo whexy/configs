@@ -1,7 +1,4 @@
 # Eww window-manager widgets (Linux, niri).
-#
-# Eww counterpart of ./waybar.nix: contributes workspace and focused-window
-# widgets through the extension points in ../default.nix (defs, left slot).
 {
   config,
   lib,
@@ -41,20 +38,11 @@ let
     done
   '';
 
-  windowTitleScript =
-    let
-      rewrite =
-        t:
-        let
-          suffix = builtins.toJSON t.suffix;
-        in
-        "endswith(${suffix}) then ${builtins.toJSON "${t.icon} "} + rtrimstr(${suffix})";
-    in
-    niriEvents.listen "eww-niri-window-title" "-r" ''
-      focused_window | .title // ""
-      | if ${lib.concatMapStringsSep "\n  elif " rewrite (import ./window-titles.nix)}
-        else . end
-    '';
+  # Firefox appends its name to every title; an icon says the same.
+  windowTitleScript = niriEvents.listen "eww-niri-window-title" "-r" ''
+    focused_window | .title // ""
+    | if endswith(" — Mozilla Firefox") then "󰈹 " + rtrimstr(" — Mozilla Firefox") else . end
+  '';
 in
 {
   config = lib.mkIf enabled {
