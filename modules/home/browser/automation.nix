@@ -9,28 +9,12 @@
   pkgs,
   ...
 }:
-let
-  inherit (pkgs.stdenv.hostPlatform) isDarwin;
-  cfg = config.dotfiles.browser.firefox;
-in
 {
-  config = lib.mkIf cfg.automation.enable {
-    dotfiles.browser.firefox.automation.binaryPath = lib.mkDefault (
-      if isDarwin then
-        # nixpkgs has no cached Firefox for aarch64-darwin (both firefox and
-        # firefox-bin would build from source), so macOS uses the Homebrew cask
-        # that the system browser group installs.
-        "/Applications/Firefox.app/Contents/MacOS/firefox"
-      else if cfg.enable then
-        # Reuse the profile-managed wrapper rather than adding a second
-        # Firefox to the closure.
-        "${config.programs.firefox.finalPackage}/bin/firefox"
-      else
-        "${pkgs.firefox}/bin/firefox"
-    );
-
+  config = lib.mkIf config.dotfiles.browser.firefox.automation.enable {
     # When the desktop browser is enabled, programs.firefox already puts
     # Firefox on PATH; installing it twice would collide on bin/firefox.
-    home.packages = lib.optional (!isDarwin && !cfg.enable) pkgs.firefox;
+    home.packages = lib.optional (
+      !pkgs.stdenv.hostPlatform.isDarwin && !config.programs.firefox.enable
+    ) pkgs.firefox;
   };
 }

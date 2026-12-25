@@ -2,8 +2,8 @@
 # - ../firefox.nix          (Home Manager on NixOS/Darwin, via programs.firefox)
 # - packages/firefox-windows-profile (plain file bundle for Windows Firefox)
 #
-# Platform-specific settings (macOS fullscreen quirks) stay in firefox.nix;
-# everything here must make sense on any OS.
+# Platform-specific settings (macOS fullscreen quirks) stay in
+# firefox.nix; everything here must make sense on any OS.
 let
   # Force-install an extension from addons.mozilla.org. Firefox downloads the
   # latest build itself and keeps it up to date, so no hashes to bump here.
@@ -23,10 +23,6 @@ in
 
     GenerativeAI = {
       Enabled = false;
-      Chatbot = false;
-      SmartWindow = false;
-      LinkPreviews = false;
-      TabGroups = false;
       Locked = true;
     };
 
@@ -48,7 +44,6 @@ in
     DNSOverHTTPS = {
       Enabled = true;
       Fallback = true;
-      Locked = false;
     };
 
     EnableTrackingProtection = {
@@ -74,21 +69,14 @@ in
       Search = true;
       TopSites = false;
       Highlights = false;
-      Pocket = false;
       Stories = false;
       SponsoredTopSites = false;
-      SponsoredPocket = false;
       SponsoredStories = false;
-      Snippets = false;
       Weather = false;
       Locked = true;
     };
 
     Permissions = {
-      Camera.BlockNewRequests = false;
-      Microphone.BlockNewRequests = false;
-      Location.BlockNewRequests = false;
-      Notifications.BlockNewRequests = false;
       Autoplay.Default = "block-audio";
     };
 
@@ -106,21 +94,13 @@ in
     ];
 
     ExtensionSettings = {
-      # uBlacklist
       "@ublacklist" = forceInstall "ublacklist";
-      # AdGuard AdBlocker
-      # "adguardadblocker@adguard.com" = forceInstall "adguard-adblocker";
-      # AdGuard VPN
       "adguard-vpn@adguard.com" = forceInstall "adguard-vpn";
       # Firenvim (also needs `:call firenvim#install(0)` on the Neovim side)
       "firenvim@lacamb.re" = forceInstall "firenvim";
-      # Tampermonkey
       "firefox@tampermonkey.net" = forceInstall "tampermonkey";
-      # uBlock Origin
       "uBlock0@raymondhill.net" = forceInstall "ublock-origin";
-      # Vimium
       "{d7742d87-e61d-4b78-b8a1-b469842139fa}" = forceInstall "vimium-ff";
-      # 1Password
       "{d634138d-c276-4fc8-924b-40a0ea21d284}" = forceInstall "1password-x-password-manager";
     };
   };
@@ -135,7 +115,6 @@ in
     "browser.sessionstore.resume_from_crash" = false;
 
     # Keep crash diagnostics local unless explicitly submitted.
-    "browser.crashReports.unsubmittedCheck.enabled" = false;
     "browser.crashReports.unsubmittedCheck.autoSubmit2" = false;
     "browser.tabs.crashReporting.sendReport" = false;
   };

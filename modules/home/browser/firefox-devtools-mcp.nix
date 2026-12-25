@@ -1,5 +1,4 @@
-# Mozilla's Firefox DevTools MCP server, driving the automation browser,
-# which supplies the binary.
+# Mozilla's Firefox DevTools MCP server, driving the automation browser.
 {
   config,
   lib,
@@ -9,6 +8,16 @@
 let
   firefox = config.dotfiles.browser.firefox.automation;
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
+  binary =
+    if isDarwin then
+      # The signed cask the system browser group installs.
+      "/Applications/Firefox.app/Contents/MacOS/firefox"
+    else if config.programs.firefox.enable then
+      # Reuse the profile-managed wrapper rather than adding a second
+      # Firefox to the closure.
+      "${config.programs.firefox.finalPackage}/bin/firefox"
+    else
+      "${pkgs.firefox}/bin/firefox";
   root = "${config.home.homeDirectory}/.firefox-devtools-mcp";
 
   # Keep the desktop browser's force-installed extensions out of automation.
@@ -81,10 +90,8 @@ in
         # disable features (notably browser.ml.*) a real page may depend on.
         "--pref"
         "remote.prefs.recommended=false"
-        # The desktop browser's HttpsOnlyMode policy reaches automation too: on
-        # macOS policies come from the org.mozilla.firefox defaults domain,
-        # which is per-user rather than per-profile, so a dedicated profile
-        # does not escape it. Without this an agent cannot open the plain-HTTP
+        # The desktop browser's HttpsOnlyMode policy reaches automation too (see
+        # unpolicedExtensions). Without this an agent cannot open the plain-HTTP
         # origins dev servers serve, and the http:// navigation fails instead
         # of showing the interstitial a human would click through.
         #
@@ -97,7 +104,7 @@ in
         # Auto-detection looks for a Firefox in the platform's standard
         # install location, which a Nix-installed browser is not in.
         "--firefox-path"
-        firefox.binaryPath
+        binary
       ]
       ++ unpolicedExtensions;
     };

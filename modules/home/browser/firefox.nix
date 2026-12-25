@@ -1,11 +1,10 @@
-{
-  config,
+args@{
   lib,
   pkgs,
   ...
 }:
 let
-  cfg = config.dotfiles.browser;
+  osConfig = args.osConfig or null;
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
 
   # Platform-independent policies/settings/search engines, also consumed by
@@ -13,7 +12,7 @@ let
   shared = import ./firefox/shared.nix;
 in
 {
-  config = lib.mkIf cfg.firefox.enable {
+  config = lib.mkIf (osConfig.dotfiles.browser.firefox.enable or false) {
     programs.firefox = {
       enable = true;
       # On macOS, Firefox is installed via Homebrew cask (properly signed for 1Password).
@@ -40,28 +39,23 @@ in
         userChrome = builtins.readFile shared.userChrome;
         settings =
           shared.settings
-          // (
-            if isDarwin then
-              {
-                # Recommend by Aerospace
-                # see: https://nikitabobko.github.io/AeroSpace/goodies
-                #
-                # Disable macOS native fullscreen in Firefox
-                # Disable fullscreen transition animations
-                "full-screen-api.macos-native-full-screen" = false;
-                "full-screen-api.transition-duration.enter" = "0 0";
-                "full-screen-api.transition-duration.leave" = "0 0";
+          // lib.optionalAttrs isDarwin {
+            # Recommend by Aerospace
+            # see: https://nikitabobko.github.io/AeroSpace/goodies
+            #
+            # Disable macOS native fullscreen in Firefox
+            # Disable fullscreen transition animations
+            "full-screen-api.macos-native-full-screen" = false;
+            "full-screen-api.transition-duration.enter" = "0 0";
+            "full-screen-api.transition-duration.leave" = "0 0";
 
-                # Disable tabs-in-titlebar so the macOS traffic-light indicators
-                # remain in a dedicated titlebar at the top of the window. This
-                # is required because userChrome.css moves the tab strip to the
-                # bottom; without a separate titlebar the indicators would be
-                # dragged along with the tabs.
-                "browser.tabs.inTitlebar" = 0;
-              }
-            else
-              { }
-          );
+            # Disable tabs-in-titlebar so the macOS traffic-light indicators
+            # remain in a dedicated titlebar at the top of the window. This
+            # is required because userChrome.css moves the tab strip to the
+            # bottom; without a separate titlebar the indicators would be
+            # dragged along with the tabs.
+            "browser.tabs.inTitlebar" = 0;
+          };
 
         search = {
           force = true;
