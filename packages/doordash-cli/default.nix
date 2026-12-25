@@ -46,19 +46,14 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
     inherit urlTemplate platforms;
   };
 
-  meta = with pkgs.lib; {
+  meta = {
     description = "Terminal tool for ordering from DoorDash";
-    longDescription = ''
-      DoorDash CLI (dd-cli) is a terminal tool for ordering from DoorDash:
-      search restaurants and stores, browse menus, build a cart, reorder a
-      past order, and preview or check out, all from the command line.
-    '';
     homepage = "https://github.com/doordash-oss/doordash-cli";
     downloadPage = "https://github.com/doordash-oss/doordash-cli/releases";
     changelog = "https://github.com/doordash-oss/doordash-cli/releases/tag/v${finalAttrs.version}";
-    license = licenses.unfree;
+    license = lib.licenses.unfree;
     mainProgram = "dd-cli";
     platforms = binary.metaPlatforms;
-    sourceProvenance = [ sourceTypes.binaryNativeCode ];
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 })
