@@ -4,6 +4,7 @@
 # plugin on every home with a Rex server.
 args@{
   config,
+  inputs,
   lib,
   pkgs,
   perSystem,
@@ -50,7 +51,14 @@ let
     exec ${lib.getExe rex} "''${args[@]}"
   '';
   app = "/Applications/Rex.app";
-  terminfo = perSystem.self.rex-terminfo;
+  # Copied from the rex input: its package would bring Rex's closure along.
+  # ncurses files an entry under its first letter on Linux, and under that
+  # letter's hexadecimal code on macOS.
+  terminfo = pkgs.runCommand "rex-terminfo" { } ''
+    for name in x/xterm-rex 78/xterm-rex r/rex 72/rex; do
+      install -Dm644 ${inputs.rex}/xterm-rex.bin "$out/share/terminfo/$name"
+    done
+  '';
   style = import ./style.nix;
   domain = "com.superlogical.rex";
 
@@ -251,7 +259,9 @@ in
       # it too.
       home.packages = [ terminfo ];
       home.activation.rexTerminfo = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run --silence ${pkgs.ncurses}/bin/tic -x -o "$HOME/.terminfo" ${terminfo.src} \
+        run mkdir -p "$HOME/.terminfo"
+        run ${pkgs.coreutils}/bin/cp -R --no-preserve=mode --remove-destination \
+          ${terminfo}/share/terminfo/. "$HOME/.terminfo/" \
           || warnEcho "xterm-rex was not installed in ~/.terminfo"
       '';
     })
