@@ -722,7 +722,6 @@ async function boot() {
       signal: bootAbort.signal,
     });
   });
-  kernelModule.catch(() => {});
   const options = {
     signal: bootAbort.signal,
     shm: machine.shm,
