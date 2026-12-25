@@ -54,9 +54,7 @@ local function servers()
 
 	for _, language in ipairs(require("dotfiles.languages")) do
 		for name, settings in pairs(language.servers or {}) do
-			if next(settings) then
-				vim.lsp.config(name, settings)
-			end
+			vim.lsp.config(name, settings)
 			if available(name) then
 				vim.lsp.enable(name)
 			end
@@ -135,7 +133,7 @@ local function formatting()
 		format_on_save = { lsp_format = "fallback", timeout_ms = 500 },
 	})
 	vim.keymap.set("n", "<leader>cf", function()
-		require("conform").format({ async = true, lsp_format = "fallback", timeout_ms = 500 })
+		require("conform").format({ async = true, lsp_format = "fallback" })
 	end, { desc = "Format file" })
 
 	require("lint").linters_by_ft = linters_by_ft
@@ -162,10 +160,7 @@ local function rust()
 			end,
 			default_settings = {
 				["rust-analyzer"] = {
-					cargo = { allFeatures = true, loadOutDirsFromCheck = true, buildScripts = { enable = true } },
-					checkOnSave = true,
-					diagnostics = { enable = true },
-					procMacro = { enable = true },
+					cargo = { features = "all" },
 					files = {
 						exclude = {
 							".direnv",
@@ -179,7 +174,6 @@ local function rust()
 							"venv",
 							".venv",
 						},
-						watcher = "client",
 					},
 				},
 			},
@@ -188,11 +182,10 @@ local function rust()
 
 	require("crates").setup({
 		lsp = { enabled = true, actions = true, completion = true, hover = true },
-		completion = { crates = { enabled = true, max_results = 8, min_chars = 3 } },
 	})
 end
 
--- Typst: live preview in a browser, and pinning the main file.
+-- Typst: live preview in a browser.
 local function typst()
 	local wsl = vim.fn.has("wsl") == 1
 	-- No screen beside this Neovim to open a browser on: over SSH, or on Linux
@@ -203,8 +196,6 @@ local function typst()
 	require("typst-preview").setup({
 		-- From PATH. The plugin would download any it is not given, at startup.
 		dependencies_bin = { tinymist = "tinymist", websocat = "websocat" },
-		-- The plugin's default on WSL is wslview, which few systems ship.
-		open_cmd = wsl and "explorer.exe %s" or nil,
 	})
 
 	if headless then
@@ -228,22 +219,6 @@ local function typst()
 			end,
 		})
 	end
-
-	vim.api.nvim_create_user_command("TypstPin", function()
-		local client = vim.lsp.get_clients({ name = "tinymist" })[1]
-		if not client then
-			return vim.notify("tinymist not running!", vim.log.levels.ERROR)
-		end
-		client:request("workspace/executeCommand", {
-			command = "tinymist.pinMain",
-			arguments = { vim.api.nvim_buf_get_name(0) },
-		}, function(err)
-			vim.notify(
-				err and ("error pinning: " .. err.message) or "successfully pinned",
-				err and vim.log.levels.ERROR or vim.log.levels.INFO
-			)
-		end)
-	end, {})
 end
 
 function M.setup()
@@ -252,9 +227,6 @@ function M.setup()
 	-- machine.
 	require("blink.cmp").setup({
 		keymap = { preset = "enter" },
-		appearance = { nerd_font_variant = "mono" },
-		completion = { documentation = { auto_show = false } },
-		sources = { default = { "lsp", "path", "snippets", "buffer" } },
 		fuzzy = { implementation = "lua" },
 	})
 	formatting()

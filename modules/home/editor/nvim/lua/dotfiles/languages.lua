@@ -1,12 +1,28 @@
--- Language support, one entry per language as in the dotfiles'
--- languages.nix. Nothing here is installed: a language server, formatter or linter
--- is used when its executable is on PATH.
+-- Language support, one entry per language. Nothing here is installed: a
+-- language server, formatter or linter is used when its executable is on
+-- PATH. The dotfiles' languages.nix installs them for most languages.
 --
 -- parsers     Tree-sitter parsers to build
 -- servers     language servers (nvim-lspconfig names) and their settings
 -- formatters  conform.nvim formatters by filetype
 -- linters     nvim-lint linters by filetype
 -- textwidth   'textwidth' and 'colorcolumn' for the filetype named `name`
+
+local function vtsls_settings(parameter_names)
+	return {
+		inlayHints = {
+			parameterNames = { enabled = parameter_names },
+			parameterTypes = { enabled = true },
+			variableTypes = { enabled = true },
+			propertyDeclarationTypes = { enabled = true },
+			functionLikeReturnTypes = { enabled = true },
+			enumMemberValues = { enabled = true },
+		},
+		updateImportsOnFileMove = { enabled = "always" },
+		suggest = { completeFunctionCalls = true },
+	}
+end
+
 return {
 	{
 		name = "c",
@@ -19,13 +35,11 @@ return {
 		servers = {
 			cssls = {
 				settings = {
-					css = { validate = true, lint = { unknownAtRules = "ignore" } },
-					scss = { validate = true },
-					less = { validate = true },
+					css = { lint = { unknownAtRules = "ignore" } },
 				},
 			},
 			html = {},
-			jsonls = { settings = { json = { format = { enable = true }, validate = { enable = true } } } },
+			jsonls = {},
 			tombi = {},
 			yamlls = {},
 		},
@@ -46,10 +60,8 @@ return {
 					gopls = {
 						gofumpt = true,
 						usePlaceholders = true,
-						completeUnimported = true,
 						staticcheck = true,
 						semanticTokens = true,
-						analyses = { nilness = true, unusedparams = true, unusedwrite = true, useany = true },
 						hints = {
 							assignVariableTypes = true,
 							compositeLiteralFields = true,
@@ -76,30 +88,8 @@ return {
 		servers = {
 			vtsls = {
 				settings = {
-					typescript = {
-						inlayHints = {
-							parameterNames = { enabled = "literals" },
-							parameterTypes = { enabled = true },
-							variableTypes = { enabled = true },
-							propertyDeclarationTypes = { enabled = true },
-							functionLikeReturnTypes = { enabled = true },
-							enumMemberValues = { enabled = true },
-						},
-						updateImportsOnFileMove = { enabled = "always" },
-						suggest = { completeFunctionCalls = true },
-					},
-					javascript = {
-						inlayHints = {
-							parameterNames = { enabled = "all" },
-							parameterTypes = { enabled = true },
-							variableTypes = { enabled = true },
-							propertyDeclarationTypes = { enabled = true },
-							functionLikeReturnTypes = { enabled = true },
-							enumMemberValues = { enabled = true },
-						},
-						updateImportsOnFileMove = { enabled = "always" },
-						suggest = { completeFunctionCalls = true },
-					},
+					typescript = vtsls_settings("literals"),
+					javascript = vtsls_settings("all"),
 					vtsls = {
 						enableMoveToFileCodeAction = true,
 						autoUseWorkspaceTsdk = true,
@@ -108,21 +98,7 @@ return {
 				},
 			},
 			eslint = {
-				root_markers = {
-					".eslintrc",
-					".eslintrc.js",
-					".eslintrc.cjs",
-					".eslintrc.mjs",
-					".eslintrc.json",
-					".eslintrc.yaml",
-					".eslintrc.yml",
-					"eslint.config.js",
-					"eslint.config.mjs",
-					"eslint.config.cjs",
-					"eslint.config.ts",
-					"package.json",
-				},
-				settings = { workingDirectories = { mode = "auto" }, format = false },
+				settings = { format = false },
 			},
 		},
 		formatters = {
@@ -141,7 +117,6 @@ return {
 					Lua = {
 						runtime = { version = "LuaJIT" },
 						diagnostics = { globals = { "vim" } },
-						telemetry = { enable = false },
 					},
 				},
 			},

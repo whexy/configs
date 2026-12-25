@@ -1,11 +1,5 @@
--- Neovim configuration. See README.md for how plugins are pinned.
---
--- Profiles:
--- full     terminal Neovim with plugins, LSP, completion and formatting
--- minimal  options, keymaps and colors only: no plugin is downloaded
---          (NVIM_PROFILE=minimal)
--- vscode   inside vscode-neovim, which sets vim.g.vscode: the editing basics
---          and text-editing plugins; VS Code draws everything else
+-- Neovim configuration. See README.md for the profiles and how plugins are
+-- pinned.
 
 vim.loader.enable()
 
@@ -64,15 +58,11 @@ opt.expandtab = true
 opt.shiftwidth = 2
 opt.tabstop = 2
 opt.shiftround = true
-opt.autoindent = true
 opt.smartindent = true
 opt.formatoptions = "jcroqlnt"
-opt.inccommand = "nosplit"
 opt.grepprg = "rg --vimgrep"
-opt.grepformat = "%f:%l:%c:%m"
 opt.cursorline = true
 opt.signcolumn = "yes"
-opt.ruler = true
 opt.laststatus = full and 3 or 2
 opt.termguicolors = true
 opt.showmode = false
@@ -91,11 +81,9 @@ opt.wildmode = "longest:full,full"
 if full then
 	-- Project-local .nvim.lua, each trusted once (:help 'exrc').
 	opt.exrc = true
-	opt.secure = true
 	opt.textwidth = 80
 	opt.colorcolumn = "80"
 	opt.winminwidth = 5
-	opt.list = false
 	opt.foldtext = "v:lua.vim.fn.getline(v:foldstart) .. ' ...'"
 	opt.jumpoptions = "view"
 

@@ -48,7 +48,6 @@ end
 -- `features` turns on highlighting, indentation and folding; VS Code draws
 -- those itself.
 local function treesitter(features)
-	require("nvim-treesitter").setup({})
 	install_missing()
 
 	if not features then
@@ -148,7 +147,6 @@ end
 local function ui()
 	local map = vim.keymap.set
 
-	require("dracula").setup({})
 	require("nvim-web-devicons").setup({})
 	require("lualine").setup({})
 
@@ -160,7 +158,6 @@ local function ui()
 			close_command = delete_buffer,
 			right_mouse_command = delete_buffer,
 			diagnostics = "nvim_lsp",
-			always_show_bufferline = true,
 			diagnostics_indicator = function(_, _, diag)
 				return (diag.error and " E" .. diag.error .. " " or "") .. (diag.warning and " W" .. diag.warning or "")
 			end,
@@ -191,7 +188,6 @@ local function ui()
 		require("which-key").show({ global = false })
 	end, { desc = "Buffer Local Keymaps" })
 
-	require("telescope").setup({})
 	map("n", "<leader><space>", "<cmd>Telescope find_files<cr>", { desc = "Find files" })
 	map("n", "<leader>/", "<cmd>Telescope live_grep<cr>", { desc = "Grep in files" })
 	map(
@@ -205,7 +201,6 @@ local function ui()
 	require("ibl").setup({
 		indent = { char = "|", tab_char = "|" },
 		scope = { show_start = false, show_end = false },
-		exclude = { filetypes = { "help" } },
 	})
 
 	-- Firenvim's browser extension takes over a text field only when asked.

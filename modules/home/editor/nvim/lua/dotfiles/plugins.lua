@@ -108,17 +108,6 @@ local function reconcile()
 	end
 end
 
-local function installed(specs)
-	local dir = plugin_dir()
-	for _, spec in ipairs(specs) do
-		local name = spec.src:gsub("%.git$", ""):match("[^/]+$")
-		if not vim.uv.fs_stat(vim.fs.joinpath(dir, name)) then
-			return false
-		end
-	end
-	return true
-end
-
 -- Installs and loads `specs`. Returns whether all of them loaded, so that a
 -- machine without git or network still gets the rest of the configuration.
 function M.load(specs)
@@ -137,14 +126,12 @@ function M.load(specs)
 	})
 	reconcile()
 	local ok, err = pcall(vim.pack.add, specs, { confirm = false })
-	if ok and installed(specs) then
+	if ok then
 		return true
 	end
 	vim.schedule(function()
 		vim.notify(
-			"Plugins are not installed"
-				.. (ok and "" or (": " .. tostring(err)))
-				.. "\nRunning without them; see :checkhealth vim.pack",
+			"Plugins are not installed: " .. tostring(err) .. "\nRunning without them; see :checkhealth vim.pack",
 			vim.log.levels.WARN
 		)
 	end)

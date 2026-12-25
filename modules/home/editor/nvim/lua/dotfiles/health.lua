@@ -37,7 +37,7 @@ function M.check()
 	end
 
 	health.start("dotfiles: language tools on PATH")
-	local executable = require("dotfiles.lsp").executable
+	local lsp = require("dotfiles.lsp")
 	for _, language in ipairs(require("dotfiles.languages")) do
 		local present, missing = {}, {}
 		local function add(name)
@@ -47,7 +47,7 @@ function M.check()
 			end
 		end
 		for server in pairs(language.servers or {}) do
-			local name = require("dotfiles.lsp").server_executable(server)
+			local name = lsp.server_executable(server)
 			if name then
 				add(name)
 			end
@@ -55,7 +55,7 @@ function M.check()
 		for _, by_ft in ipairs({ language.formatters or {}, language.linters or {} }) do
 			for _, tools in pairs(by_ft) do
 				for _, tool in ipairs(tools) do
-					add(executable(tool))
+					add(lsp.executable(tool))
 				end
 			end
 		end
