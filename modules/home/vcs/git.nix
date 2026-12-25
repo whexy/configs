@@ -1,4 +1,3 @@
-# Git configuration
 {
   config,
   pkgs,
@@ -9,6 +8,10 @@
 let
   cfg = config.dotfiles.vcs;
   signingKey = flake.lib.sshKeys.rsa;
+  identity = {
+    name = "Wenxuan Shi";
+    email = "whexy@outlook.com";
+  };
 in
 {
   config = lib.mkIf cfg.git.enable {
@@ -19,15 +22,6 @@ in
       # on macOS from being automatically configured
       sessionVariables = {
         GIT_CONFIG_NOSYSTEM = "1";
-      };
-
-      # The Ed25519 key verifies only commits dated before the RSA key took
-      # over: Ed25519 signatures are easy to forge from 2027-04-03.
-      file.".git_allowed_signers" = lib.mkIf cfg.git.signing.enable {
-        text = ''
-          ${cfg.git.identity.email} ${signingKey}
-          ${cfg.git.identity.email} valid-before="20261205" ${flake.lib.sshKeys.ed25519Signing}
-        '';
       };
     };
 
@@ -41,20 +35,20 @@ in
           ".claude/"
         ];
 
-        signing = lib.mkIf cfg.git.signing.enable {
+        signing = {
           key = signingKey;
           signByDefault = true;
+          # The Ed25519 key verifies only commits dated before the RSA key took
+          # over: Ed25519 signatures are easy to forge from 2027-04-03.
+          allowedSigners = ''
+            ${identity.email} ${signingKey}
+            ${identity.email} valid-before="20261205" ${flake.lib.sshKeys.ed25519Signing}
+          '';
         };
 
         settings = {
-          user = { inherit (cfg.git.identity) name email; };
-
-          gpg = lib.mkIf cfg.git.signing.enable {
-            format = "ssh";
-            ssh = {
-              allowedSignersFile = "~/.git_allowed_signers";
-            };
-          };
+          user = identity;
+          gpg.format = "ssh";
 
           credential = {
             "https://github.com" = {
@@ -69,9 +63,8 @@ in
 
       delta = {
         enable = true;
-        enableGitIntegration = true; # use delta as default git diff viewer/pager
+        enableGitIntegration = true;
         options = {
-          line-numbers = true;
           side-by-side = true;
         };
       };
@@ -79,7 +72,7 @@ in
       jujutsu = {
         enable = true;
         settings = {
-          user = { inherit (cfg.git.identity) name email; };
+          user = identity;
         };
       };
     };

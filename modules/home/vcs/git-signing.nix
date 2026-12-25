@@ -8,13 +8,11 @@ args@{
 let
   osConfig = args.osConfig or null;
   cfg = config.dotfiles.vcs;
-  onepassword =
-    if osConfig != null then osConfig.programs._1password-gui.package else pkgs._1password-gui;
   localSigner =
     if pkgs.stdenv.hostPlatform.isDarwin then
       "/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
     else
-      "${onepassword}/bin/op-ssh-sign";
+      "${osConfig.programs._1password-gui.package}/bin/op-ssh-sign";
   signer = pkgs.writeShellScript "ssh-sign" ''
     if [ -n "''${SSH_CONNECTION:-}" ]; then
       exec ${pkgs.openssh}/bin/ssh-keygen "$@"
@@ -27,8 +25,9 @@ in
     lib.mkIf
       (
         cfg.git.enable
-        && cfg.git.signing.enable
-        && (pkgs.stdenv.hostPlatform.isDarwin || cfg.git.opSshSigning)
+        && (
+          pkgs.stdenv.hostPlatform.isDarwin || (osConfig.dotfiles.security.onepasswordGui.enable or false)
+        )
       )
       {
         programs.git.settings.gpg.ssh.program = toString signer;
