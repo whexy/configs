@@ -32,11 +32,12 @@ on() {
 # Revokes the sessions on $2 that $1's older links to it left behind; $1
 # keeps only the newest.
 revoke_replaced() {
-  local from=$1 to=$2 sessions id
+  local from=$1 to=$2 sessions ids id
   sessions=$(on "$to" auth session list --json) || return
-  for id in $(jq -r --arg label "T3 Code · ${label[$from]}" '
+  ids=$(jq -r --arg label "T3 Code · ${label[$from]}" '
     [.[] | select(.subject == "mcp-client" and .client.label == $label)]
-    | sort_by(.issuedAt) | .[:-1][] | .sessionId' <<<"$sessions"); do
+    | sort_by(.issuedAt) | .[:-1][] | .sessionId' <<<"$sessions") || return
+  for id in $ids; do
     on "$to" auth session revoke "$id" >/dev/null || return
   done
 }
@@ -56,9 +57,11 @@ link() {
 declare -A env_id label
 up=()
 for host in "${members[@]}"; do
-  if descriptor=$(curl -q -fsS --max-time 10 "${tailnet_url[$host]}/.well-known/t3/environment"); then
-    env_id[$host]=$(jq -r '.environmentId' <<<"$descriptor")
-    label[$host]=$(jq -r '.label' <<<"$descriptor")
+  if descriptor=$(curl -q -fsS --max-time 10 "${tailnet_url[$host]}/.well-known/t3/environment") &&
+    id=$(jq -er '.environmentId' <<<"$descriptor") &&
+    name=$(jq -er '.label' <<<"$descriptor"); then
+    env_id[$host]=$id
+    label[$host]=$name
     up+=("$host")
   else
     fail "no T3 Code server answers on $host"
