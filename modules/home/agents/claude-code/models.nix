@@ -3,27 +3,21 @@
 # Compatible providers additionally require ANTHROPIC_BASE_URL.
 { lib, llmGateways }:
 let
-  roles = [
-    {
-      prompt = "FABLE model";
-      export = "ANTHROPIC_DEFAULT_FABLE_MODEL";
-    }
-    {
-      prompt = "OPUS model";
-      export = "ANTHROPIC_DEFAULT_OPUS_MODEL";
-    }
-    {
-      prompt = "SONNET model";
-      export = "ANTHROPIC_DEFAULT_SONNET_MODEL";
-    }
-    {
-      prompt = "HAIKU model";
-      export = "ANTHROPIC_DEFAULT_HAIKU_MODEL";
-    }
-  ];
-  # Both gateways expose an Anthropic-compatible endpoint serving their
-  # whole catalog; Claude Code appends /v1/messages to the base URL. They
-  # accept the key in the x-api-key header.
+  roles =
+    map
+      (role: {
+        prompt = "${role} model";
+        export = "ANTHROPIC_DEFAULT_${role}_MODEL";
+      })
+      [
+        "FABLE"
+        "OPUS"
+        "SONNET"
+        "HAIKU"
+      ];
+  # A gateway exposes an Anthropic-compatible endpoint serving its whole
+  # catalog; Claude Code appends /v1/messages to the base URL. It accepts the
+  # key in the x-api-key header.
   #
   # The public endpoints sit behind Cloudflare Access, whose service token
   # goes in ANTHROPIC_CUSTOM_HEADERS: `Name: Value` pairs, newline-separated.
@@ -67,7 +61,7 @@ let
         };
       };
     };
-  gateways = lib.attrValues (lib.mapAttrs gatewayEntries llmGateways.gateways);
+  gateways = lib.mapAttrsToList gatewayEntries llmGateways.gateways;
 in
 lib.concatMap (gateway: [
   gateway.default

@@ -44,8 +44,7 @@ let
           };
         };
         skillsRoot = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
+          type = lib.types.str;
           description = "Home-relative directory the agent reads user skills from.";
         };
         settings = lib.mkOption {
@@ -62,11 +61,6 @@ let
                 entries = lib.mkOption {
                   type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
                   description = "The model picker's entries.";
-                };
-                mcpFormat = lib.mkOption {
-                  type = lib.types.str;
-                  default = name;
-                  description = "Shape of the MCP servers agent-settings maintains, a key of `dotfiles.agents.mcp.rendered`.";
                 };
                 maintainedSettings = lib.mkOption {
                   type = lib.types.attrsOf lib.types.anything;
@@ -107,7 +101,7 @@ let
             resetEnv
             managedLinks
             ;
-          mcpServers = cfg.mcp.rendered.${h.settings.mcpFormat};
+          mcpServers = cfg.mcp.rendered.${name};
           real = "${h.package}/bin/${h.binary}";
         }
       );

@@ -5,23 +5,19 @@
   tailnet,
   access,
   policy,
-  model,
-  smallModel,
   mcpServers,
 }:
 {
   "$schema" = "https://opencode.ai/v2/config.json";
-  inherit model;
+  # A gateway's provider ID prefixes the model.
+  model = "cliproxyapi/claude-opus-5-5";
   # Session titles are OpenCode's small-model task.
-  agents.title.model = smallModel;
+  agents.title.model = "cliproxyapi/claude-sonnet-5-5";
   agents.plan.disabled = true;
-  default_agent = "build";
   update = "disable";
   share = "disabled";
-  # The plugin registers a provider per gateway, each with the gateway's
-  # live model list from its Codex model catalog. It reads the agenix
-  # secrets itself because OpenCode's shared background server outlives the
-  # launch that started it.
+  # The plugin reads the agenix secrets itself because OpenCode's shared
+  # background server outlives the launch that started it.
   plugins = [
     {
       package = "${./plugins/proxy}";
@@ -33,10 +29,7 @@
         # port, so it stays on the public origins there.
         gateways = lib.mapAttrsToList (
           id: gateway:
-          removeAttrs gateway [
-            "relayPort"
-            "tailnetUrl"
-          ]
+          gateway
           // {
             inherit id;
             access = !tailnet;

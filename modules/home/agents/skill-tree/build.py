@@ -83,7 +83,7 @@ skills = out / "skills"
 skills.mkdir(parents=True)
 for name, (source, origin) in sorted(sources.items()):
     target = skills / name
-    shutil.copytree(source, target, symlinks=False)
+    shutil.copytree(source, target)
     # Store copies are read-only; patching and the next copy need write access.
     for path in [target, *target.rglob("*")]:
         path.chmod(path.stat().st_mode | 0o200)

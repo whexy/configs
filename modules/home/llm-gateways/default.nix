@@ -4,7 +4,9 @@
 # application, where every request also needs its service-token headers
 # (`dotfiles.cloudflareAccess.serviceToken`). A home on the tailnet
 # (`tailnet`) reaches the tailnet origins directly, one with a tailnet relay
-# (`relay`) through its relay, and only a home on neither the public ones.
+# (`dotfiles.tailnetRelay`) through its relay, and a home on neither the
+# public ones. OpenCode stays on the public origins of a relay home, because
+# its plugin does not check who holds the relay's port.
 # The API keys are agenix secrets; each consumer declares `secrets` in its own
 # gate, reads the files at run time, and sends them its own way.
 args@{
@@ -18,9 +20,7 @@ let
   cfg = config.dotfiles.llmGateways;
   relay = config.dotfiles.tailnetRelay;
   access = config.dotfiles.cloudflareAccess.serviceToken;
-  # agenix paths are shell fragments ("''${XDG_RUNTIME_DIR}/agenix/..." on
-  # Linux, "$(getconf DARWIN_USER_TEMP_DIR)/agenix/..." on Darwin), so a
-  # consumer expands them at run time.
+  # A shell fragment, expanded at run time (lib/secret-env.nix).
   secretPath = name: config.age.secrets.${name}.path;
   gateway = lib.types.submodule {
     options = {
@@ -54,10 +54,6 @@ let
       catalogUrl = lib.mkOption {
         type = lib.types.str;
         description = "The catalog on the public origin.";
-      };
-      websockets = lib.mkOption {
-        type = lib.types.bool;
-        description = "Whether the gateway serves Responses over a WebSocket.";
       };
       searchRoutes = lib.mkOption {
         type = lib.types.listOf lib.types.str;
@@ -170,7 +166,6 @@ in
           # `client_version` selects the Codex catalog over OpenAI's list.
           catalogPath = "/v1/models?client_version=${pkgs.llm-agents.codex.version}";
           catalogUrl = baseUrl + catalogPath;
-          websockets = true;
           relayPort = 47301;
           # Antigravity drops the hosted search tool, and Chat Completions
           # upstreams turn a Messages search tool into a client function the
@@ -204,38 +199,24 @@ in
       '';
     };
 
-    relay = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = config.dotfiles.tailnetRelay.enable;
-        defaultText = lib.literalExpression "config.dotfiles.tailnetRelay.enable";
-        description = ''
-          Whether Claude Code and Codex reach the gateways' tailnet origins
-          through this home's tailnet relay instead of their public ones.
-          OpenCode stays on the public origins: its plugin does not check
-          who holds the relay's port.
-        '';
-      };
-    };
-
     routes = lib.mkOption {
       type = lib.types.attrsOf route;
       readOnly = true;
       default = lib.mapAttrs (
         id: gateway:
-        if cfg.relay.enable then
+        if relay.enable then
           relayRoute id gateway
         else if cfg.tailnet.enable then
           tailnetRoute gateway
         else
           publicRoute gateway
       ) cfg.gateways;
-      defaultText = lib.literalMD "each gateway's relay route where `relay.enable` is set, its tailnet route where `tailnet.enable` is, otherwise its public route";
+      defaultText = lib.literalMD "each gateway's relay route where `dotfiles.tailnetRelay` is on, its tailnet route where `tailnet.enable` is set, otherwise its public route";
       description = "How Claude Code, Codex and agy reach each gateway, keyed like `gateways`.";
     };
   };
 
-  config = lib.mkIf cfg.relay.enable {
+  config = lib.mkIf relay.enable {
     dotfiles.tailnetRelay.forwards = lib.mapAttrs (_: gateway: {
       port = gateway.relayPort;
       upstream = gateway.tailnetUrl;

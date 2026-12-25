@@ -11,7 +11,7 @@ Forwards relay plain HTTP from a loopback port to a tailnet HTTPS origin,
 opening the TLS themselves. A feature adds its own wherever the relay is on:
 
 - Claude Code, Codex and agy reach CLIProxyAPI at its tailnet origin, with no
-  Cloudflare Access (`dotfiles.llmGateways.relay`). OpenCode stays on the
+  Cloudflare Access. OpenCode stays on the
   public origin, since its plugin does not check who holds the relay's port.
 - Atuin syncs, `wechat` reaches the WeChat relay, `transcribe` reaches
   wetype-asr, and agents register the tldraw MCP server.

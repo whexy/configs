@@ -16,9 +16,7 @@ in
         in its own gate, so only homes that send the token hold it.
       '';
     };
-    # agenix paths are shell fragments ("''${XDG_RUNTIME_DIR}/agenix/..." on
-    # Linux, "$(getconf DARWIN_USER_TEMP_DIR)/agenix/..." on Darwin), so a
-    # consumer expands them at run time.
+    # Shell fragments, expanded at run time (lib/secret-env.nix).
     idPath = lib.mkOption {
       type = lib.types.str;
       readOnly = true;

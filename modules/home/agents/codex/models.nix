@@ -26,9 +26,7 @@ let
           inherit (gateway) name;
           base_url = "${endpoint.baseUrl}/v1";
           model_catalog_url = endpoint.catalogUrl;
-          wire_api = "responses";
-          supports_websockets = gateway.websockets;
-          requires_openai_auth = false;
+          supports_websockets = true;
           env_key = "OPENAI_API_KEY";
           env_http_headers = endpoint.secretHeaders;
         };

@@ -13,11 +13,6 @@ let
         default = null;
         description = "Endpoint of a remote server, spoken to over streamable HTTP.";
       };
-      headers = lib.mkOption {
-        type = lib.types.attrsOf lib.types.str;
-        default = { };
-        description = "HTTP headers sent to a remote server.";
-      };
       command = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
@@ -28,16 +23,11 @@ let
         default = [ ];
         description = "Arguments of a local server's command.";
       };
-      env = lib.mkOption {
-        type = lib.types.attrsOf lib.types.str;
-        default = { };
-        description = "Environment of a local server.";
-      };
     };
   };
 
-  optional = name: value: lib.optionalAttrs (value != { } && value != [ ]) { ${name} = value; };
   remote = s: s.url != null;
+  stdio = s: { inherit (s) command; } // lib.optionalAttrs (s.args != [ ]) { inherit (s) args; };
 
   formats = {
     # Claude names the transport of a remote server only.
@@ -48,17 +38,11 @@ let
           type = "http";
           inherit (s) url;
         }
-        // optional "headers" s.headers
       else
-        { inherit (s) command; } // optional "args" s.args // optional "env" s.env;
+        stdio s;
 
     # Codex tells the transports apart by `url` versus `command`.
-    codex =
-      s:
-      if remote s then
-        { inherit (s) url; } // optional "http_headers" s.headers
-      else
-        { inherit (s) command; } // optional "args" s.args // optional "env" s.env;
+    codex = s: if remote s then { inherit (s) url; } else stdio s;
 
     opencode =
       s:
@@ -67,20 +51,13 @@ let
           type = "remote";
           inherit (s) url;
         }
-        // optional "headers" s.headers
       else
         {
           type = "local";
           command = [ s.command ] ++ s.args;
-        }
-        // optional "environment" s.env;
+        };
 
-    agy =
-      s:
-      if remote s then
-        { serverUrl = s.url; } // optional "headers" s.headers
-      else
-        { inherit (s) command; } // optional "args" s.args // optional "env" s.env;
+    agy = s: if remote s then { serverUrl = s.url; } else stdio s;
   };
 in
 {

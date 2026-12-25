@@ -8,10 +8,10 @@ in
 {
   build =
     {
-      packages ? [ ],
-      local ? { },
-      override ? { },
-      docs ? { },
+      packages,
+      local,
+      override,
+      docs,
     }:
     pkgs.runCommand "agent-skills"
       {

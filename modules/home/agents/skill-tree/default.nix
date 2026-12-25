@@ -14,13 +14,7 @@ let
   # Each root is a real directory holding one link per skill directory, never
   # per file: Codex skips a skill whose SKILL.md is a link out of the
   # skill's directory, and Claude Code keeps `synced/` in its root.
-  roots = lib.unique (
-    lib.sort lib.lessThan (
-      lib.filter (root: root != null) (
-        lib.mapAttrsToList (_: harness: harness.skillsRoot) config.dotfiles.agents.harnesses
-      )
-    )
-  );
+  roots = lib.mapAttrsToList (_: harness: harness.skillsRoot) config.dotfiles.agents.harnesses;
 in
 {
   options.dotfiles.agents.skills = {
@@ -95,18 +89,6 @@ in
   };
 
   config = lib.mkIf config.dotfiles.agents.enable {
-    assertions = lib.mapAttrsToList (name: o: {
-      assertion =
-        lib.length (
-          lib.filter lib.id [
-            (o.patches != [ ])
-            (o.replace != null)
-            o.ignore
-          ]
-        ) == 1;
-      message = "dotfiles.agents.skills.override.${name} must set exactly one of patches, replace or ignore.";
-    }) cfg.override;
-
     home.file =
       lib.genAttrs roots (_: {
         source = "${tree}/links";

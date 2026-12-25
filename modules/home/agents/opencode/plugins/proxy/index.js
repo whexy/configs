@@ -185,13 +185,9 @@ function catalogEntry(editor, gatewayIds, id) {
   }
 }
 
-function deepClone(value) {
-  return structuredClone(value);
-}
-
 function effortVariant(entry, pkg, effort) {
   const provided = entry?.variants?.find((variant) => variant.id === effort);
-  if (provided) return deepClone(provided);
+  if (provided) return structuredClone(provided);
   switch (pkg) {
     case "@opencode/ai/providers/anthropic":
       return {
@@ -224,6 +220,12 @@ function effortVariant(entry, pkg, effort) {
   }
 }
 
+const DEFAULT_CAPABILITIES = {
+  tools: true,
+  input: ["text", "image"],
+  output: ["text"],
+};
+
 function proxyModel(editor, gatewayIds, gateway, served) {
   const id = served.id;
   const match = catalogEntry(editor, gatewayIds, id);
@@ -238,7 +240,7 @@ function proxyModel(editor, gatewayIds, gateway, served) {
   } = match?.model.settings ?? {};
   const base = match?.model ?? {
     name: id,
-    capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
+    capabilities: DEFAULT_CAPABILITIES,
     variants: [],
     time: { released: 0 },
     cost: [],
@@ -249,35 +251,24 @@ function proxyModel(editor, gatewayIds, gateway, served) {
   // The catalog entry's provider identity would route usage and options to
   // that vendor instead of this provider.
   const { canonical: _canonical, ...model } = base;
-  const modelEfforts = Array.isArray(served.efforts)
-    ? served.efforts
-    : undefined;
-  const variants = modelEfforts
-    ? modelEfforts.map((effort) => effortVariant(model, pkg, effort))
-    : (model.variants ?? []);
+  const { efforts, defaultEffort } = served;
+  const variants = efforts
+    ? efforts.map((effort) => effortVariant(model, pkg, effort))
+    : model.variants;
   const defaultSettings = {};
-  if (
-    modelEfforts &&
-    modelEfforts.length > 0 &&
-    typeof served.defaultEffort === "string" &&
-    !modelEfforts.includes(served.defaultEffort)
-  ) {
-    console.warn(
-      `${gateway.id}: default reasoning effort ${served.defaultEffort} for ${id} is not in ${gateway.name}'s effort list`,
-    );
-  }
-  if (
-    modelEfforts &&
-    typeof served.defaultEffort === "string" &&
-    modelEfforts.includes(served.defaultEffort)
-  ) {
-    Object.assign(
-      defaultSettings,
-      effortVariant(model, pkg, served.defaultEffort).settings,
-    );
+  if (efforts?.length > 0 && defaultEffort) {
+    if (efforts.includes(defaultEffort))
+      Object.assign(
+        defaultSettings,
+        effortVariant(model, pkg, defaultEffort).settings,
+      );
+    else
+      console.warn(
+        `${gateway.id}: default reasoning effort ${defaultEffort} for ${id} is not in ${gateway.name}'s effort list`,
+      );
   }
   return {
-    ...deepClone(model),
+    ...structuredClone(model),
     id,
     modelID: id,
     providerID: gateway.id,
@@ -287,16 +278,12 @@ function proxyModel(editor, gatewayIds, gateway, served) {
     // known ones.
     name: served.name,
     capabilities: {
-      ...(model.capabilities ?? {
-        tools: true,
-        input: ["text", "image"],
-        output: ["text"],
-      }),
-      input: served.input ?? model.capabilities?.input ?? ["text", "image"],
+      ...model.capabilities,
+      input: served.input ?? model.capabilities.input,
     },
     compatibility: {
-      ...(model.compatibility ?? {}),
-      ...(typeof served.effortUpdates === "boolean"
+      ...model.compatibility,
+      ...(served.effortUpdates !== undefined
         ? { supportsEffortUpdates: served.effortUpdates }
         : {}),
     },
@@ -402,7 +389,7 @@ async function setupGateway(ctx, options, gatewayIds, gateway) {
           // OpenCode selects session transport from the provider, not the
           // model. Only WebSocket-capable Responses adapters consume it;
           // Messages and Chat Completions adapters keep using HTTP.
-          ...(gateway.websockets ? { transport: "websocket" } : {}),
+          transport: "websocket",
         },
         headers: state.credentials.headers,
       },
@@ -467,17 +454,14 @@ async function setupGateway(ctx, options, gatewayIds, gateway) {
       .then((changed) => changed && ctx.provider.reload())
       .catch((error) => console.error(error));
   }, REFRESH_MS);
-  return { state, stop: () => clearInterval(timer) };
+  return () => clearInterval(timer);
 }
 
 export default {
   id: "dotfiles.proxy",
   setup: async (ctx) => {
-    const options = ctx.options;
-    const gateways = options.gateways.map((gateway) => ({
-      ...gateway,
-      baseUrl: gateway.baseUrl.replace(/\/+$/, ""),
-    }));
+    const { options } = ctx;
+    const { gateways } = options;
     const gatewayIds = new Set(gateways.map((gateway) => gateway.id));
     const running = await Promise.all(
       gateways.map((gateway) =>
@@ -497,6 +481,6 @@ export default {
       });
     });
 
-    return () => running.forEach(({ stop }) => stop());
+    return () => running.forEach((stop) => stop());
   },
 };
