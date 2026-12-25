@@ -69,6 +69,10 @@ type Exec struct {
 	Timeout       time.Duration
 	Log           *slog.Logger
 	observeExit   func(int) error
+	// grace replaces terminationGrace when set, and env extends the rebuild's
+	// environment, so tests run side by side without waiting the full grace.
+	grace time.Duration
+	env   []string
 }
 
 // Switch builds and activates sha's configuration, from the tree narHash
@@ -96,6 +100,9 @@ func (e *Exec) Switch(ctx context.Context, sha, narHash string) error {
 	// child would leave them running (and holding our pipes), so the whole
 	// process group is signalled on cancellation.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if e.env != nil {
+		cmd.Env = append(os.Environ(), e.env...)
+	}
 	// Own the pipes: exec.Cmd.Wait must reap the leader without closing output
 	// that its descendants are still writing.
 	stdout, stdoutWriter, err := os.Pipe()
@@ -145,6 +152,10 @@ func (e *Exec) Switch(ctx context.Context, sha, narHash string) error {
 	// Cancellation always runs the full grace: EOF does not prove that every
 	// descendant exited, and the reserved zombie leader keeps the group present.
 	ctxDone := ctx.Done()
+	graceDuration := e.grace
+	if graceDuration == 0 {
+		graceDuration = terminationGrace
+	}
 	var grace <-chan time.Time
 	var timer *time.Timer
 	defer func() {
@@ -157,7 +168,7 @@ func (e *Exec) Switch(ctx context.Context, sha, narHash string) error {
 		cancelErr = err
 		ctxDone = nil
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
-		timer = time.NewTimer(terminationGrace)
+		timer = time.NewTimer(graceDuration)
 		grace = timer.C
 	}
 	for waitDone != nil || outputDone != nil || grace != nil {
