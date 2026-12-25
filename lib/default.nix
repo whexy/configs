@@ -101,6 +101,8 @@ in
 
   userService = import ./user-service.nix;
 
+  uuidFrom = import ./uuid.nix;
+
   secretEnv = import ./secret-env.nix { inherit lib; };
 
   agenixDecrypt = import ./agenix-decrypt.nix;
