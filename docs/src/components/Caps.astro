@@ -3,7 +3,7 @@ import { capNotes, categories } from "../data/hosts";
 
 const examples = categories
   .flatMap((cat) => cat.hosts)
-  .filter((host) => ["ellison", "sheridan", "b3srv0"].includes(host.label))
+  .filter((host) => ["chicago", "sheridan", "b3srv0"].includes(host.label))
   .map((host) => `${host.label} = ${host.caps.join(" + ")}`);
 ---
 

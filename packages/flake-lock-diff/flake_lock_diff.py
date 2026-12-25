@@ -42,7 +42,7 @@ def nix(*args):
 # Representative hosts stand in for their platform; other hosts' private
 # packages are not reported.
 ROOTS = {
-    "nixos": "nixosConfigurations.ellison.config.system.build.toplevel.drvPath",
+    "nixos": "nixosConfigurations.seeley.config.system.build.toplevel.drvPath",
     "darwin": "darwinConfigurations.sheridan.system.drvPath",
 }
 

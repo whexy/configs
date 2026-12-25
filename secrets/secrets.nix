@@ -16,7 +16,6 @@ let
   hosts = members [
     "chicago"
     "deimos"
-    "ellison"
     "mudd"
     "neith"
     "phobos"
@@ -32,7 +31,6 @@ let
     "wenxuan@venus"
     "whexy@chicago"
     "whexy@deimos"
-    "whexy@ellison"
     "whexy@mudd"
     "whexy@neith"
     "whexy@phobos"
@@ -59,8 +57,6 @@ let
   # Machines without a post-quantum key, which get no file. Each rejoins its
   # files once its key is in keys/ and they are rekeyed.
   offline = [
-    "ellison"
-    "whexy@ellison"
     "whexy@wsl"
     "wsl"
   ];

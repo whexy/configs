@@ -37,13 +37,6 @@ export const categories: Category[] = [
     label: "NixOS",
     hosts: [
       {
-        label: "ellison",
-        hardware: "home workstation",
-        caps: ["base", "dev", "gui"],
-        ...nixos("ellison"),
-        note: "Home workstation. The daily driver. Gaming included.",
-      },
-      {
         label: "seeley",
         hardware: "lab desktop",
         caps: ["base", "dev"],
@@ -221,7 +214,7 @@ export const stack: { name: string; note: string }[] = [
 
 /** Commands cycled through in the hero terminal. */
 export const heroCommands: string[] = [
-  nixos("ellison").cmd,
+  nixos("mudd").cmd,
   darwin("chicago").cmd,
   home("wenxuan@mars").cmd,
 ];

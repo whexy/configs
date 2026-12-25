@@ -9,7 +9,7 @@ vim.lsp.config("nixd", {
 			options = {
 				-- All NixOS hosts import the shared dotfiles option declarations.
 				nixos = {
-					expr = flake .. ".nixosConfigurations.ellison.options",
+					expr = flake .. ".nixosConfigurations.seeley.options",
 				},
 				darwin = {
 					expr = flake .. ".darwinConfigurations.sheridan.options",
