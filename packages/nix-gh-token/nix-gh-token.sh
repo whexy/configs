@@ -5,7 +5,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
   --out)
     out="${2:-}"
-    shift 2
+    shift
+    [ $# -eq 0 ] || shift
     ;;
   --help | -h)
     echo "usage: nix-gh-token --out <file> <host/owner>..."
