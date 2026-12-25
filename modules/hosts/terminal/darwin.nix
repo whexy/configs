@@ -1,5 +1,6 @@
 {
   config,
+  flake,
   lib,
   pkgs,
   ...
@@ -22,7 +23,7 @@ in
         target = "unix:${
           config.users.users.${config.dotfiles.host.username}.home
         }/Library/Application Support/rex/server.sock";
-        port = toString cfg.port;
+        port = toString flake.lib.rexPort;
       in
       ''
         if rexPorts=$(${tailscale} serve status --json | ${lib.getExe pkgs.jq} -r --arg target ${lib.escapeShellArg target} '

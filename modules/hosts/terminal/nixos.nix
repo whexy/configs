@@ -1,5 +1,6 @@
 {
   config,
+  flake,
   inputs,
   lib,
   ...
@@ -14,9 +15,9 @@ in
   config = lib.mkIf (config.dotfiles.network.tailscale.enable && cfg.enable) {
     # On WSL the Windows node forwards to the user's personal server.
     dotfiles.network.wslServe.rex = lib.mkIf wsl {
-      inherit (cfg) port;
+      port = flake.lib.rexPort;
       https = true;
-      target = "127.0.0.1:${toString cfg.port}";
+      target = "127.0.0.1:${toString flake.lib.rexPort}";
     };
 
     # Only a local tailscaled can identify callers to the login server.
@@ -25,7 +26,7 @@ in
       accounts.${config.dotfiles.host.username}.principals = [ "tailscale:whexy@github" ];
       tailscaleServe = {
         enable = true;
-        httpsPort = cfg.port;
+        httpsPort = flake.lib.rexPort;
       };
     };
   };

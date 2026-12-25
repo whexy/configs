@@ -21,9 +21,9 @@ let
       served =
         if platform.wsl.enable then network.wslServe ? rex && cfg.rex.server.enable else route.enable;
     in
+    # A bare host name: the route is on the port Rex clients try by default.
     if network.tailscale.enable && served && config.home.username == host.username then
-      # Rex clients try HTTPS on 7297 for a bare host name.
-      if route.port == 7297 then account else "https://${account}:${toString route.port}"
+      account
     else
       null;
 in

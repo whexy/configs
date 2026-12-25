@@ -20,6 +20,10 @@ let
   # MagicDNS name of a tailnet node or ingress.
   tailnetHost = name: "${name}.at-basking.ts.net";
 
+  # HTTPS port of a host's Rex route. Rex clients try HTTPS on it for a bare
+  # host name, so a client adds a host by its MagicDNS name alone.
+  rexPort = 7297;
+
   # Name of the tailnet node a flake host is reached at. wsl shares its
   # Windows host's node, which keeps the Windows machine's name.
   tailnetNode = host: { wsl = "whexygamemaster"; }.${host} or host;
@@ -65,6 +69,7 @@ in
 
   inherit
     publicHost
+    rexPort
     tailnetHost
     tailnetNode
     overlays
