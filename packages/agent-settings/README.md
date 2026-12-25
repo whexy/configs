@@ -68,8 +68,8 @@ External config directories are reconciled when selecting a model in them.
   TOML comments survive edits. Retired Nix values are removed only when unchanged.
   These entries are maintained defaults, not security enforcement.
 - `dotfiles.agents.claude.managedSettings.enable` installs Claude's policy in the native
-  managed-settings directory on Darwin and NixOS: the Nix-store permission rules
-  and a 1-hour prompt cache TTL. API-key sessions otherwise get 5-minute caches,
+  managed-settings directory on Darwin and NixOS: the Nix-store permission rules,
+  a year of session history and a 1-hour prompt cache TTL. API-key sessions otherwise get 5-minute caches,
   and T3 Code offers to compact a thread once its cache expires. It is enabled by
   the system dev and headless-mac presets. Standalone Home Manager maintains the same user
   settings but cannot enforce system policy. No new Codex sandbox or

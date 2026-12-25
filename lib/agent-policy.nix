@@ -17,5 +17,8 @@ in
     };
     # API-key sessions otherwise get 5-minute prompt caches.
     promptCacheTtl = "1h";
+    # Claude Code otherwise deletes sessions after 30 days. The other agents
+    # keep theirs until told to delete them.
+    cleanupPeriodDays = 365;
   };
 }
