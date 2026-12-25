@@ -25,8 +25,6 @@
   ];
 
   hardware = {
-    enableRedistributableFirmware = true;
-
     graphics = {
       enable = true;
       enable32Bit = true;
@@ -36,23 +34,15 @@
 
     logitech.wireless.enable = true;
 
-    # Bluetooth support
     bluetooth = {
       enable = true;
-      powerOnBoot = true;
-      settings = {
-        General = {
-          Experimental = true;
-          FastConnectable = true;
-        };
-        Policy = {
-          AutoEnable = true;
-        };
+      settings.General = {
+        Experimental = true;
+        FastConnectable = true;
       };
     };
   };
 
-  # Enable Wake-on-LAN on the onboard Ethernet adapter
   networking.interfaces.enp5s0.wakeOnLan.enable = true;
 
   powerManagement.cpuFreqGovernor = "powersave";
@@ -72,7 +62,6 @@
     ];
     initrd.kernelModules = [ "dm-snapshot" ];
     kernelModules = [ "kvm-amd" ];
-    extraModulePackages = [ ];
     loader = {
       systemd-boot.enable = true;
       efi.canTouchEfiVariables = true;

@@ -3,7 +3,6 @@
   imports = [ inputs.self.homeModules.host-user ];
 
   dotfiles = {
-    wm.darwin.windowManager = "aerospace";
     tooling.simpleStudio.enable = true;
     agenticTooling = {
       iphoneUse.enable = true;

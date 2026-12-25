@@ -16,12 +16,7 @@
   };
 
   services = {
-    fstrim.enable = true;
     fwupd.enable = true;
-    btrfs.autoScrub = {
-      enable = true;
-      fileSystems = [ "/" ];
-    };
     # Subnet router for the campus ranges, which the wired port reaches.
     # `tailscale set` keeps routes after the flag is dropped, so withdrawing
     # them takes an explicit empty `--advertise-routes=`.

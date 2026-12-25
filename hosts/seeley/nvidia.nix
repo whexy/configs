@@ -10,10 +10,8 @@
   ];
 
   hardware.nvidia = {
-    package = config.boot.kernelPackages.nvidiaPackages.stable;
     # Turing is the oldest generation the open kernel module supports.
     open = true;
-    modesetting.enable = true;
     nvidiaSettings = false;
     prime = {
       offload = {

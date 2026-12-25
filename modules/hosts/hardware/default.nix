@@ -85,11 +85,6 @@
               default = false;
               description = "Whether the device is also a pointing device.";
             };
-            description = lib.mkOption {
-              type = lib.types.str;
-              default = "";
-              description = "Optional human-readable device name.";
-            };
           };
         }
       );

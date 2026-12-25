@@ -10,12 +10,10 @@
     ];
   };
 
-  # Incus guest on venus, sharing its public IP with k8s-4 and the other
-  # personal VM there; each node needs its own WireGuard port so the host's
-  # masquerade keeps preserving it. k8s-4 holds the default 41641.
   dotfiles = {
     autoUpgrade.enable = true;
     virtualization.docker.manyNetworks = true;
+    # Shares venus's public IP with k8s-4 (41641) and zoozve (41643).
     network.tailscale.port = 41642;
     platform.incusContainer.nvidia.enable = true;
     virtualization.docker.pruneImagesAfter = "336h";

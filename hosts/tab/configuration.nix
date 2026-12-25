@@ -38,8 +38,8 @@ in
         {
           name = "Calculator";
           command = [
-            "${lib.getExe waylandRun}"
-            "${lib.getExe pkgs.galculator}"
+            (lib.getExe waylandRun)
+            (lib.getExe pkgs.galculator)
           ];
           wayland = true;
         }

@@ -10,20 +10,7 @@
     (modulesPath + "/installer/scan/not-detected.nix")
   ];
 
-  dotfiles.hardware.monitors = [
-    {
-      connector = "DP-2";
-      resolution = {
-        width = 2560;
-        height = 1440;
-      };
-      scale = 1.0;
-    }
-  ];
-
   hardware = {
-    enableRedistributableFirmware = true;
-
     graphics = {
       enable = true;
       enable32Bit = true;
@@ -31,10 +18,7 @@
 
     cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 
-    bluetooth = {
-      enable = true;
-      powerOnBoot = true;
-    };
+    bluetooth.enable = true;
   };
 
   # The lab port only leases to MACs registered with CS IT. This one is

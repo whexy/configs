@@ -10,12 +10,10 @@
     ];
   };
 
-  # Incus guest on mars, sharing its public IP with k8s-5 and the other
-  # personal VM there; each node needs its own WireGuard port so the host's
-  # masquerade keeps preserving it. k8s-5 holds the default 41641.
   dotfiles = {
     autoUpgrade.enable = true;
     virtualization.docker.manyNetworks = true;
+    # Shares mars's public IP with k8s-5 (41641) and phobos (41643).
     network.tailscale.port = 41642;
     platform.incusContainer.nvidia.enable = true;
     virtualization.docker.pruneImagesAfter = "336h";

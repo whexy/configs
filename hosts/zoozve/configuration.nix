@@ -9,11 +9,9 @@
     ];
   };
 
-  # Incus guest on venus, sharing its public IP with k8s-4 and the other
-  # personal VM there; each node needs its own WireGuard port so the host's
-  # masquerade keeps preserving it. k8s-4 holds the default 41641.
   dotfiles = {
     autoUpgrade.enable = true;
+    # Shares venus's public IP with k8s-4 (41641) and neith (41642).
     network.tailscale.port = 41643;
     platform.incusVm = {
       enable = true;
