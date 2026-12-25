@@ -53,7 +53,7 @@ claims depend on. In a local checkout of that repo:
 
 ```sh
 git fetch --quiet
-git log --oneline <commit>..<branch-or-HEAD> -- <paths...>
+git log --oneline <commit>..origin/<branch> -- <paths...>
 ```
 
 - No output: nothing the entry depends on has changed. Use it as is.
