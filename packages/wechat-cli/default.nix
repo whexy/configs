@@ -31,7 +31,7 @@ python3.pkgs.buildPythonApplication {
     cp -r ${./skills} $out/share/skills
   '';
 
-  passthru.tests = { inherit (checks) lint typecheck; };
+  passthru.tests = { inherit (checks) typecheck; };
 
   meta = {
     description = "Message your own WeChat through the wechat-relay service";

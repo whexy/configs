@@ -8,7 +8,6 @@ extend = "../../ruff.toml"
 
 [tool.basedpyright]
 pythonVersion = "3.13"
-pythonPlatform = "All"
 typeCheckingMode = "recommended"
 # Discarding dict.pop() and similar results is idiomatic.
 reportUnusedCallResult = false

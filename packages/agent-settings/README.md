@@ -126,11 +126,10 @@ than discarding either writer's configuration.
 
 `harnesses.nix` in `modules/home/agents` writes the catalog and wraps each
 agent with `agent-settings <catalog> launch|select|sync`. Type checking
-(basedpyright) and linting (ruff) are separate flake checks:
+(basedpyright) is a flake check of its own; `just check` lints (ruff):
 
 ```sh
 nix build .#checks.aarch64-darwin.pkgs-agent-settings-typecheck --no-link -L
-nix build .#checks.aarch64-darwin.pkgs-agent-settings-lint --no-link -L
 ```
 
 Use the appropriate system attribute on Linux. The dev shell provides the same

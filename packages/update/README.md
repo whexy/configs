@@ -47,7 +47,7 @@ only its prebuilds' pins), which the package reads with `lib.importJSON`;
   archive; their pins follow each dependency's version in the lockfile, and
   the package hands the archive to the install script.
 - `script`: an `UpdateError` raised in `update.py` fails that package. This
-  package's lint, typecheck and tests cover every `update.py`.
+  package's typecheck and tests cover every `update.py`.
 
 Any kind also takes `subpackages`, `followBranch` and `alsoBuild`;
 `lib/updater.nix` says what each does.

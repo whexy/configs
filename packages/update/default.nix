@@ -61,7 +61,7 @@ pkgs.stdenvNoCC.mkDerivation {
     unit = checks.sourceTest "unit" [ python3 ] ''
       python3 -m unittest discover -s tests -t . -v
     '';
-    inherit (checks) lint typecheck;
+    inherit (checks) typecheck;
   };
 
   meta = {

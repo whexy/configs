@@ -37,7 +37,7 @@ python3.pkgs.buildPythonApplication {
 
   passthru = {
     inherit devPython;
-    tests = { inherit (checks) lint typecheck; };
+    tests = { inherit (checks) typecheck; };
   };
 
   meta = {
