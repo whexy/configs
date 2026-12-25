@@ -13,4 +13,8 @@ in
   # The wrapper names files inside neovim-unwrapped, so both must come from
   # the same channel.
   inherit (source) neovim-unwrapped wrapNeovimUnstable;
+
+  # Stable's Neovide runs a test that hangs with Neovim 0.13
+  # (NixOS/nixpkgs#600285); unstable's skips it.
+  inherit (source) neovide;
 }
