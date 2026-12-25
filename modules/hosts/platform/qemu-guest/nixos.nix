@@ -1,6 +1,7 @@
 { config, lib, ... }:
 let
   cfg = config.dotfiles.platform.qemuGuest;
+  diskParts = import ../../../../lib/disk-parts.nix;
   virtioGuest = import ../../../../lib/virtio-guest.nix;
 in
 {
@@ -23,23 +24,7 @@ in
       content = {
         type = "gpt";
         partitions = {
-          boot = {
-            size = "512M";
-            type = "EF00";
-            content = {
-              type = "filesystem";
-              format = "vfat";
-              mountpoint = "/boot";
-              mountOptions = [
-                "fmask=0022"
-                "dmask=0022"
-              ];
-              extraArgs = [
-                "-n"
-                "NIXBOOT"
-              ];
-            };
-          };
+          boot = diskParts.esp "512M";
           root = {
             size = "100%";
             content = {
