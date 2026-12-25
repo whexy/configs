@@ -9,7 +9,6 @@ build-incus-vm HOST:
 
     PASSPHRASE_FILE=$(mktemp)
     trap 'rm -f "$PASSPHRASE_FILE"' EXIT
-    chmod 600 "$PASSPHRASE_FILE"
 
     read -r -s -p "LUKS passphrase: " PASSPHRASE
     echo
@@ -36,12 +35,7 @@ build-incus-vm HOST:
     sudo mv {{HOST}}.qcow2 result/{{HOST}}/{{HOST}}.qcow2
     sudo chown "$(id -u):$(id -g)" result/{{HOST}}/{{HOST}}.qcow2
 
-    METADATA=$(nix build \
-        .#nixosConfigurations.{{HOST}}.config.system.build.images.lxc-metadata \
-        --no-link \
-        --print-out-paths)
-    METADATA_FILE=$(find "$METADATA/tarball" -name '*.tar.xz' -type f -print -quit)
-    cp -L "$METADATA_FILE" result/{{HOST}}/incus-metadata.tar.xz
+    {{just_executable()}} _incus-tarball {{HOST}} images.lxc-metadata incus-metadata
 
     echo ""
     echo "Build complete!"
@@ -65,20 +59,8 @@ build-incus-container HOST:
     mkdir -p result/{{HOST}}
 
     echo "Building {{HOST}} container rootfs..."
-    ROOTFS=$(nix build \
-        .#nixosConfigurations.{{HOST}}.config.system.build.tarball \
-        --no-link \
-        --print-out-paths)
-    ROOTFS_FILE=$(find "$ROOTFS/tarball" -name '*.tar.xz' -type f -print -quit)
-    cp -L "$ROOTFS_FILE" result/{{HOST}}/{{HOST}}.tar.xz
-
-    METADATA=$(nix build \
-        .#nixosConfigurations.{{HOST}}.config.system.build.metadata \
-        --no-link \
-        --print-out-paths)
-    METADATA_FILE=$(find "$METADATA/tarball" -name '*.tar.xz' -type f -print -quit)
-    cp -L "$METADATA_FILE" result/{{HOST}}/incus-metadata.tar.xz
-    chmod u+w result/{{HOST}}/*.tar.xz
+    {{just_executable()}} _incus-tarball {{HOST}} tarball {{HOST}}
+    {{just_executable()}} _incus-tarball {{HOST}} metadata incus-metadata
 
     echo ""
     echo "Build complete!"
@@ -89,6 +71,15 @@ build-incus-container HOST:
     echo "  incus image import --alias {{HOST}}-image result/{{HOST}}/incus-metadata.tar.xz result/{{HOST}}/{{HOST}}.tar.xz"
     echo "  incus launch {{HOST}}-image {{HOST}} -c security.nesting=true"
     echo "  incus exec {{HOST}} -- login -f whexy"
+
+# Build the tarball system.build.ATTR of HOST into result/HOST/NAME.tar.xz.
+_incus-tarball HOST ATTR NAME:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    OUT=$(nix build .#nixosConfigurations.{{HOST}}.config.system.build.{{ATTR}} --no-link --print-out-paths)
+    TARBALL=$(find "$OUT/tarball" -name '*.tar.xz' -type f -print -quit)
+    install -m 644 "$TARBALL" result/{{HOST}}/{{NAME}}.tar.xz
 
 # Build WSL tarball for import (requires sudo)
 build-wsl:
