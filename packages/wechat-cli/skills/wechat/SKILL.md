@@ -42,7 +42,7 @@ wechat send -f report.pdf -f data.csv           # several attachments
   tables and keep it short. Lead with the outcome.
 - Each text and each attachment is a separate message.
 
-`send` exits 0 whether the message was delivered or queued; when queued it
+Any command that fails exits 1 with the message on stderr. `send` exits 0 whether the message was delivered or queued; when queued it
 prints `queued: <reason>` to stderr. Messages queue while another ask is
 waiting for its reply, or when the 24h send window is closed (the bot can only
 send within 24 hours of the user's last message to it). The relay reminds the
@@ -80,8 +80,3 @@ time across all machines, so yours may wait behind another.
 - `--json` prints one object: `text`, `time`, optional `quote`, and
   `attachments` (each with `kind`, `name`, `size`, and optional `transcript`,
   `path`, `error`).
-
-## Exit codes
-
-`0` success (delivered or queued) · `1` error (message on stderr), relay not
-online, or ask cancelled/failed · `3` no reply before timeout.

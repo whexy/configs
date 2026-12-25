@@ -20,7 +20,7 @@ let
 in
 python3.pkgs.buildPythonApplication {
   pname = "wechat-cli";
-  version = "0.2.0";
+  inherit ((lib.importTOML ./pyproject.toml).project) version;
   pyproject = true;
   inherit src;
 

@@ -25,5 +25,4 @@ include = ["src"]
 reportAny = false
 reportExplicitAny = false
 reportUnknownMemberType = false
-reportUnknownArgumentType = false
 reportUnknownVariableType = false

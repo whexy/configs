@@ -6,6 +6,7 @@ authentication.
 """
 
 import contextlib
+import http.client
 import json
 import os
 import secrets
@@ -31,10 +32,6 @@ class RelayError(Exception):
     @property
     def transient(self) -> bool:
         return self.status is None or self.status >= 500
-
-
-def base_url() -> str:
-    return (os.environ.get("WECHAT_RELAY_URL") or DEFAULT_URL).rstrip("/")
 
 
 def encode_multipart(fields: dict[str, str], files: list[Path]) -> tuple[bytes, str]:
@@ -66,8 +63,8 @@ def encode_multipart(fields: dict[str, str], files: list[Path]) -> tuple[bytes, 
 
 
 class Relay:
-    def __init__(self, url: str | None = None) -> None:
-        self.url: str = (url or base_url()).rstrip("/")
+    def __init__(self) -> None:
+        self.url: str = (os.environ.get("WECHAT_RELAY_URL") or DEFAULT_URL).rstrip("/")
 
     def _open(
         self,
@@ -88,40 +85,37 @@ class Relay:
             with contextlib.suppress(ValueError, AttributeError):
                 detail = json.loads(detail).get("error") or detail
             raise RelayError(f"relay: HTTP {error.code}: {detail}".strip(), error.code) from error
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+        except (OSError, http.client.HTTPException) as error:
             reason = getattr(error, "reason", error)
             raise RelayError(f"cannot reach the relay at {self.url}: {reason}") from error
 
-    def _json(self, method: str, path: str, timeout: float = API_TIMEOUT, **kw: Any) -> Json:
-        _, raw = self._open(method, path, timeout, **kw)
+    def _get(self, path: str, timeout: float = API_TIMEOUT) -> Json:
+        _, raw = self._open("GET", path, timeout)
         return json.loads(raw)
 
     def status(self) -> Json:
-        return self._json("GET", "/api/status")
+        return self._get("/api/status")
 
     def send(
-        self,
-        text: str,
-        files: list[Path],
-        kind: str | None = None,
-        require_reply: bool = False,
-        timeout: float | None = None,
+        self, text: str, files: list[Path], kind: str | None, reply_timeout: float | None
     ) -> tuple[int, Json]:
-        """Post a message; the status is 200 when delivered and 202 when queued."""
+        """Post a message, as an ask if it has a reply timeout.
+
+        The status is 200 when delivered and 202 when queued.
+        """
         fields = {"text": text}
         if kind:
             fields["as"] = kind
-        if require_reply:
+        if reply_timeout is not None:
             fields["require_reply"] = "true"
-        if timeout is not None:
-            fields["timeout"] = str(timeout)
+            fields["timeout"] = str(reply_timeout)
         body, content_type = encode_multipart(fields, files)
         code, raw = self._open("POST", "/send", SEND_TIMEOUT, body, content_type)
         return code, json.loads(raw)
 
     def wait_ask(self, ask_id: str, wait: int) -> Json:
         path = f"/api/asks/{urllib.parse.quote(ask_id)}?wait={wait}"
-        return self._json("GET", path, timeout=wait + API_TIMEOUT)
+        return self._get(path, timeout=wait + API_TIMEOUT)
 
     def cancel(self, ask_id: str) -> None:
         self._open("DELETE", f"/api/asks/{urllib.parse.quote(ask_id)}", timeout=5)

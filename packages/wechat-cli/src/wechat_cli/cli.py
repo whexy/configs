@@ -43,19 +43,12 @@ def read_text(words: list[str]) -> str:
     return " ".join(words)
 
 
-def check_files(files: list[Path]) -> None:
-    for path in files:
-        if not path.is_file():
-            raise RelayError(f"no such file: {path}")
-
-
 def post(relay: Relay, args: argparse.Namespace, require_reply: bool = False) -> Json:
     text = read_text(args.text)
-    check_files(args.file)
     if not text and not args.file:
         raise RelayError("nothing to send: give text, --file, or pipe text on stdin")
-    timeout = args.timeout if require_reply else None
-    code, resp = relay.send(text, args.file, args.kind, require_reply, timeout)
+    reply_timeout = args.timeout if require_reply else None
+    code, resp = relay.send(text, args.file, args.kind, reply_timeout)
     if code == 202:
         print(f"queued: {resp.get('reason')}", file=sys.stderr)
     return resp
@@ -68,16 +61,17 @@ def send(args: argparse.Namespace) -> None:
 
 
 def save_attachments(relay: Relay, ask_id: str, reply: Json, dest: Path) -> None:
-    dest.mkdir(parents=True, exist_ok=True)
     for n, att in enumerate(reply.get("attachments") or []):
         if not att.get("url"):
             continue
         # Prefix the ask and index so attachments with the same name never collide.
         path = dest / f"{ask_id}-{n}-{Path(att.get('name') or 'file').name}"
+        # The reply cannot be fetched again, so no failure here may lose it.
         try:
+            dest.mkdir(parents=True, exist_ok=True)
             path.write_bytes(relay.fetch(att["url"]))
             att["path"] = str(path)
-        except RelayError as error:
+        except (RelayError, OSError) as error:
             att["error"] = str(error)
 
 
@@ -110,7 +104,7 @@ def wait_reply(relay: Relay, ask_id: str, deadline: float) -> Json | None:
             continue
         match ask.get("state"):
             case "answered":
-                return ask.get("reply") or {}
+                return ask["reply"]
             case "expired":
                 return None
             case "cancelled":
