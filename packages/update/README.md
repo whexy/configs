@@ -28,19 +28,18 @@ saying why.
 
 The kinds, cheapest first:
 
-| Kind                 | Pins                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------- |
-| `nix-update`         | inline, with `nix-update --flake <name>` and the package's `args`                                 |
-| `github-branch`      | the head of a GitHub repository's default branch, with its commit date as `version`               |
-| `npm`                | an npm tarball, its vendored package-lock.json and `npmDepsHash`                                  |
-| `platform-binaries`  | one prebuilt archive per platform, downloaded to hash it                                          |
-| `manifest-checksums` | per-platform binaries whose hashes the vendor's manifest lists, so nothing is downloaded          |
-| `script`             | whatever the package's own `update.py` `main()` writes, with the `updater` library and `settings` |
+| Kind                | Pins                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| `nix-update`        | inline, with `nix-update --flake <name>` and the package's `args`                                 |
+| `github-branch`     | the head of a GitHub repository's default branch, with its commit date as `version`               |
+| `npm`               | an npm tarball, its vendored package-lock.json and `npmDepsHash`                                  |
+| `platform-binaries` | one prebuilt archive per platform, downloaded to hash it                                          |
+| `script`            | whatever the package's own `update.py` `main()` writes, with the `updater` library and `settings` |
 
-`github-branch`, `platform-binaries`, `manifest-checksums` and `script` write
-`sources.json` (`npm` only its prebuilds' pins), which the package reads with
-`lib.importJSON`; `flake.lib.platformBinary` fetches a per-platform pin from it
-with the `urlTemplate` and `platforms` the updater gets.
+`github-branch`, `platform-binaries` and `script` write `sources.json` (`npm`
+only its prebuilds' pins), which the package reads with `lib.importJSON`;
+`flake.lib.platformBinary` fetches a per-platform pin from it with the
+`urlTemplate` and `platforms` the updater gets.
 
 - `npm`: `flake.lib.npmTarball` sets up `lockfileFilter`, the jq filter that
   both the package's `postPatch` and the lockfile regeneration apply.
@@ -50,8 +49,8 @@ with the `urlTemplate` and `platforms` the updater gets.
 - `script`: an `UpdateError` raised in `update.py` fails that package. This
   package's lint, typecheck and tests cover every `update.py`.
 
-Any kind also takes `subpackages`, `followBranch`, `alsoBuild` and
-`allowDowngrade`; `lib/updater.nix` says what each does.
+Any kind also takes `subpackages`, `followBranch` and `alsoBuild`;
+`lib/updater.nix` says what each does.
 
 ## The nightly lane
 

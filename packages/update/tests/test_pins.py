@@ -6,7 +6,6 @@ from updater import UpdateError
 from updater.pins import (
     compare_releases,
     compare_versions,
-    dig,
     hex_to_sri,
     interpolate,
     read_sources,
@@ -43,12 +42,6 @@ class TemplateTest(unittest.TestCase):
     def test_unknown_placeholder(self):
         with self.assertRaises(UpdateError):
             interpolate("{version}/{arch}", version="1")
-
-    def test_dig(self):
-        doc = {"artifacts": {"x86_linux": {"checksum": "c"}}}
-        self.assertEqual(dig(doc, "artifacts.x86_linux.checksum"), "c")
-        with self.assertRaises(UpdateError):
-            dig(doc, "artifacts.arm.checksum")
 
 
 class VersionTest(unittest.TestCase):

@@ -57,18 +57,14 @@ pkgs.stdenvNoCC.mkDerivation {
     PYTHONPATH=${./skill-links} python3 ${./skill-repo-links.py} $src $out/share
   '';
 
-  passthru.updater = updater (
-    {
-      kind = "github-branch";
-      inherit owner repo;
-    }
-    // lib.optionalAttrs (alsoBuild != [ ]) { inherit alsoBuild; }
-  );
+  passthru.updater = updater {
+    kind = "github-branch";
+    inherit owner repo alsoBuild;
+  };
 
   meta = {
     description = "Agent skills from ${owner}/${repo}";
     homepage = github;
     changelog = "${github}/commits/${if sources == null then "HEAD" else sources.rev}";
-    platforms = lib.platforms.all;
   };
 }

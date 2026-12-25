@@ -17,8 +17,6 @@ let
     npm = {
       required = [ "lockfileFilter" ];
       optional = [
-        "package"
-        "distTag"
         # Dependencies whose install script downloads a prebuilt archive:
         # each name maps to its `urlTemplate` and `platforms`.
         "prebuilds"
@@ -28,15 +26,6 @@ let
       required = [
         "versionSource"
         "urlTemplate"
-        "platforms"
-      ];
-      optional = [ ];
-    };
-    manifest-checksums = {
-      required = [
-        "versionSource"
-        "manifestUrl"
-        "checksumPath"
         "platforms"
       ];
       optional = [ ];
@@ -55,8 +44,6 @@ let
     # Packages that read this package's pins, or attributes such as a
     # package's tests, built along with it.
     "alsoBuild"
-    # The upstream moves its pointer back, and the pin follows it.
-    "allowDowngrade"
     # Passthru fetchers whose hash follows the package version.
     "subpackages"
     # Passthru fetchers that move to their default branch's head whenever
@@ -68,12 +55,6 @@ let
     github = [
       "owner"
       "repo"
-    ];
-    npm = [ "package" ];
-    pypi = [ "package" ];
-    json = [
-      "url"
-      "path"
     ];
   };
 

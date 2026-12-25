@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from . import UpdateError, net, nix
-from .pins import dig, hex_to_sri, interpolate, read_sources, strip_v, write_sources
+from .pins import interpolate, read_sources, strip_v, write_sources
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -28,20 +28,14 @@ def latest_version(source: dict[str, Any]) -> str:
     if kind == "github":
         url = f"https://api.github.com/repos/{source['owner']}/{source['repo']}/releases/latest"
         return strip_v(net.fetch_json(url)["tag_name"])
-    if kind == "npm":
-        return npm_version(source["package"], source.get("tag", "latest"))
-    if kind == "pypi":
-        return pypi_release(source["package"])["info"]["version"]
-    if kind == "json":
-        return str(dig(net.fetch_json(source["url"]), source["path"]))
     raise UpdateError(f"unknown versionSource type {kind!r}")
 
 
-def npm_version(package: str, tag: str = "latest") -> str:
+def npm_version(package: str) -> str:
     tags = net.fetch_json(f"https://registry.npmjs.org/-/package/{package}/dist-tags")
-    if tag not in tags:
-        raise UpdateError(f"npm package {package} has no dist-tag {tag!r}")
-    return tags[tag]
+    if "latest" not in tags:
+        raise UpdateError(f"npm package {package} has no dist-tag 'latest'")
+    return tags["latest"]
 
 
 def pypi_release(package: str, version: str | None = None) -> dict[str, Any]:
@@ -81,7 +75,7 @@ def npm(pkg: Package, config: dict[str, Any]) -> None:
     package.json rather than by nix-update, starting from the tarball's
     npm-shrinkwrap.json when it ships one.
     """
-    latest = npm_version(config.get("package", pkg.pname), config.get("distTag", "latest"))
+    latest = npm_version(pkg.pname)
     if latest != pkg.version:
         nix.run(
             ["nix-update", "--flake", pkg.name, "--version", latest, "--src-only"], cwd=pkg.root
@@ -168,20 +162,6 @@ def platform_binaries(pkg: Package, config: dict[str, Any]) -> None:
     write_sources(pkg.dir, {"version": latest, "hashes": hashes})
 
 
-def manifest_checksums(pkg: Package, config: dict[str, Any]) -> None:
-    """Pin per-platform binaries from the checksums in the vendor's manifest."""
-    latest = latest_version(config["versionSource"])
-    platforms: dict[str, str] = config["platforms"]
-    if _pins_current(pkg, latest, platforms):
-        return
-    manifest = net.fetch_json(interpolate(config["manifestUrl"], version=latest))
-    hashes = {
-        system: hex_to_sri(dig(manifest, interpolate(config["checksumPath"], platform=token)))
-        for system, token in sorted(platforms.items())
-    }
-    write_sources(pkg.dir, {"version": latest, "hashes": hashes})
-
-
 def script(pkg: Package, _config: dict[str, Any]) -> None:
     path = pkg.dir / "update.py"
     if not path.exists():
@@ -214,7 +194,6 @@ KINDS: dict[str, Callable[[Package, dict[str, Any]], None]] = {
     "github-branch": github_branch,
     "npm": npm,
     "platform-binaries": platform_binaries,
-    "manifest-checksums": manifest_checksums,
     "script": script,
 }
 

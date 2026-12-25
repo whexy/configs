@@ -179,7 +179,7 @@ def update(pkg: Package, *, stage: bool) -> Update | None:
             pkg.attr(), apply="p: { inherit (p) version; changelog = p.meta.changelog or null; }"
         )
         new = info["version"]
-        if compare_releases(new, pkg.version) < 0 and not pkg.updater.get("allowDowngrade"):
+        if compare_releases(new, pkg.version) < 0:
             raise UpdateError(f"refusing to downgrade {pkg.version} -> {new}")
         check_targets(pkg, [pkg.name, *pkg.updater.get("alsoBuild", [])])
         if stage:

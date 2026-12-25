@@ -92,17 +92,6 @@ class UpdateTest(unittest.TestCase):
             driver.update(self.pkg, stage=False)
         self.assertEqual((self.pkg.dir / "sources.json").read_text(), '{"version": "2"}\n')
 
-    def test_downgrade_allowed(self):
-        self.pkg.updater["allowDowngrade"] = True
-        with (
-            self.write_version("1"),
-            self.evaluates_to("1"),
-            mock.patch("updater.driver.check_targets"),
-        ):
-            self.assertEqual(
-                driver.update(self.pkg, stage=False), driver.Update("demo", "2", "1", None)
-            )
-
     def test_failed_build_reverts(self):
         def fail(*_a):
             raise UpdateError("build failed")

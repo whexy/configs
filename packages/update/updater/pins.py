@@ -40,16 +40,6 @@ def interpolate(template: str, **values: str) -> str:
     return re.sub(r"\{([a-z_]+)\}", fill, template)
 
 
-def dig(document: Any, path: str) -> Any:
-    """Follow a dotted key path into nested objects."""
-    current = document
-    for key in path.split("."):
-        if not isinstance(current, dict) or key not in current:
-            raise UpdateError(f"no {path!r} in the document (stopped at {key!r})")
-        current = current[key]
-    return current
-
-
 def strip_v(tag: str) -> str:
     return tag[1:] if re.match(r"v\d", tag) else tag
 
