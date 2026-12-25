@@ -26,12 +26,14 @@ in
     )"
     if ! (
       umask 077
-      ${keygen} -pq > "$_agenix_tmp_key" 2>/dev/null
+      ${keygen} -pq > "$_agenix_tmp_key"
     ) || ! ${coreutils}/chmod -- 0600 "$_agenix_tmp_key"; then
       ${coreutils}/rm -f -- "$_agenix_tmp_key"
       exit 1
     fi
     if [[ ! -s "$_agenix_key" ]]; then
+      # One left from a lost key is a recipient nothing can decrypt for.
+      ${coreutils}/rm -f -- "$_agenix_pub"
       ${coreutils}/mv -f -- "$_agenix_tmp_key" "$_agenix_key"
     else
       ${coreutils}/rm -f -- "$_agenix_tmp_key"
