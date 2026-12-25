@@ -137,6 +137,12 @@ Flakes see only files git tracks, so `git add` new files first.
 
 - `just check` runs the formatters and linters.
 - `just verify` evaluates every host and standalone home, as CI does.
+  It prints each one's derivation, so to see which hosts a change affects,
+  diff its sorted output from before and after instead of evaluating the
+  hosts one by one.
+- `nix path-info --derivation .#<attr>` gives one configuration's derivation.
+  Do not use `nix eval --raw .#<attr>.drvPath`: `nix eval` skips the
+  evaluation cache, so it takes the full time again on an unchanged tree.
 - `nix build .#<package>` for a package you changed; CI builds every package
   and its tests.
 
