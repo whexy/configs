@@ -194,7 +194,7 @@ def linux_memory():
                 key, value = line.split(":", 1)
                 values[key] = int(value.split()[0]) * 1024
         total = values["MemTotal"]
-        available = values.get("MemAvailable", values.get("MemFree", 0))
+        available = values["MemAvailable"]
         return max(0, total - available), total
     except Exception:
         return None
@@ -208,14 +208,14 @@ def darwin_memory():
         output = command(["vm_stat"], timeout=0.4)
         total = int(memsize())
         page_match = re.search(r"page size of (\d+) bytes", output)
-        page_size = int(page_match.group(1)) if page_match else 4096
+        page_size = int(page_match.group(1))
         pages = {}
         for line in output.splitlines():
             match = re.match(r"([^:]+):\s+(\d+)\.", line)
             if match:
                 pages[match.group(1)] = int(match.group(2))
         available_pages = sum(
-            pages.get(name, 0) for name in ("Pages free", "Pages inactive", "Pages speculative")
+            pages[name] for name in ("Pages free", "Pages inactive", "Pages speculative")
         )
         return max(0, total - available_pages * page_size), total
     except Exception:
