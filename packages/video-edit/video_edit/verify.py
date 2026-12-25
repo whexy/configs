@@ -301,7 +301,7 @@ def diff_speech(expected, heard, cut_times, near=1.0):
         return best, cut_times[best]
 
     def repeated(units, seq, i1, i2):
-        n = i2 - i1
+        n = len(units)
         return seq[max(0, i1 - n) : i1] == units or seq[i2 : i2 + n] == units
 
     for op, i1, i2, j1, j2 in matcher.get_opcodes():
@@ -348,10 +348,6 @@ def diff_speech(expected, heard, cut_times, near=1.0):
     return issues, repeats, ratio
 
 
-def _plan_sha(plan):
-    return hashlib.sha256(json.dumps(plan["tracks"]["A1"]).encode()).hexdigest()[:16]
-
-
 def run_verify_audio(root, version=None):
     plan = root.plan(version)
     edit = Edit(root)
@@ -359,12 +355,20 @@ def run_verify_audio(root, version=None):
     audio = root / "verify" / f"audio_v{n}.wav"
     heard_path = root / "verify" / f"audio_v{n}.transcript.json"
     meta_path = root / "verify" / f"audio_v{n}.meta.json"
-    sha = _plan_sha(plan)
-    cached = heard_path.exists() and meta_path.exists() and read_json(meta_path).get("plan") == sha
+    source = Path(edit.main["path"])
+    if not source.is_file():
+        raise MediaError(f"not a file: {source}")
+    stat = source.stat()
+    a1 = json.dumps(plan["tracks"]["A1"]).encode()
+    key = {
+        "plan": hashlib.sha256(a1).hexdigest()[:16],
+        "size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+    }
+    cached = heard_path.exists() and meta_path.exists() and read_json(meta_path) == key
     if not cached:
-        source = silence.audio_cache(root, Path(edit.main["path"]))
         audio.parent.mkdir(parents=True, exist_ok=True)
-        assemble_audio(source, plan, audio)
+        assemble_audio(silence.audio_cache(root, source), plan, audio)
         eprint(f"transcribing {root.rel(audio)} (cut audio of v{n})")
         try:
             result = subprocess.run(
@@ -393,8 +397,10 @@ def run_verify_audio(root, version=None):
         if result.returncode != 0:
             tail = " ".join(result.stderr.strip().splitlines()[-3:])
             raise TranscribeError(f"transcribe failed ({result.returncode}): {tail}")
-        write_json(meta_path, {"plan": sha})
     _, heard = transcript.load(heard_path)
+    if not heard:
+        raise MediaError("the cut audio transcribed to nothing; is the main audio silent?")
+    write_json(meta_path, key)
     expected = kept_words(plan["ranges"], edit.words, plan["fps"])
     # Cut k starts range k, and the last one ends the output: the head and tail
     # trim speech like any other cut.
@@ -405,8 +411,6 @@ def run_verify_audio(root, version=None):
     for issue in issues:
         if issue["at_cut"]:
             flagged.setdefault(issue["cut"], []).append(issue)
-    if not heard and expected:
-        raise MediaError("the cut audio transcribed to nothing; is the main audio silent?")
     return (1 if flagged else 0), {
         "ok": not flagged,
         "version": n,

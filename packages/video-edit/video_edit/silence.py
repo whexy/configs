@@ -3,19 +3,21 @@
 whisper-1 word edges are not: on the user's footage most "words" are
 single hanzi with zero gaps, and 33 of 59 cut edges the user approved
 fall inside a whisper word, 21 of them in real silence. Silences come
-from ffmpeg `silencedetect` at the measured noise floor + 9 dB (the
-mic's floor is about -44.5 dB and pauses sit at -38 to -42 dB).
+from ffmpeg `silencedetect` a few dB above the measured noise floor.
 """
 
 import bisect
 import re
+import wave
 from pathlib import Path
+
+import numpy as np
 
 from .common import eprint, read_json, write_json
 from .media import run
 
 SAMPLE_RATE = 16000
-DEFAULTS = {"thresholdDb": None, "floorOffsetDb": 9, "fallbackDb": -35, "minDuration": 0.05}
+DEFAULTS = {"thresholdDb": None, "floorOffsetDb": 7, "fallbackDb": -35, "minDuration": 0.05}
 
 
 def settings(spec):
@@ -58,25 +60,23 @@ def audio_cache(root, source):
 
 
 def noise_floor(wav):
-    """ffmpeg astats' overall noise floor in dBFS, or None."""
-    log = run(
-        [
-            "ffmpeg",
-            "-hide_banner",
-            "-nostats",
-            "-i",
-            str(wav),
-            "-af",
-            "astats=measure_perchannel=none:measure_overall=Noise_floor",
-            "-f",
-            "null",
-            "-",
-        ]
-    ).stderr
-    m = re.search(r"Noise floor dB: (-?[\d.]+|-inf)", log)
-    if not m or m.group(1) == "-inf":
+    """The 1st percentile of the 50 ms windows' peaks in dBFS, or None.
+
+    Peaks, because silencedetect compares single samples. A percentile,
+    because a lossy codec leaves the odd window 5 to 20 dB below the room
+    noise, which is all a minimum such as astats' Noise_floor sees. None
+    when over 1% of the audio is digital silence.
+    """
+    with wave.open(str(wav), "rb") as w:
+        samples = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+    window = SAMPLE_RATE // 20
+    if samples.size < window:
         return None
-    return float(m.group(1))
+    whole = samples[: samples.size // window * window].reshape(-1, window)
+    # int16's lowest value has no positive counterpart, so take both ends.
+    peaks = np.maximum(whole.max(axis=1), -whole.min(axis=1).astype(np.int32))
+    floor = np.percentile(peaks, 1)
+    return round(float(20 * np.log10(floor / 32768)), 2) if floor > 0 else None
 
 
 def detect(wav, threshold_db, min_duration, duration=None):

@@ -75,7 +75,10 @@ def run_build(root, section=None, version=None, no_camera=False):
         )
 
     versions = root.plan_versions()
-    version = version or (versions[-1] + 1 if versions else 1)
+    if version is None:
+        version = versions[-1] + 1 if versions else 1
+    if version < 1:
+        raise UsageError(f"plan versions start at 1, not {version}")
     if version in versions:
         raise UsageError(f"plan v{version} exists; versions are never rebuilt")
 
@@ -105,13 +108,13 @@ def run_build(root, section=None, version=None, no_camera=False):
     paths = {"main": resolve_path(edit.main["path"])}
     if camera:
         paths["camera"] = resolve_path(camera["path"])
-    v3, markers, pending = [], [], {}
+    v3, broll, markers, pending = [], {}, [], {}
     for o in placed:
         slot_dir = root / "slots" / o["slot"]
         sig = definitions[o["slot"]]["signature"]
         done, why = passing_output(slot_dir, o["slot"], sig)
         if done:
-            paths[o["slot"]] = root.resolve_path(done)
+            broll[o["slot"]] = root.resolve_path(done)
             v3.append(
                 {
                     "source": "broll",
@@ -196,7 +199,7 @@ def run_build(root, section=None, version=None, no_camera=False):
     script_path = root / "resolve" / f"build_v{version}.py"
     run = exec_line(root.resolve_path(script_path))
     write_json(plan_path, plan)
-    script_path.write_text(resolve_scripts.build_script(plan, paths, run), encoding="ascii")
+    script_path.write_text(resolve_scripts.build_script(plan, paths, broll, run), encoding="ascii")
     return 0, {
         "ok": True,
         "version": version,

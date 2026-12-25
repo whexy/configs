@@ -405,7 +405,8 @@ def _unlisted(text, whitelist):
 
 
 def _visible(text, whitelist):
-    text = _unlisted(re.sub(r"&[a-z]+;|&#\d+;", " ", text), whitelist)
+    text = re.sub(r"<[^>]*>|&[a-z]+;|&#\d+;", " ", BLOCKS.sub(" ", text))
+    text = _unlisted(text, whitelist)
     return re.search(r"\w", text) is not None
 
 
@@ -422,11 +423,16 @@ def text_findings(src_dir, whitelist, limit=20):
             or "node_modules" in path.parts
         ):
             continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
-            continue
         rel = path.relative_to(src_dir.parent)
+        data = path.read_bytes()
+        # An MPEG transport stream shares TypeScript's suffix.
+        if path.suffix.lower() == ".ts" and b"\0" in data:
+            continue
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError as err:
+            findings.append(f"{rel}: cannot check its text, it is not UTF-8: {err}")
+            continue
         for n, line in enumerate(text.splitlines(), 1):
             if CJK.search(_unlisted(line, whitelist)):
                 findings.append(f"{rel}:{n}: CJK characters: {line.strip()[:60]}")

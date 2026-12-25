@@ -10,7 +10,6 @@ store path.
 """
 
 import contextlib
-import subprocess
 import tempfile
 import wave
 from pathlib import Path
@@ -20,7 +19,7 @@ from PIL import Image, ImageDraw
 
 from . import fonts, silence, transcript
 from .common import MediaError, UsageError, find_root
-from .media import run
+from .media import ffprobe, run
 from .timeline import kept_words
 
 BG = (18, 18, 22)
@@ -62,6 +61,10 @@ def pcm(video, start, end, wav=None):
     ffmpeg seek into compressed audio does not.
     """
     n = round((end - start) * RATE)
+    if wav is None and not ffprobe(
+        video, "-select_streams", "a", "-show_entries", "stream=index"
+    ).get("streams"):
+        return np.zeros(n, dtype=np.float32)
     if wav is not None:
         with wave.open(str(wav), "rb") as w:
             w.setpos(min(round(start * RATE), w.getnframes()))
@@ -69,7 +72,7 @@ def pcm(video, start, end, wav=None):
         data = data.astype(np.float32) / 32768.0
         return np.pad(data, (0, max(0, n - data.size)))[:n]
     with tempfile.NamedTemporaryFile(suffix=".wav") as f:
-        result = subprocess.run(
+        run(
             [
                 "ffmpeg",
                 "-y",
@@ -89,11 +92,8 @@ def pcm(video, start, end, wav=None):
                 "-c:a",
                 "pcm_s16le",
                 f.name,
-            ],
-            capture_output=True,
+            ]
         )
-        if result.returncode != 0:
-            return np.zeros(n, dtype=np.float32)
         with wave.open(f.name, "rb") as w:
             data = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
     data = data.astype(np.float32) / 32768.0
@@ -221,8 +221,11 @@ def run_strip(
     if not video.is_file():
         raise MediaError(f"not a file: {video}")
     root = None
-    with contextlib.suppress(UsageError):
+    if root_arg:
         root = find_root(root_arg)
+    else:
+        with contextlib.suppress(UsageError):
+            root = find_root()
     words, spans, wav = [], [], None
     if root:
         path = root.transcript_path(video)

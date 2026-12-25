@@ -74,6 +74,12 @@ def _subfolder(mp, parent, name):
     return mp.AddSubFolder(parent, name)
 
 
+def _add_tracks(tl, kind, count, *options):
+    while tl.GetTrackCount(kind) < count:
+        if not tl.AddTrack(kind, *options):
+            raise RuntimeError("AddTrack(%s) failed" % kind)
+
+
 def _new_timeline(project, mp, name):
     if name in [t.GetName() for t in _timelines(project)]:
         raise RuntimeError("timeline %s already exists" % name)
@@ -108,10 +114,8 @@ def _main(resolve, project):
     mp = project.GetMediaPool()
     clips, imported = _import(mp, mp.GetRootFolder(), [MAIN, CAMERA])
     tl = _new_timeline(project, mp, name)
-    while tl.GetTrackCount("video") < 2:
-        tl.AddTrack("video")
-    while tl.GetTrackCount("audio") < 2:
-        tl.AddTrack("audio", "stereo")
+    _add_tracks(tl, "video", 2)
+    _add_tracks(tl, "audio", 2, "stereo")
     base = tl.GetStartFrame()
     items = mp.AppendToTimeline([
         {"mediaPoolItem": clips[_norm(MAIN)], "trackIndex": 1, "recordFrame": base},
@@ -167,9 +171,7 @@ def _main(resolve, project):
         broll = dict((slot, found[_norm(path)]) for slot, path in BROLL.items())
         imported += more
     tl = _new_timeline(project, mp, TIMELINE)
-    while tl.GetTrackCount("video") < 3:
-        if not tl.AddTrack("video"):
-            raise RuntimeError("AddTrack(video) failed")
+    _add_tracks(tl, "video", 3)
     for index, label in TRACK_NAMES:
         tl.SetTrackName("video", index, label)
     base = tl.GetStartFrame()
@@ -198,8 +200,10 @@ def _main(resolve, project):
             markers += 1
     tl.SetCurrentTimecode(tl.GetStartTimecode())
     end = tl.GetEndFrame()
+    # V1's count is left out: it includes the linked audio items.
+    placed = appended.get("V2", 0) == len(V2) and appended.get("V3", 0) == len(V3)
     return {
-        "ok": end == base + TOTAL,
+        "ok": end == base + TOTAL and placed,
         "timeline": TIMELINE,
         "start_frame": base,
         "start_timecode": tl.GetStartTimecode(),
@@ -267,8 +271,8 @@ def sync_script(name, main_path, camera_path, run_line):
     return _header("sync-script", run_line) + data + PRELUDE + SYNC_MAIN + EPILOGUE
 
 
-def build_script(plan, paths, run_line):
-    """`paths` maps "main", "camera" and slot ids to the paths Resolve opens."""
+def build_script(plan, paths, broll, run_line):
+    """The paths Resolve opens: `paths` by "main" and "camera", `broll` by slot id."""
     tracks = plan["tracks"]
     v3 = [(item["slot"], item["rec_in"]) for item in tracks.get("V3", [])]
     data = (
@@ -278,7 +282,7 @@ def build_script(plan, paths, run_line):
         + _assign("MAIN", paths["main"])
         + _assign("CAMERA", paths.get("camera") if tracks.get("V2") else None)
         + _assign("BROLL_BIN", f"{plan['name']} B-roll")
-        + _assign("BROLL", {slot: paths[slot] for slot, _ in v3})
+        + _assign("BROLL", broll)
         + _assign("TRACK_NAMES", ((1, "Main"), (2, "Camera"), (3, "B-roll")))
         + _assign_rows("V1", [(i["src_in"], i["src_out"], i["rec_in"]) for i in tracks["V1"]])
         + _assign_rows(

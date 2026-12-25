@@ -1,5 +1,6 @@
 """`words` (kept words in output order) and `srt` (cues to a checked SRT)."""
 
+import bisect
 import re
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -72,7 +73,7 @@ def run_words(root, version=None, section=None, as_json=False):
 
 def apply_glossary(text, glossary):
     for wrong, right in sorted((glossary or {}).items(), key=lambda kv: -len(kv[0])):
-        text = re.sub(re.escape(wrong), right, text, flags=re.I)
+        text = re.sub(re.escape(wrong), lambda _, right=right: right, text, flags=re.I)
     return text
 
 
@@ -97,9 +98,10 @@ def build_cues(cues, words, settings, glossary):
     errors, warnings = [], []
     if not isinstance(cues, list) or not cues:
         return [], ["cues must be a non-empty list"], []
-    first, last = words[0]["i"], words[-1]["i"]
-    by_i = {w["i"]: w for w in words}
-    expected = first
+    # One section's words need not be numbered without gaps, so coverage is
+    # counted in positions.
+    index = [w["i"] for w in words]
+    expected = 0
     timed = []
     for n, cue in enumerate(cues):
         try:
@@ -107,20 +109,25 @@ def build_cues(cues, words, settings, glossary):
         except (KeyError, TypeError, ValueError):
             errors.append(f"cue {n}: needs integer from/to and text")
             continue
-        if a != expected:
-            if a > expected:
-                errors.append(f"cue {n}: words {expected}-{a - 1} are in no cue")
-            else:
-                errors.append(f"cue {n}: starts at word {a}, overlapping the previous cue")
-        if b < a or a not in by_i or b not in by_i:
-            errors.append(f"cue {n}: from {a} to {b} is not a range of kept words {first}-{last}")
-            expected = max(expected, b + 1)
+        lo, hi = bisect.bisect_left(index, a), bisect.bisect_right(index, b)
+        if lo > expected:
+            errors.append(f"cue {n}: words {index[expected]}-{index[lo - 1]} are in no cue")
+        elif lo < expected:
+            errors.append(f"cue {n}: starts at word {a}, overlapping the previous cue")
+        expected = max(expected, hi)
+        spoken_words = words[lo:hi]
+        if not spoken_words or (spoken_words[0]["i"], spoken_words[-1]["i"]) != (a, b):
+            errors.append(
+                f"cue {n}: from {a} to {b} is not a range of kept words {index[0]}-{index[-1]}"
+            )
             continue
-        expected = b + 1
+        if len(spoken_words) != b - a + 1:
+            errors.append(f"cue {n}: words {a}-{b} are not all in this section; split the cue")
+            continue
         text = apply_glossary(text.strip(), glossary)
         if not text:
             errors.append(f"cue {n}: empty text")
-        spoken = transcript.join(by_i[i]["word"] for i in range(a, b + 1))
+        spoken = transcript.join(w["word"] for w in spoken_words)
         heard = transcript.units(apply_glossary(spoken, glossary))
         written = transcript.units(text)
         if heard and SequenceMatcher(None, heard, written, autojunk=False).ratio() < 0.5:
@@ -140,12 +147,12 @@ def build_cues(cues, words, settings, glossary):
                 "from": a,
                 "to": b,
                 "text": text,
-                "start": by_i[a]["out_start"],
-                "end": by_i[b]["out_end"],
+                "start": spoken_words[0]["out_start"],
+                "end": spoken_words[-1]["out_end"],
             }
         )
-    if expected <= last:
-        errors.append(f"words {expected}-{last} are in no cue")
+    if expected < len(index):
+        errors.append(f"words {index[expected]}-{index[-1]} are in no cue")
     for cue, nxt in zip(timed, [*timed[1:], None], strict=False):
         end = cue["end"]
         if nxt is not None:

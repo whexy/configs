@@ -60,6 +60,10 @@ def _num(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def _timed(r):
+    return isinstance(r, dict) and _num(r.get("start")) and _num(r.get("end"))
+
+
 def _mid(w):
     return (w["start"] + w["end"]) / 2
 
@@ -116,7 +120,7 @@ def parse_ranges(edl, fps, duration):
         return ["edl.json needs a non-empty `ranges` list"], []
     total = frames_of(duration, fps)
     for k, r in enumerate(raw):
-        if not isinstance(r, dict) or not (_num(r.get("start")) and _num(r.get("end"))):
+        if not _timed(r):
             errors.append(f"range {k}: needs numeric start and end")
             continue
         src_in, src_out = frames_of(r["start"], fps), frames_of(r["end"], fps)
@@ -369,72 +373,90 @@ def snap(edl, words, silences, fps, cuts=None):
     """(new edl, report): every unlocked range edge moved into its silence."""
     cuts = {**CUT_DEFAULTS, **(cuts or {})}
     index = Words(words)
-    new = {**edl, "ranges": [dict(r) for r in edl.get("ranges") or []]}
-    report = {"edges": 0, "unchanged": 0, "moved": [], "short": [], "speech": [], "locked": []}
-    frames = []
-    for k, r in enumerate(new["ranges"]):
+    ranges = edl.get("ranges") or []
+    for k, r in enumerate(ranges):
+        if not _timed(r):
+            raise UsageError(f"edl.json range {k}: needs numeric start and end")
+    old = [(frames_of(r["start"], fps), frames_of(r["end"], fps)) for r in ranges]
+    frames, edges, locked, collapsed, joined = [], [], [], [], []
+    for k, r in enumerate(ranges):
+        pair = list(old[k])
         if r.get("lock"):
-            report["locked"].append(k)
-            frames.append((frames_of(r["start"], fps), frames_of(r["end"], fps)))
-            continue
-        pair = []
-        for kind, key in (("in", "start"), ("out", "end")):
-            report["edges"] += 1
-            old = frames_of(r[key], fps)
-            frame, status, span = snap_edge(kind, r[key], fps, silences, cuts)
-            pair.append(frame)
-            entry = {
-                "range": k,
-                "edge": key,
-                "from": round(old / fps, 4),
-                "to": round(frame / fps, 4),
-                "moved_ms": round(1000 * (frame - old) / fps),
-                "silence": [round(span[0], 3), round(span[1], 3)] if span else None,
-            }
-            if status == "ok":
-                report["unchanged"] += 1
-            elif status == "speech":
-                inside = index.containing(old / fps)
-                entry["inside_word"] = _label(inside) if inside else None
-                report["speech"].append(entry)
-            else:
-                report[status].append(entry)
-        if pair[1] <= pair[0]:
-            report.setdefault("collapsed", []).append(k)
-            pair = [frames_of(r["start"], fps), frames_of(r["end"], fps)]
+            locked.append(k)
         else:
-            before = [w["index"] for w in index.within(r["start"], r["end"])]
-            after = [w["index"] for w in index.within(pair[0] / fps, pair[1] / fps)]
-            if before != after:
-                gained = sorted(set(after) - set(before))
-                lost = sorted(set(before) - set(after))
-                note = []
-                if gained:
-                    note.append("+" + "".join(index.words[i]["word"] for i in gained))
-                if lost:
-                    note.append("-" + "".join(index.words[i]["word"] for i in lost))
-                report.setdefault("kept_words_changed", []).append(
-                    {"range": k, "change": " ".join(note)}
-                )
-            r["start"], r["end"] = round(pair[0] / fps, 4), round(pair[1] / fps, 4)
-        frames.append(tuple(pair))
+            for side, (kind, key) in enumerate((("in", "start"), ("out", "end"))):
+                pair[side], status, span = snap_edge(kind, r[key], fps, silences, cuts)
+                edges.append((k, side, key, status, span))
+            if pair[1] <= pair[0]:
+                collapsed.append(k)
+                pair = list(old[k])
+        frames.append(pair)
     # Two ranges that meet in one short silence can cross after snapping;
     # join them near the silence's middle instead, on a frame both edges
     # accept when the silence has one.
-    order = sorted(range(len(frames)), key=lambda i: frames[i][0])
+    snapped = [tuple(pair) for pair in frames]
+    order = sorted(range(len(snapped)), key=lambda i: snapped[i][0])
     for a, b in itertools.pairwise(order):
-        if frames[a][1] > frames[b][0] >= frames[a][0]:
-            span = silences.containing(frames[b][0] / fps)
-            if span and not (new["ranges"][a].get("lock") or new["ranges"][b].get("lock")):
+        if snapped[a][1] > snapped[b][0] >= snapped[a][0]:
+            span = silences.containing(snapped[b][0] / fps)
+            if span and a not in locked and b not in locked:
                 at = frames_of((span[0] + span[1]) / 2, fps)
                 windows = [edge_window(kind, span, fps, cuts)[0] for kind in ("out", "in")]
                 lo = max((w[0] for w in windows if w), default=at)
                 hi = min((w[1] for w in windows if w), default=at)
                 if lo <= hi:
                     at = min(max(at, lo), hi)
-                if frames[a][0] < at < frames[b][1]:
-                    new["ranges"][a]["end"] = new["ranges"][b]["start"] = round(at / fps, 4)
-                    report.setdefault("joined", []).append([a, b])
+                if snapped[a][0] < at < snapped[b][1]:
+                    frames[a][1] = frames[b][0] = at
+                    joined.append([a, b])
+
+    report = {"edges": len(edges), "unchanged": 0, "moved": [], "short": [], "speech": []}
+    report["locked"] = locked
+    for k, side, key, status, span in edges:
+        before, after = old[k][side], frames[k][side]
+        if status != "short" and after != before:
+            status = "moved"
+        elif status == "moved":
+            status = "ok"
+        if status == "ok":
+            report["unchanged"] += 1
+            continue
+        entry = {
+            "range": k,
+            "edge": key,
+            "from": round(before / fps, 4),
+            "to": round(after / fps, 4),
+            "moved_ms": round(1000 * (after - before) / fps),
+            "silence": [round(span[0], 3), round(span[1], 3)] if span else None,
+        }
+        if status == "speech":
+            inside = index.containing(before / fps)
+            entry["inside_word"] = _label(inside) if inside else None
+        report[status].append(entry)
+
+    new = {**edl, "ranges": [dict(r) for r in ranges]}
+    changed = []
+    for k, r in enumerate(new["ranges"]):
+        if k in locked or (k in collapsed and tuple(frames[k]) == old[k]):
+            continue
+        t0, t1 = (f / fps for f in frames[k])
+        before = {w["index"] for w in index.within(r["start"], r["end"])}
+        after = {w["index"] for w in index.within(t0, t1)}
+        note = [
+            sign + "".join(index.words[i]["word"] for i in sorted(found))
+            for sign, found in (("+", after - before), ("-", before - after))
+            if found
+        ]
+        if note:
+            changed.append({"range": k, "change": " ".join(note)})
+        r["start"], r["end"] = round(t0, 4), round(t1, 4)
+    for key, value in (
+        ("collapsed", collapsed),
+        ("kept_words_changed", changed),
+        ("joined", joined),
+    ):
+        if value:
+            report[key] = value
     moves = [abs(m["moved_ms"]) for m in report["moved"] + report["short"]]
     report["median_move_ms"] = round(statistics.median(moves)) if moves else 0
     report["max_move_ms"] = max(moves) if moves else 0

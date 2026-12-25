@@ -119,8 +119,10 @@ def parser():
 
 def _slot_root(args):
     """Edit root for slot commands, from the cwd or else the slot's spec path."""
-    try:
+    if args.root:
         return find_root(args.root)
+    try:
+        return find_root()
     except UsageError:
         slot = Path(args.slot)
         data = read_json(slot / "slot.json" if slot.is_dir() else slot)
