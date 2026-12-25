@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Report package version changes between two flake.lock files.
 
 One representative host per platform is evaluated under both lock files, and
@@ -51,27 +50,20 @@ ROOTS = {
 class Graph:
     """Derivation metadata, fetched lazily and shared across roots."""
 
-    def __init__(self, show=None):
-        self.show = show or self._nix_show
+    def __init__(self):
         self.nodes = {}
-
-    @staticmethod
-    def _nix_show(paths):
-        return json.loads(nix("derivation", "show", *(STORE + p for p in paths)))
 
     def fetch(self, paths):
         missing = sorted(set(paths) - self.nodes.keys())
         if not missing:
             return
-        shown = self.show(missing)
-        # Nix 2.33 nests derivations and drops the store prefix from keys.
-        shown = shown.get("derivations", shown)
-        for key, drv in shown.items():
-            inputs = drv.get("inputs", {}).get("drvs", drv.get("inputDrvs", {}))
+        # The format of Nix 2.33 and later.
+        shown = json.loads(nix("derivation", "show", *(STORE + p for p in missing)))
+        for key, drv in shown["derivations"].items():
             outputs = drv.get("outputs", {}).values()
             self.nodes[key.removeprefix(STORE)] = {
                 "name": drv["name"],
-                "inputs": [p.removeprefix(STORE) for p in inputs],
+                "inputs": [p.removeprefix(STORE) for p in drv["inputs"]["drvs"]],
                 "fixed": any("hash" in o or "hashAlgo" in o for o in outputs),
             }
 
@@ -208,8 +200,8 @@ def report(inputs, grouped, failures):
     return "\n".join(lines).rstrip() + "\n"
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+def main():
+    parser = argparse.ArgumentParser(prog="flake-lock-diff", description=__doc__.splitlines()[0])
     parser.add_argument("old_lock", help="flake.lock to compare against")
     parser.add_argument("flake", nargs="?", default=".", help="flake to evaluate")
     parser.add_argument(
@@ -219,7 +211,7 @@ def main(argv=None):
         default=1,
         help="evaluations run in parallel (each takes a few GiB)",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args()
 
     old_lock = json.loads(Path(args.old_lock).read_text(encoding="utf-8"))
     new_lock = json.loads(Path(args.flake, "flake.lock").read_text(encoding="utf-8"))
