@@ -11,15 +11,6 @@
  ## Primary Workflow
  
  ### Step 1. Search Use Cases
-@@ -33,7 +37,7 @@
- Once you have relevant `id`(s) from the search results, call `retrieve` to get the full guide(s)—including both specific use-case guides that match your task and any broader discipline guide (e.g., `html`, `css`, `js`, `forms`, `accessibility`, `color`, `performance`, `security`) that applies. You can pass multiple IDs separated by commas.
- 
- ```sh
--npx -y modern-web-guidance@latest retrieve "<id>"
-+modern-web-guidance retrieve "<id>"
- ```
- 
- If `retrieve` saves large output (> 9.5 KB) to a temporary file to prevent truncation, read that file path in full using your file-reading tool (reading remaining line ranges if needed)—do not use `cat` or `head`.
 @@ -43,7 +47,6 @@
  Before concluding, cross-check your implementation against the retrieved guide(s):
  - **Applicable Guidance & Fallbacks**: Ensure the relevant modern patterns and necessary fallback strategies from the guide are correctly applied, without forcing unrequested features.
@@ -28,15 +19,6 @@
  - Do not run `legacy-scan`; it's for detecting legacy patterns to modernize, not this.
  
  ## Alternative flow: Modernize an existing codebase
-@@ -53,7 +56,7 @@
- > **Note**: `legacy-scan` scans for a curated subset (~20% of the guidance corpus).
- 
- ```sh
--npx -y modern-web-guidance@latest legacy-scan <path> --json
-+modern-web-guidance legacy-scan <path> --json
- ```
- 
- 1. Scan: Run `legacy-scan <path> --json` to detect legacy web platform patterns across the project or directory.
 @@ -62,12 +65,6 @@
  4. Modernize (when the user asked to modernize rather than only audit/report): Retrieve each finding's guide (`retrieve "<guide-id>"` via Step 2), apply the replacement (keeping existing libraries as fallbacks where the guide requires one), and re-run `legacy-scan <path>` on the modified files to confirm resolution.
     - Dropped findings and kept fallbacks still match static scans; do not edit safe code or inspect `legacy-scan.mjs` to force 0 findings.

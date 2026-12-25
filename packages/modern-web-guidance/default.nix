@@ -18,21 +18,18 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [ pkgs.makeWrapper ];
 
-  dontBuild = true;
-
   installPhase = ''
     runHook preInstall
 
-    # The CLI finds its index and guides beside itself.
-    mkdir -p $out/lib
-    cp -R skills/modern-web-guidance $out/lib/modern-web-guidance
     mkdir -p $out/share
     cp -R ${finalAttrs.passthru.agentSkills}/share/skills $out/share/skills
 
+    # The CLI finds its index and guides beside itself.
+    #
     # Every run would otherwise start a detached process that posts usage
     # to Google; this is its only network access.
     makeWrapper ${lib.getExe pkgs.nodejs} $out/bin/modern-web-guidance \
-      --add-flags $out/lib/modern-web-guidance/modern-web.mjs \
+      --add-flags $out/share/skills/modern-web-guidance/modern-web.mjs \
       --set DISABLE_TELEMETRY 1
 
     runHook postInstall
