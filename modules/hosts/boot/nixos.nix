@@ -80,6 +80,29 @@ in
           );
         };
       };
+
+      # Upgrades between two reboots push the generation the host runs out of
+      # configurationLimit, and with it the one systemd-boot would fall back
+      # to. The boot loader installer also lists every profile in
+      # system-profiles, so this one keeps the last good generation on the ESP
+      # and out of garbage collection. That makes at most three kernels.
+      systemd.services.boot-last-good = {
+        description = "Keep this good boot's generation for later fallback";
+        wantedBy = [ "boot-complete.target" ];
+        requires = [ "boot-complete.target" ];
+        after = [ "boot-complete.target" ];
+        path = [ config.nix.package ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          profile=/nix/var/nix/profiles/system-profiles/last-good
+          mkdir -p "''${profile%/*}"
+          nix-env -p "$profile" --set "$(readlink -f /run/booted-system)"
+          nix-env -p "$profile" --delete-generations old
+        '';
+      };
     })
 
     (lib.mkIf cfg.bootvine.enable {
