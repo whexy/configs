@@ -28,6 +28,11 @@ let
   # Windows host's node, which keeps the Windows machine's name.
   tailnetNode = host: { wsl = "whexygamemaster"; }.${host} or host;
 
+  # Every host the flake names, standalone homes' hosts included.
+  hostNames = lib.attrNames (
+    lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../hosts)
+  );
+
   overlays = {
     docker-runc-lxc = import ../overlays/docker-runc-lxc.nix;
     neovim-connect = import ../overlays/neovim-connect.nix;
@@ -72,6 +77,7 @@ in
     rexPort
     tailnetHost
     tailnetNode
+    hostNames
     overlays
     commonOverlays
     homeCapsModules
