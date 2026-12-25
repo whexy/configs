@@ -44,7 +44,7 @@ func TestCheck(t *testing.T) {
 
 func TestCheckRejectsOtherAddresses(t *testing.T) {
 	for _, address := range []string{"localhost:47301", "0.0.0.0:47301", "[::1]:47301", "127.0.0.1:0"} {
-		if err := Check(address, 1000); err == nil {
+		if _, err := parse(address); err == nil {
 			t.Errorf("%s accepted", address)
 		}
 	}

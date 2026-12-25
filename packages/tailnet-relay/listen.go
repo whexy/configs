@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -11,8 +12,7 @@ import (
 )
 
 // openListeners takes the listener for each name's address from systemd
-// socket activation, matched by FileDescriptorName, or binds it itself when
-// the process was not socket-activated.
+// socket activation, matched by FileDescriptorName.
 func openListeners(addresses map[string]string) (map[string]net.Listener, error) {
 	activated, err := activatedListeners()
 	if err != nil {
@@ -20,20 +20,12 @@ func openListeners(addresses map[string]string) (map[string]net.Listener, error)
 	}
 	listeners := map[string]net.Listener{}
 	for name, address := range addresses {
-		if activated != nil {
-			ln, ok := activated[name]
-			if !ok {
-				return nil, fmt.Errorf("%s: no socket named %q was passed", name, name)
-			}
-			if ln.Addr().String() != address {
-				return nil, fmt.Errorf("%s: socket listens on %s, not %s", name, ln.Addr(), address)
-			}
-			listeners[name] = ln
-			continue
+		ln, ok := activated[name]
+		if !ok {
+			return nil, fmt.Errorf("%s: no socket named %q was passed", name, name)
 		}
-		ln, err := net.Listen("tcp", address)
-		if err != nil {
-			return nil, err
+		if ln.Addr().String() != address {
+			return nil, fmt.Errorf("%s: socket listens on %s, not %s", name, ln.Addr(), address)
 		}
 		listeners[name] = ln
 	}
@@ -46,11 +38,10 @@ func openListeners(addresses map[string]string) (map[string]net.Listener, error)
 	return listeners, nil
 }
 
-// activatedListeners implements sd_listen_fds(3) with names; nil when the
-// process was not socket-activated.
+// activatedListeners implements sd_listen_fds(3) with names.
 func activatedListeners() (map[string]net.Listener, error) {
 	if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) {
-		return nil, nil
+		return nil, errors.New("not started by systemd socket activation")
 	}
 	count, err := strconv.Atoi(os.Getenv("LISTEN_FDS"))
 	if err != nil {

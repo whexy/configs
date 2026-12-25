@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -91,10 +90,7 @@ func serveInboundHTTP(ln net.Listener, s serve, logCaller func(net.Conn)) error 
 			IdleConnTimeout: 90 * time.Second,
 		},
 		FlushInterval: -1,
-		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			log.Printf("%s: %s %s: %v", s.Name, r.Method, r.URL.Path, err)
-			http.Error(w, "tailnet-relay: "+err.Error(), http.StatusBadGateway)
-		},
+		ErrorHandler:  proxyError(s.Name),
 	}
 	server := &http.Server{
 		Handler:           proxy,
@@ -119,10 +115,10 @@ func caller(srv *tsnet.Server, conn net.Conn) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	who, err := lc.WhoIs(ctx, from)
-	if err != nil || who.Node == nil {
+	if err != nil {
 		return from
 	}
-	if who.UserProfile != nil && who.UserProfile.LoginName != "" {
+	if who.UserProfile.LoginName != "" {
 		return fmt.Sprintf("%s (%s, %s)", from, who.Node.ComputedName, who.UserProfile.LoginName)
 	}
 	return fmt.Sprintf("%s (%s)", from, who.Node.ComputedName)
@@ -143,7 +139,7 @@ func pipe(a, b net.Conn) {
 	}
 	go copyTo(a, b)
 	go copyTo(b, a)
-	if err := <-errs; err != nil && !errors.Is(err, net.ErrClosed) {
+	if err := <-errs; err != nil {
 		a.Close()
 		b.Close()
 	}

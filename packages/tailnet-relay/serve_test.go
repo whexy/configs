@@ -2,38 +2,21 @@ package main
 
 import (
 	"bufio"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/tls"
-	"crypto/x509"
 	"io"
-	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
-// testCert returns a self-signed certificate for relay.test.
+// testCert returns the self-signed certificate httptest serves with.
 func testCert(t *testing.T) tls.Certificate {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	template := &x509.Certificate{
-		SerialNumber: big.NewInt(1),
-		DNSNames:     []string{"relay.test"},
-		NotAfter:     time.Now().Add(time.Hour),
-	}
-	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+	server := httptest.NewTLSServer(nil)
+	server.Close()
+	return server.TLS.Certificates[0]
 }
 
 // listenPair returns both ends of a loopback TCP connection.
@@ -55,18 +38,19 @@ func listenPair(t *testing.T) (net.Conn, net.Conn) {
 	return client, server
 }
 
-// A caller that half-closes still reads the target's reply, as ssh does when
-// its input ends.
-func TestPipePassesHalfClose(t *testing.T) {
-	caller, relayIn := listenPair(t)
-	relayOut, target := listenPair(t)
+// exchange pipes relayIn and relayOut together, and checks that a caller that
+// ends its input still reads the target's reply.
+func exchange(t *testing.T, caller, relayIn, relayOut, target net.Conn) {
+	t.Helper()
 	defer caller.Close()
 	defer target.Close()
 	done := make(chan struct{})
 	go func() { pipe(relayIn, relayOut); close(done) }()
 
-	caller.Write([]byte("ping"))
-	caller.(*net.TCPConn).CloseWrite()
+	if _, err := caller.Write([]byte("ping")); err != nil {
+		t.Fatal(err)
+	}
+	caller.(interface{ CloseWrite() error }).CloseWrite()
 	got, err := io.ReadAll(target)
 	if err != nil || string(got) != "ping" {
 		t.Fatalf("target read %q, %v", got, err)
@@ -80,34 +64,22 @@ func TestPipePassesHalfClose(t *testing.T) {
 	<-done
 }
 
+// A caller that half-closes still reads the target's reply, as ssh does when
+// its input ends.
+func TestPipePassesHalfClose(t *testing.T) {
+	caller, relayIn := listenPair(t)
+	relayOut, target := listenPair(t)
+	exchange(t, caller, relayIn, relayOut, target)
+}
+
 // A TLS serve relays the plaintext both ways, and a caller's close_notify
 // reaches the target as the end of its input.
 func TestPipeEndsTLS(t *testing.T) {
-	cert := testCert(t)
 	rawCaller, rawRelayIn := listenPair(t)
-	relayIn := tls.Server(rawRelayIn, &tls.Config{Certificates: []tls.Certificate{cert}})
-	caller := tls.Client(rawCaller, &tls.Config{ServerName: "relay.test", InsecureSkipVerify: true})
+	relayIn := tls.Server(rawRelayIn, &tls.Config{Certificates: []tls.Certificate{testCert(t)}})
+	caller := tls.Client(rawCaller, &tls.Config{InsecureSkipVerify: true})
 	relayOut, target := listenPair(t)
-	defer caller.Close()
-	defer target.Close()
-	done := make(chan struct{})
-	go func() { pipe(relayIn, relayOut); close(done) }()
-
-	if _, err := caller.Write([]byte("ping")); err != nil {
-		t.Fatal(err)
-	}
-	caller.CloseWrite()
-	got, err := io.ReadAll(target)
-	if err != nil || string(got) != "ping" {
-		t.Fatalf("target read %q, %v", got, err)
-	}
-	target.Write([]byte("pong"))
-	target.Close()
-	got, err = io.ReadAll(caller)
-	if err != nil || string(got) != "pong" {
-		t.Fatalf("caller read %q, %v", got, err)
-	}
-	<-done
+	exchange(t, caller, relayIn, relayOut, target)
 }
 
 // startHTTPServe runs an HTTP serve to target behind a TLS listener, as

@@ -30,7 +30,7 @@ type config struct {
 	Tags             []string  `json:"tags"`
 	Forwards         []forward `json:"forwards"`
 	// Proxy is the loopback address of a SOCKS5 proxy to tailnet addresses,
-	// for clients of protocols other than HTTP; empty for none.
+	// for clients of protocols other than HTTP.
 	Proxy string `json:"proxy"`
 	// Serves are tailnet ports relayed to loopback services of the host.
 	Serves []serve `json:"serves"`
@@ -91,9 +91,7 @@ func run(configPath string) error {
 	for _, f := range cfg.Forwards {
 		addresses[f.Name] = f.Listen
 	}
-	if cfg.Proxy != "" {
-		addresses[proxyName] = cfg.Proxy
-	}
+	addresses[proxyName] = cfg.Proxy
 	listeners, err := openListeners(addresses)
 	if err != nil {
 		return err
@@ -117,10 +115,8 @@ func run(configPath string) error {
 		ln := ownerOnly{Listener: listeners[f.Name], uid: uid, name: f.Name}
 		go func() { errs <- fmt.Errorf("%s: %w", f.Name, serveHTTP(ln, f, srv, up)) }()
 	}
-	if cfg.Proxy != "" {
-		ln := ownerOnly{Listener: listeners[proxyName], uid: uid, name: proxyName}
-		go func() { errs <- fmt.Errorf("%s: %w", proxyName, serveProxy(ln, srv, up)) }()
-	}
+	proxy := ownerOnly{Listener: listeners[proxyName], uid: uid, name: proxyName}
+	go func() { errs <- fmt.Errorf("%s: %w", proxyName, serveProxy(proxy, srv, up)) }()
 	for _, s := range cfg.Serves {
 		go func() { errs <- fmt.Errorf("%s: %w", s.Name, serveTailnet(srv, s)) }()
 	}
@@ -147,17 +143,10 @@ func loadConfig(path string) (*config, error) {
 	if cfg.Hostname == "" || cfg.StateDir == "" || len(cfg.Forwards) == 0 {
 		return nil, fmt.Errorf("%s: hostname, stateDir and forwards are required", path)
 	}
-	if cfg.Proxy != "" {
-		if err := checkLoopback(cfg.Proxy); err != nil {
-			return nil, fmt.Errorf("proxy: %w", err)
-		}
+	if err := checkLoopback(cfg.Proxy); err != nil {
+		return nil, fmt.Errorf("proxy: %w", err)
 	}
-	seen := map[string]bool{proxyName: true}
 	for _, f := range cfg.Forwards {
-		if seen[f.Name] {
-			return nil, fmt.Errorf("%s: forward name %q is taken", path, f.Name)
-		}
-		seen[f.Name] = true
 		if err := checkLoopback(f.Listen); err != nil {
 			return nil, fmt.Errorf("forward %s: %w", f.Name, err)
 		}
@@ -168,10 +157,6 @@ func loadConfig(path string) (*config, error) {
 	}
 	ports := map[uint16]bool{}
 	for _, s := range cfg.Serves {
-		if s.Name == "" || seen[s.Name] {
-			return nil, fmt.Errorf("%s: serve name %q is empty or taken", path, s.Name)
-		}
-		seen[s.Name] = true
 		if s.Port == 0 || ports[s.Port] {
 			return nil, fmt.Errorf("serve %s: port %d is unset or taken", s.Name, s.Port)
 		}
@@ -202,9 +187,6 @@ func checkLoopback(address string) error {
 // tsnet's oauthkey feature reads it: the minted key is preauthorized, and the
 // node is kept while offline so its saved identity stays valid.
 func clientSecret(path string) string {
-	if path == "" {
-		return ""
-	}
 	data, err := os.ReadFile(os.ExpandEnv(path))
 	if err != nil {
 		// A node that already joined does not need it.

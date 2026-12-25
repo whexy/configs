@@ -48,7 +48,8 @@ func TestRunRefusesFreePort(t *testing.T) {
 	ln := listen(t)
 	address := ln.Addr().String()
 	ln.Close()
-	if err := run(address, "127.0.0.1:1", strings.NewReader(""), io.Discard); err == nil {
-		t.Fatal("connected through a port nothing holds")
+	err := run(address, "127.0.0.1:1", strings.NewReader(""), io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "nothing listens on") {
+		t.Fatalf("error %v, want the refusal of a port nothing holds", err)
 	}
 }

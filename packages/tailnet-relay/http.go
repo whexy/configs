@@ -44,13 +44,19 @@ func serveHTTP(ln net.Listener, f forward, srv *tsnet.Server, up <-chan struct{}
 		Transport: transport,
 		// Model responses are event streams.
 		FlushInterval: -1,
-		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			log.Printf("%s: %s %s: %v", f.Name, r.Method, r.URL.Path, err)
-			http.Error(w, "tailnet-relay: "+err.Error(), http.StatusBadGateway)
-		},
+		ErrorHandler:  proxyError(f.Name),
 	}
 	server := &http.Server{Handler: proxy, ReadHeaderTimeout: 30 * time.Second}
 	return server.Serve(ln)
+}
+
+// proxyError logs a request that got no answer under the name of its forward
+// or serve, and tells the client why.
+func proxyError(name string) func(http.ResponseWriter, *http.Request, error) {
+	return func(w http.ResponseWriter, r *http.Request, err error) {
+		log.Printf("%s: %s %s: %v", name, r.Method, r.URL.Path, err)
+		http.Error(w, "tailnet-relay: "+err.Error(), http.StatusBadGateway)
+	}
 }
 
 // dialTimeout bounds a dial, including the wait for the node to come up, so
