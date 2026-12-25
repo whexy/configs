@@ -10,15 +10,15 @@ skill a home enables into one tree and links each one into
 `~/.agents/skills` and `~/.claude/skills`. Never
 put a skill in those directories by hand.
 
-Every skill comes from one of three sources. Pick the source first:
+Pick the skill's source first:
 
-| The skill                                              | Source                                                                          |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| is general, so anyone could use it                     | [whexy/wxstack](https://github.com/whexy/wxstack), pinned at `packages/wxstack` |
-| is published in someone else's `npx skills` repository | a new skill repository package under `packages/`                                |
-| teaches one CLI that a package here builds             | that package, at `$out/share/skills`                                            |
-| names our hosts, credentials or infrastructure         | a local skill, in `modules/home/agents/skills/<name>/`                          |
-| belongs to one feature and drives several of its tools | a local skill beside that feature, such as `agentic-tooling/video/skills/`      |
+| The skill                                              | Source                                                                            |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| is general, so anyone could use it                     | [whexy/wxstack](https://github.com/whexy/wxstack), pinned at `packages/wxstack`   |
+| is published in someone else's `npx skills` repository | a new skill repository package under `packages/`                                  |
+| teaches one CLI that a package here builds             | that package, at `$out/share/skills`                                              |
+| names our hosts, credentials or infrastructure         | a local skill, in `modules/home/agents/skills/<name>/`                            |
+| belongs to one feature and drives several of its tools | a local skill beside that feature, such as `agentic-tooling/video/making/skills/` |
 
 A skill that only this repository's work needs, such as a host procedure,
 is not an agent skill. Put it in `.agents/skills/` of this repo, like this
