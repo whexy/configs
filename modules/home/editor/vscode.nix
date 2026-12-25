@@ -11,7 +11,6 @@ let
   cfg = config.dotfiles.editor;
   isWsl = args.osConfig.dotfiles.platform.wsl.enable or false;
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
-  platform = if isDarwin then "darwin" else "linux";
   # Ghostty's and Neovide's paste key.
   pasteKey = if isDarwin then "cmd+v" else "ctrl+shift+v";
 in
@@ -21,10 +20,10 @@ in
     # so it starts the `nvim` on PATH of the machine whose files it edits,
     # with that machine's Neovim config, which loads its VS Code profile.
     #
-    # Windows' VS Code starts it through wsl.exe in local windows (`just
-    # vscode-windows` writes those settings). vscode-neovim calls `wslpath`
-    # from the WSL shell and from Neovim; NixOS-WSL links it only into /bin,
-    # which NixOS keeps off PATH.
+    # Windows' VS Code starts it through wsl.exe in local windows (`nix run
+    # .#vscode-windows-neovim` writes those settings). vscode-neovim calls
+    # `wslpath` from the WSL shell and from Neovim; NixOS-WSL links it only
+    # into /bin, which NixOS keeps off PATH.
     (lib.mkIf (cfg.neovim.enable && isWsl) {
       home.packages = [
         (pkgs.runCommand "wslpath" { } ''
@@ -81,7 +80,6 @@ in
             # Neovim's scrolloff; vscode-neovim leaves scrolling to VS Code.
             "editor.cursorSurroundingLines" = 4;
 
-            "vscode-neovim.neovimExecutablePaths.${platform}" = "nvim";
             # In a Remote-SSH window vscode-neovim runs on the remote, beside
             # the files, and Remote-SSH installs it there on connect.
             "remote.extensionKind"."asvetliakov.vscode-neovim" = [ "workspace" ];
