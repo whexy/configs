@@ -9,12 +9,14 @@ package main
 
 import (
 	"context"
+	"crypto/mldsa"
 	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -88,9 +90,6 @@ func run() error {
 	flag.BoolVar(&opt.exitAfterSwitch, "exit-after-switch", false, "exit after a successful switch so a stable supervisor can reload the active binary")
 	flag.Parse()
 
-	if opt.mode == "" {
-		return fmt.Errorf("--mode is required")
-	}
 	mode, err := switcher.ParseMode(opt.mode)
 	if err != nil {
 		return err
@@ -122,7 +121,7 @@ func run() error {
 		}
 	}
 
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
 	store, err := state.NewStore(opt.stateDir, log)
 	if err != nil {
@@ -134,7 +133,7 @@ func run() error {
 		hostname = opt.configuration
 	}
 
-	client := github.New(repo, os.Getenv("GITHUB_TOKEN"), nil)
+	client := github.New(repo, os.Getenv("GITHUB_TOKEN"))
 	sw := &switcher.Exec{
 		Mode:          mode,
 		FlakeRef:      opt.flakeRef,
@@ -152,7 +151,6 @@ func run() error {
 		MaxAttempts:          opt.maxAttempts,
 		RequireCIPass:        opt.requireCIPass,
 		PendingTimeout:       opt.pendingTimeout,
-		JitterSeed:           hostname + "/" + opt.configuration,
 	}, client, sw, store, realClock{}, log)
 	if opt.failureWebhook != "" {
 		eng.Reporter = &report.Webhook{
@@ -213,11 +211,7 @@ func runAnnounce() error {
 	if err != nil {
 		return fmt.Errorf("--mldsa-public-keys: %w", err)
 	}
-	listed := false
-	for _, want := range wants {
-		listed = listed || want.Equal(key.PublicKey())
-	}
-	if !listed {
+	if !slices.ContainsFunc(wants, func(want *mldsa.PublicKey) bool { return want.Equal(key.PublicKey()) }) {
 		return fmt.Errorf("ROLLOUT_MLDSA_KEY matches none of --mldsa-public-keys; hosts would reject the announcement")
 	}
 	token := os.Getenv("NTFY_ROLLOUT_TOKEN")
@@ -231,7 +225,6 @@ func runAnnounce() error {
 		Sha:     *sha,
 		NarHash: *narHash,
 		Seq:     *seq,
-		Time:    time.Now().UTC(),
 	})
 	if err != nil {
 		return err

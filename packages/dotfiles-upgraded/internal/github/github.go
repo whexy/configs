@@ -63,12 +63,9 @@ type Client struct {
 }
 
 // New builds a client for owner/name against the public API.
-func New(repo, token string, httpClient *http.Client) *Client {
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 30 * time.Second}
-	}
+func New(repo, token string) *Client {
 	return &Client{
-		HTTP:    httpClient,
+		HTTP:    &http.Client{Timeout: 30 * time.Second},
 		BaseURL: "https://api.github.com",
 		Repo:    repo,
 		Token:   token,
@@ -77,13 +74,11 @@ func New(repo, token string, httpClient *http.Client) *Client {
 
 // RefResult carries the outcome of a conditional ref lookup.
 type RefResult struct {
-	// NotModified is set for a 304; SHA and ETag are then unchanged.
+	// NotModified is set for a 304; SHA and ETag are then empty, and the
+	// caller's stored ones still hold.
 	NotModified bool
 	SHA         string
 	ETag        string
-	// PollInterval mirrors the x-poll-interval header, which GitHub raises
-	// under load and expects clients to obey.
-	PollInterval time.Duration
 }
 
 // Head resolves the tip commit of ref, sending etag as If-None-Match.
@@ -108,16 +103,14 @@ func (c *Client) Head(ctx context.Context, ref, etag string) (RefResult, error) 
 	}
 	defer drainAndClose(resp)
 
-	result := RefResult{PollInterval: pollInterval(resp)}
-
+	var result RefResult
 	switch resp.StatusCode {
 	case http.StatusNotModified:
 		result.NotModified = true
-		result.ETag = etag
 		return result, nil
 	case http.StatusOK:
 	case http.StatusForbidden, http.StatusTooManyRequests:
-		return result, c.rateLimitError(resp)
+		return result, rateLimitError(resp)
 	default:
 		return result, unexpected(resp)
 	}
@@ -162,7 +155,7 @@ func (c *Client) CombinedStatus(ctx context.Context, sha string) (CIState, error
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusForbidden, http.StatusTooManyRequests:
-		return "", c.rateLimitError(resp)
+		return "", rateLimitError(resp)
 	default:
 		return "", unexpected(resp)
 	}
@@ -208,36 +201,17 @@ func (c *Client) setHeaders(req *http.Request) {
 
 // rateLimitError extracts the wait hint GitHub supplies, preferring the
 // explicit Retry-After over the reset timestamp.
-func (c *Client) rateLimitError(resp *http.Response) error {
+func rateLimitError(resp *http.Response) error {
 	err := &RateLimitError{StatusCode: resp.StatusCode}
 
-	if v := resp.Header.Get("Retry-After"); v != "" {
-		if secs, parseErr := strconv.Atoi(v); parseErr == nil && secs > 0 {
-			err.RetryAfter = time.Duration(secs) * time.Second
-			return err
-		}
+	if secs, parseErr := strconv.Atoi(resp.Header.Get("Retry-After")); parseErr == nil && secs > 0 {
+		err.RetryAfter = time.Duration(secs) * time.Second
+		return err
 	}
-	if v := resp.Header.Get("X-RateLimit-Reset"); v != "" {
-		if unix, parseErr := strconv.ParseInt(v, 10, 64); parseErr == nil {
-			if wait := time.Until(time.Unix(unix, 0)); wait > 0 {
-				err.RetryAfter = wait
-			}
-			return err
-		}
+	if unix, parseErr := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64); parseErr == nil {
+		err.RetryAfter = max(0, time.Until(time.Unix(unix, 0)))
 	}
 	return err
-}
-
-func pollInterval(resp *http.Response) time.Duration {
-	v := resp.Header.Get("X-Poll-Interval")
-	if v == "" {
-		return 0
-	}
-	secs, err := strconv.Atoi(v)
-	if err != nil || secs <= 0 {
-		return 0
-	}
-	return time.Duration(secs) * time.Second
 }
 
 func unexpected(resp *http.Response) error {

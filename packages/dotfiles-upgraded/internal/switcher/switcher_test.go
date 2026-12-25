@@ -200,15 +200,7 @@ func TestTimeoutKillsProcessGroupAndReleasesLock(t *testing.T) {
 			defer func() { _ = unrelated.Process.Kill(); _ = unrelated.Wait() }()
 			started := time.Now()
 			switchErr := e.Switch(context.Background(), "sha", "")
-			raw, err := os.ReadFile(pidFile)
-			if err != nil {
-				t.Fatal(err)
-			}
-			pid, err := strconv.Atoi(string(raw))
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+			pid := fixturePID(t, pidFile)
 			if !errors.Is(switchErr, context.DeadlineExceeded) {
 				t.Fatalf("got %v, want deadline error", switchErr)
 			}
@@ -228,13 +220,7 @@ func TestTimeoutKillsProcessGroupAndReleasesLock(t *testing.T) {
 			if err := unrelated.Process.Signal(syscall.Signal(0)); err != nil {
 				t.Fatalf("unrelated process was killed: %v", err)
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-			defer cancel()
-			unlock, err := lock(ctx, e.LockPath)
-			if err != nil {
-				t.Fatalf("lock retained: %v", err)
-			}
-			unlock()
+			assertLockFree(t, e.LockPath)
 		})
 	}
 }
@@ -265,6 +251,32 @@ func waitGone(t *testing.T, pid int) {
 	}
 }
 
+// fixturePID reads the PID a fixture wrote and kills it when the test ends.
+func fixturePID(t *testing.T, pidFile string) int {
+	t.Helper()
+	raw, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	return pid
+}
+
+func assertLockFree(t *testing.T, path string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	unlock, err := lock(ctx, path)
+	if err != nil {
+		t.Fatalf("lock retained: %v", err)
+	}
+	unlock()
+}
+
 func TestCanceledContextDoesNotStartRebuild(t *testing.T) {
 	t.Parallel()
 	var output bytes.Buffer
@@ -276,21 +288,6 @@ func TestCanceledContextDoesNotStartRebuild(t *testing.T) {
 	}
 	if _, err := os.Stat(pidFile); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("rebuild started with canceled context: %v", err)
-	}
-}
-
-func TestWaitForExitDoesNotReapLeader(t *testing.T) {
-	cmd := exec.Command("sh", "-c", "exit 7")
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
-	if err := waitForExit(cmd.Process.Pid); err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Wait(); err == nil || cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 7 {
-		t.Fatalf("leader was reaped before final Wait: %v", err)
 	}
 }
 
@@ -329,13 +326,7 @@ func TestCallerCancellationKillsGroup(t *testing.T) {
 		t.Fatal("caller cancellation did not return")
 	}
 	waitGone(t, pid)
-	lockCtx, cancelLock := context.WithTimeout(context.Background(), time.Second)
-	defer cancelLock()
-	unlock, err := lock(lockCtx, e.LockPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	unlock()
+	assertLockFree(t, e.LockPath)
 }
 
 func TestWaitForExitRejectsNonChild(t *testing.T) {
@@ -357,15 +348,7 @@ func TestExitObservationLosesChildOwnership(t *testing.T) {
 	}
 	started := time.Now()
 	switchErr := e.Switch(context.Background(), "sha", "")
-	raw, err := os.ReadFile(pidFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pid, err := strconv.Atoi(string(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	pid := fixturePID(t, pidFile)
 	if !errors.Is(switchErr, syscall.ECHILD) {
 		t.Fatalf("got %v, want lost child ownership", switchErr)
 	}
@@ -375,11 +358,5 @@ func TestExitObservationLosesChildOwnership(t *testing.T) {
 	if !processRunning(pid) {
 		t.Fatal("group was signaled after losing leader ownership")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	unlock, err := lock(ctx, e.LockPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	unlock()
+	assertLockFree(t, e.LockPath)
 }

@@ -1,5 +1,5 @@
 // Package state persists what the daemon must remember across restarts and
-// publishes the health file an operator (or later, monitoring) reads.
+// publishes the health file that monitoring and the login banner read.
 package state
 
 import (
@@ -74,12 +74,7 @@ type Failure struct {
 
 // Ignored reports whether sha was given up on.
 func (s *State) Ignored(sha string) bool {
-	for _, ignored := range s.IgnoredShas {
-		if ignored == sha {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.IgnoredShas, sha)
 }
 
 // Ignore appends sha with the phase it was given up in, dropping the oldest
@@ -114,7 +109,7 @@ func (s *State) ClearIgnored() {
 	s.IgnoreReasons = nil
 }
 
-// Status is the health file described by the design: the only externally
+// Status is the health file (README.md, Health): the only externally
 // visible signal that an unattended host is still converging.
 type Status struct {
 	// UpdatedAt is when the daemon last wrote this file: at least every few
@@ -153,9 +148,6 @@ type Store struct {
 
 // NewStore creates the state directory if needed.
 func NewStore(dir string, log *slog.Logger) (*Store, error) {
-	if dir == "" {
-		return nil, errors.New("state directory is empty")
-	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, fmt.Errorf("create state directory: %w", err)
 	}
@@ -188,9 +180,6 @@ func (s *Store) Load() State {
 
 // Save persists the state atomically.
 func (s *Store) Save(st State) error {
-	if st.IgnoredShas == nil {
-		st.IgnoredShas = []string{}
-	}
 	return s.writeJSON(stateFile, st)
 }
 

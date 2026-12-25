@@ -11,17 +11,13 @@ when a commit landed.
 Enable `dotfiles.autoUpgrade` on the NixOS or nix-darwin host, or in the
 home configuration for a standalone Home Manager installation.
 
-One daemon replaces the three per-platform timers that previously implemented
-scheduling, jitter, locking, and retry separately. Worst-case latency from push
-to convergence drops from about a day to about ten minutes.
-
 ## Announcements
 
 Polling GitHub from every host spends GitHub's 60 unauthenticated requests an
 hour per IP, which hosts behind one NAT share. So CI tells the hosts instead:
 
 1. The `announce` step of the push pipeline on master runs after every other
-   step has passed. It signs `{repo, ref, sha, narHash, seq, time}` with an
+   step has passed. It signs `{repo, ref, sha, narHash, seq}` with an
    ML-DSA-87 key (the Woodpecker secret `rollout_mldsa_key`), `seq` being
    the pipeline number and `narHash`
    the NAR hash of the commit's source tree, and publishes it with
@@ -38,10 +34,6 @@ hour per IP, which hosts behind one NAT share. So CI tells the hosts instead:
    `github:whexy/dotfiles/<sha>?narHash=<narHash>`. Nix rejects a download
    whose tree does not hash to `narHash`, so the signature covers what the
    host builds, not only the commit's name.
-
-A daemon takes an announcement only with a valid ML-DSA-87 signature from a
-key it holds; it ignores any ed25519 signature, which a quantum computer can
-forge.
 
 The relay is untrusted. It can delay or drop announcements but not forge one,
 and it cannot roll a host back: the daemon takes an announcement only when its
@@ -88,11 +80,8 @@ approves it:
   `--pending-timeout`. A commit with no push status yet counts as pending.
 
 A failing switch retries with exponential backoff up to `--max-attempts`, then
-the SHA joins a small ignore set. A transient fault and a genuinely broken
-commit are indistinguishable by exit code, so retrying lets transients heal
-while the ignore stops one bad commit from blocking the next one. Ignoring is
-safe because the daemon targets the branch tip rather than a queue: a skipped
-commit is simply superseded.
+the SHA joins a small ignore set. Ignoring is safe because the daemon targets
+the branch tip rather than a queue: a skipped commit is simply superseded.
 
 The last _successfully applied_ SHA is what gets persisted, never the last one
 seen. A host interrupted mid-switch retries rather than believing it converged.
@@ -121,8 +110,7 @@ Setting `GITHUB_TOKEN` raises the budget to 5000/hr per token and makes
 steady-state `304`s free, which matters when several hosts share one address.
 
 A `403` or `429` backs off using `Retry-After` or `X-RateLimit-Reset` when
-present. An `X-Poll-Interval` header raises the interval floor. Ticks are
-jittered per host so the fleet does not poll in lockstep.
+present. Ticks are jittered so the fleet does not poll in lockstep.
 
 Waits between ticks are measured in wall-clock time. A host that sleeps through
 a deadline polls within a minute of waking, rather than resuming a timer that
@@ -132,11 +120,11 @@ stopped counting while it was suspended.
 
 `--state-dir` holds three files:
 
-| File          | Purpose                                                                    |
-| ------------- | -------------------------------------------------------------------------- |
-| `state.json`  | ETag, last applied SHA, ignore set and reasons, undelivered failure report |
-| `status.json` | health signal, rewritten after every cycle and around each attempt         |
-| `lock`        | exclusive lock held during a rebuild                                       |
+| File          | Purpose                                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `state.json`  | ETag, last seen and applied SHAs, last announcement's `seq`, ignore set and reasons, undelivered failure report |
+| `status.json` | health signal, rewritten after every cycle and around each attempt                                              |
+| `lock`        | exclusive lock held during a rebuild                                                                            |
 
 A missing or corrupt `state.json` starts fresh with a logged warning; refusing
 to start would strand the host permanently. Both files are written through a
@@ -276,6 +264,7 @@ match, reports wait in `state.json`.
 | `--notify-url`                 | none                    | ntfy topic URL carrying CI's announcements                   |
 | `--notify-mldsa-public-key`    | none                    | comma-separated base64 ML-DSA-87 keys, any of which may sign |
 | `--notified-poll-interval`     | `6h`                    | ref check interval while the stream is healthy               |
+| `--exit-after-switch`          | `false`                 | exit after a switch, so the supervisor starts the new binary |
 
 The mode is configured rather than autodetected, so a misdetection cannot
 switch a host the wrong way. The flake ref is pinned to the gated commit so
@@ -338,9 +327,3 @@ result/bin/dotfiles-upgraded keygen --public-key-file packages/dotfiles-upgraded
    ```
 
 3. Commit the new key alone in `mldsaPublicKeys`, and push.
-
-## Verification
-
-```sh
-nix build .#dotfiles-upgraded --no-link
-```

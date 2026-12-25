@@ -4,14 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"log/slog"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
-	"dotfiles-upgraded/internal/github"
 	"dotfiles-upgraded/internal/state"
 )
 
@@ -49,20 +44,9 @@ func (r *fakeReporter) Report(_ context.Context, f state.Failure) error {
 
 func failingEngine(t *testing.T, reporter *fakeReporter) (*Engine, *rolloutStore) {
 	t.Helper()
-	const sha = "1234567890123456789012345678901234567890"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/repos/whexy/dotfiles/commits/"+sha+"/status" {
-			fmt.Fprint(w, `{"statuses":[{"context":"ci/woodpecker/push/woodpecker","state":"success"}]}`)
-			return
-		}
-		fmt.Fprint(w, sha)
-	}))
-	t.Cleanup(server.Close)
-	refs := github.New("whexy/dotfiles", "", server.Client())
-	refs.BaseURL = server.URL
-	store := &rolloutStore{}
-	e := New(Config{Ref: "master", RequireCIPass: true, PollInterval: time.Minute, MaxAttempts: 1},
-		refs, &failingSwitch{}, store, rolloutClock{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	e, _, store, _, _ := announcedEngine(t, shaA, state.State{})
+	e.Notifier = nil
+	e.Switcher = &failingSwitch{}
 	e.Reporter = reporter
 	return e, store
 }
@@ -70,6 +54,8 @@ func failingEngine(t *testing.T, reporter *fakeReporter) (*Engine, *rolloutStore
 func TestGivingUpReportsOnceWithOutput(t *testing.T) {
 	reporter := &fakeReporter{}
 	e, store := failingEngine(t, reporter)
+	e.Config.MaxAttempts = 2
+	e.Clock = &steppingClock{now: time.Unix(100, 0)}
 
 	e.RunOnce(context.Background())
 	e.RunOnce(context.Background())
@@ -78,10 +64,10 @@ func TestGivingUpReportsOnceWithOutput(t *testing.T) {
 		t.Fatalf("reports = %d, want 1", len(reporter.got))
 	}
 	got := reporter.got[0]
-	if got.Sha != "1234567890123456789012345678901234567890" || got.Attempts != 1 || got.Error != "switch failed" {
+	if got.Sha != shaA || got.Attempts != 2 || got.Error != "switch failed" {
 		t.Fatalf("report = %+v", got)
 	}
-	if len(got.Output) != 2 || got.Output[0] != "error: builder failed" {
+	if len(got.Output) != 2 || got.Output[1] != "attempt 2" {
 		t.Fatalf("output = %q", got.Output)
 	}
 	if store.st.PendingFailure != nil {

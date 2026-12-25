@@ -1,15 +1,16 @@
 // Package engine implements the poll → gate → switch → record loop.
 //
-// Every effect the loop depends on (time, GitHub, CI's announcements, the
-// rebuild itself) arrives through an interface.
+// Every effect the loop depends on (time, CI's announcements, the rebuild
+// itself) arrives through an interface, except GitHub, whose client can be
+// pointed at another server.
 package engine
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"log/slog"
+	"math/rand/v2"
 	"time"
 
 	"dotfiles-upgraded/internal/announce"
@@ -17,17 +18,10 @@ import (
 	"dotfiles-upgraded/internal/state"
 )
 
-// Clock abstracts the passage of time.
 type Clock interface {
 	Now() time.Time
 	// Sleep returns false when ctx ended before d elapsed.
 	Sleep(ctx context.Context, d time.Duration) bool
-}
-
-// Refs resolves the tracked ref and its CI verdict.
-type Refs interface {
-	Head(ctx context.Context, ref, etag string) (github.RefResult, error)
-	CombinedStatus(ctx context.Context, sha string) (github.CIState, error)
 }
 
 // Switcher applies a commit to this host, from the source tree narHash names
@@ -66,9 +60,6 @@ type Config struct {
 	MaxAttempts          int
 	RequireCIPass        bool
 	PendingTimeout       time.Duration
-	// JitterSeed keeps each host's tick offset stable and distinct, so the
-	// fleet does not converge on a synchronised poll.
-	JitterSeed string
 }
 
 const (
@@ -97,7 +88,7 @@ type Store interface {
 // Engine runs the loop.
 type Engine struct {
 	Config   Config
-	Refs     Refs
+	Refs     *github.Client
 	Switcher Switcher
 	Store    Store
 	Clock    Clock
@@ -109,15 +100,13 @@ type Engine struct {
 	Notifier Notifier
 
 	st state.State
-	// pendingSince tracks how long the current candidate has sat in CI, so a
+	// pendingSince is when the tip was first seen waiting for CI, or zero, so a
 	// never-resolving status is eventually abandoned instead of polled forever.
-	pendingSince    map[string]time.Time
+	pendingSince    time.Time
 	consecutiveFail int
 	lastError       *string
 	phase           state.Phase
 	phaseSince      time.Time
-	// serverInterval holds an x-poll-interval floor requested by GitHub.
-	serverInterval time.Duration
 	// checkedAt and nextCheck are the last cycle's lastCheck and nextCheck,
 	// which a status refresh between cycles keeps.
 	checkedAt time.Time
@@ -125,15 +114,14 @@ type Engine struct {
 }
 
 // New prepares an engine with state loaded from the store.
-func New(cfg Config, refs Refs, sw Switcher, store Store, clock Clock, log *slog.Logger) *Engine {
+func New(cfg Config, refs *github.Client, sw Switcher, store Store, clock Clock, log *slog.Logger) *Engine {
 	e := &Engine{
-		Config:       cfg,
-		Refs:         refs,
-		Switcher:     sw,
-		Store:        store,
-		Clock:        clock,
-		Log:          log,
-		pendingSince: map[string]time.Time{},
+		Config:   cfg,
+		Refs:     refs,
+		Switcher: sw,
+		Store:    store,
+		Clock:    clock,
+		Log:      log,
 	}
 	e.st = store.Load()
 	return e
@@ -198,9 +186,8 @@ func (e *Engine) sleep(ctx context.Context, d time.Duration) bool {
 	return true
 }
 
-// refreshStatus rewrites status.json between writes that report a decision:
-// only updatedAt and the stream fields change, so lastCheck and nextCheck stay
-// those of the last one.
+// refreshStatus rewrites status.json with the times of the last decision.
+// Between decisions only updatedAt and the stream fields change.
 func (e *Engine) refreshStatus() {
 	next := e.nextCheck
 	e.writeStatusAt(e.checkedAt, &next)
@@ -211,8 +198,7 @@ func (e *Engine) RunOnce(ctx context.Context) time.Duration {
 	wait := e.cycle(ctx)
 	e.checkedAt = e.Clock.Now()
 	e.nextCheck = e.checkedAt.Add(wait)
-	next := e.nextCheck
-	e.writeStatusAt(e.checkedAt, &next)
+	e.refreshStatus()
 	return wait
 }
 
@@ -232,19 +218,11 @@ func (e *Engine) cycle(ctx context.Context) time.Duration {
 		return e.checkFailed("ref lookup", err)
 	}
 
-	if head.PollInterval > 0 {
-		e.serverInterval = head.PollInterval
-	}
-
 	// A 304 only says the tip is still LastSeenSha; that commit may still be
 	// waiting on CI or a retried switch, so the cycle continues with it.
 	sha := e.st.LastSeenSha
 	if head.NotModified {
 		e.Log.Debug("ref unchanged", "sha", sha)
-		if sha == "" {
-			e.clearFailures()
-			return e.nextInterval()
-		}
 	} else {
 		sha = head.SHA
 		if sha != e.st.LastSeenSha || head.ETag != e.st.ETag {
@@ -252,7 +230,7 @@ func (e *Engine) cycle(ctx context.Context) time.Duration {
 				e.Log.Info("ref head", "sha", sha)
 				// Only the tip is ever a candidate, so a superseded commit's
 				// pending clock has nothing left to measure.
-				clear(e.pendingSince)
+				e.pendingSince = time.Time{}
 			}
 			e.st.LastSeenSha = sha
 			e.st.ETag = head.ETag
@@ -282,13 +260,13 @@ func (e *Engine) cycle(ctx context.Context) time.Duration {
 
 		switch ciState {
 		case github.StateSuccess:
-			delete(e.pendingSince, sha)
+			e.pendingSince = time.Time{}
 		case github.StateFailure:
 			e.Log.Info("ci failed, ignoring sha", "sha", sha)
 			e.ignore(sha, state.PhaseCIFailed)
 			return e.nextInterval()
 		default:
-			if e.pendingTooLong(sha) {
+			if e.pendingTooLong() {
 				e.Log.Warn("ci stayed pending, ignoring sha", "sha", sha)
 				e.ignore(sha, state.PhaseCITimedOut)
 			} else {
@@ -344,7 +322,7 @@ func (e *Engine) applyAnnouncement(ctx context.Context, a announce.Announcement)
 	e.Log.Info("announced", "sha", a.Sha, "seq", a.Seq)
 	e.st.AnnouncedSeq = a.Seq
 	if a.Sha != e.st.LastSeenSha {
-		clear(e.pendingSince)
+		e.pendingSince = time.Time{}
 		e.st.LastSeenSha = a.Sha
 		// The stored ETag names an older tip; a 304 against it would now be
 		// read as this commit.
@@ -377,14 +355,10 @@ func (e *Engine) applyAnnouncement(ctx context.Context, a announce.Announcement)
 // bad commit from blocking the next one.
 func (e *Engine) attemptSwitch(ctx context.Context, sha, narHash string) {
 	attempts := e.Config.MaxAttempts
-	if attempts < 1 {
-		attempts = 1
-	}
-
 	var err error
 	for attempt := 1; attempt <= attempts; attempt++ {
 		e.setPhase(state.PhaseSwitching)
-		e.writeStatus(nil)
+		e.writeStatusAt(e.Clock.Now(), nil)
 		err = e.Switcher.Switch(ctx, sha, narHash)
 		if err == nil {
 			now := e.Clock.Now()
@@ -392,8 +366,7 @@ func (e *Engine) attemptSwitch(ctx context.Context, sha, narHash string) {
 			e.st.LastSuccessAt = &now
 			e.st.ClearIgnored()
 			e.persist()
-			e.consecutiveFail = 0
-			e.lastError = nil
+			e.clearFailures()
 			e.setPhase(state.PhaseUpToDate)
 			e.Log.Info("switched", "sha", sha)
 			return
@@ -412,9 +385,8 @@ func (e *Engine) attemptSwitch(ctx context.Context, sha, narHash string) {
 		wait := Backoff(attempt)
 		e.checkedAt = e.Clock.Now()
 		e.nextCheck = e.checkedAt.Add(wait)
-		next := e.nextCheck
 		e.setPhase(state.PhaseRetrying)
-		e.writeStatusAt(e.checkedAt, &next)
+		e.refreshStatus()
 		if !e.sleep(ctx, wait) {
 			return
 		}
@@ -464,9 +436,6 @@ func (e *Engine) deliverFailure(ctx context.Context) {
 // Backoff returns the delay after a given attempt number (1-based), doubling
 // from backoffBase and clamped at backoffMax.
 func Backoff(attempt int) time.Duration {
-	if attempt < 1 {
-		attempt = 1
-	}
 	d := backoffBase
 	for i := 1; i < attempt; i++ {
 		d *= 2
@@ -477,20 +446,19 @@ func Backoff(attempt int) time.Duration {
 	return d
 }
 
-func (e *Engine) pendingTooLong(sha string) bool {
+func (e *Engine) pendingTooLong() bool {
 	now := e.Clock.Now()
-	first, seen := e.pendingSince[sha]
-	if !seen {
-		e.pendingSince[sha] = now
+	if e.pendingSince.IsZero() {
+		e.pendingSince = now
 		return false
 	}
-	return e.Config.PendingTimeout > 0 && now.Sub(first) >= e.Config.PendingTimeout
+	return e.Config.PendingTimeout > 0 && now.Sub(e.pendingSince) >= e.Config.PendingTimeout
 }
 
 func (e *Engine) ignore(sha string, reason state.Phase) {
 	e.st.Ignore(sha, reason)
 	e.setPhase(reason)
-	delete(e.pendingSince, sha)
+	e.pendingSince = time.Time{}
 	e.persist()
 }
 
@@ -517,10 +485,6 @@ func (e *Engine) clearFailures() {
 func (e *Engine) recordFailure(msg string) {
 	e.consecutiveFail++
 	e.lastError = &msg
-}
-
-func (e *Engine) writeStatus(nextCheck *time.Time) {
-	e.writeStatusAt(e.Clock.Now(), nextCheck)
 }
 
 func (e *Engine) writeStatusAt(lastCheck time.Time, nextCheck *time.Time) {
@@ -550,42 +514,12 @@ func (e *Engine) writeStatusAt(lastCheck time.Time, nextCheck *time.Time) {
 	}
 }
 
-// nextInterval applies per-host jitter and respects a server-requested floor.
+// nextInterval offsets the interval by up to ±jitterFraction, so the fleet does
+// not poll in lockstep.
 func (e *Engine) nextInterval() time.Duration {
 	base := e.Config.PollInterval
 	if e.Notifier != nil && e.Config.NotifiedPollInterval > base && e.Notifier.Healthy() {
 		base = e.Config.NotifiedPollInterval
 	}
-	if e.serverInterval > base {
-		base = e.serverInterval
-	}
-	wait := jitter(base, e.Config.JitterSeed, e.Clock.Now())
-	// x-poll-interval is a minimum GitHub asks clients to honour, so jitter
-	// may only lengthen the wait once the server has set one.
-	if wait < e.serverInterval {
-		wait = e.serverInterval
-	}
-	return wait
-}
-
-// jitter offsets the interval by up to ±jitterFraction. The offset is derived
-// from the host seed and the current tick so hosts stay spread out without
-// needing a random source.
-func jitter(base time.Duration, seed string, now time.Time) time.Duration {
-	if base <= 0 {
-		return base
-	}
-	h := fnv.New64a()
-	h.Write([]byte(seed))
-	var tick [8]byte
-	n := now.UnixNano()
-	for i := range tick {
-		tick[i] = byte(n >> (8 * i))
-	}
-	h.Write(tick[:])
-
-	span := float64(base) * jitterFraction
-	// Map the hash onto [-span, +span].
-	frac := float64(h.Sum64()%2001)/1000.0 - 1.0
-	return time.Duration(float64(base) + frac*span)
+	return base + time.Duration((2*rand.Float64()-1)*jitterFraction*float64(base))
 }

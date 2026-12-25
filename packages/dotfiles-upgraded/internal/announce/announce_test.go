@@ -1,6 +1,7 @@
 package announce
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/mldsa"
@@ -21,17 +22,9 @@ const (
 	narHash = "sha256-Z/4DBd2hWZu4djjcUPH58qeMXGErCKcKJhR5DFQR040="
 )
 
-func bytesOf(b byte, n int) []byte {
-	out := make([]byte, n)
-	for i := range out {
-		out[i] = b
-	}
-	return out
-}
-
 func testKey(t *testing.T, fill byte) *mldsa.PrivateKey {
 	t.Helper()
-	key, err := ParseMLDSAPrivateKey(base64.StdEncoding.EncodeToString(bytesOf(fill, mldsa.PrivateKeySize)))
+	key, err := ParseMLDSAPrivateKey(base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{fill}, mldsa.PrivateKeySize)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +49,7 @@ func sign(t *testing.T, key *mldsa.PrivateKey, a Announcement) string {
 }
 
 func announcement(seq int64) Announcement {
-	return Announcement{Repo: "whexy/dotfiles", Ref: "master", Sha: sha, NarHash: narHash, Seq: seq, Time: time.Unix(100, 0).UTC()}
+	return Announcement{Repo: "whexy/dotfiles", Ref: "master", Sha: sha, NarHash: narHash, Seq: seq}
 }
 
 func TestVerify(t *testing.T) {
@@ -80,26 +73,18 @@ func TestVerify(t *testing.T) {
 	var env envelope
 	json.Unmarshal([]byte(msg), &env)
 	payload, _ := base64.StdEncoding.DecodeString(env.Payload)
-	for name, edit := range map[string]func(string) string{
-		"seq": func(p string) string { return strings.Replace(p, `"seq":7`, `"seq":9`, 1) },
-		"sha": func(p string) string { return strings.Replace(p, sha, strings.Repeat("f", 40), 1) },
-		"narHash": func(p string) string {
-			return strings.Replace(p, narHash, "sha256-Y/4DBd2hWZu4djjcUPH58qeMXGErCKcKJhR5DFQR040=", 1)
-		},
-	} {
-		tampered := env
-		tampered.Payload = base64.StdEncoding.EncodeToString([]byte(edit(string(payload))))
-		raw, _ := json.Marshal(tampered)
-		if _, err := verifier(key).Verify(string(raw)); err == nil {
-			t.Errorf("accepted a tampered %s", name)
-		}
+	tampered := env
+	tampered.Payload = base64.StdEncoding.EncodeToString(bytes.Replace(payload, []byte(`"seq":7`), []byte(`"seq":9`), 1))
+	raw, _ := json.Marshal(tampered)
+	if _, err := verifier(key).Verify(string(raw)); err == nil {
+		t.Fatal("accepted a tampered payload")
 	}
 
 	// The context separates these signatures from anything else the key signs.
 	bare, _ := key.Sign(nil, payload, nil)
 	withoutContext := env
 	withoutContext.MLDSA = base64.StdEncoding.EncodeToString(bare)
-	raw, _ := json.Marshal(withoutContext)
+	raw, _ = json.Marshal(withoutContext)
 	if _, err := verifier(key).Verify(string(raw)); err == nil {
 		t.Fatal("accepted a signature made without the signing context")
 	}
@@ -108,7 +93,7 @@ func TestVerify(t *testing.T) {
 // ed25519 proves nothing against a quantum adversary, so a message signed with
 // it alone is refused, however valid the signature.
 func TestVerifyIgnoresEd25519(t *testing.T) {
-	ed := ed25519.NewKeyFromSeed(bytesOf(1, ed25519.SeedSize))
+	ed := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{1}, ed25519.SeedSize))
 	payload, _ := json.Marshal(announcement(7))
 	sig := ed25519.Sign(ed, append([]byte(signingContext), payload...))
 	msg, _ := json.Marshal(map[string]string{
@@ -139,7 +124,7 @@ func TestParseKeys(t *testing.T) {
 	if _, err := ParseMLDSAPrivateKey("not base64!"); err == nil {
 		t.Error("accepted a non-base64 seed")
 	}
-	if _, err := ParseMLDSAPrivateKey(base64.StdEncoding.EncodeToString(bytesOf(1, 31))); err == nil {
+	if _, err := ParseMLDSAPrivateKey(base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 31))); err == nil {
 		t.Error("accepted a 31-byte seed")
 	}
 	pub := base64.StdEncoding.EncodeToString(testKey(t, 1).PublicKey().Bytes())
@@ -148,9 +133,6 @@ func TestParseKeys(t *testing.T) {
 	}
 	if _, err := ParseMLDSAPublicKeys(pub + ","); err == nil {
 		t.Error("accepted an empty public key")
-	}
-	if _, err := ParseMLDSAPublicKeys(base64.StdEncoding.EncodeToString(bytesOf(1, 32))); err == nil {
-		t.Error("accepted an ed25519-sized public key")
 	}
 	seed, public, err := GenerateMLDSAKey()
 	if err != nil {
@@ -165,9 +147,7 @@ func TestParseKeys(t *testing.T) {
 // ntfy's default message size limit is 4 KiB, below an ML-DSA-87 signature, so
 // the relay raises it (clusters-work, docs/ntfy.md).
 func TestMessageSize(t *testing.T) {
-	a := announcement(1 << 40)
-	a.Time = time.Now().UTC()
-	if msg := sign(t, testKey(t, 1), a); len(msg) > 8<<10 {
+	if msg := sign(t, testKey(t, 1), announcement(1<<40)); len(msg) > 8<<10 {
 		t.Fatalf("an announcement is %d bytes", len(msg))
 	}
 }

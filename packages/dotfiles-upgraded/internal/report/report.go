@@ -19,8 +19,7 @@ import (
 
 // Webhook posts failures for one host.
 type Webhook struct {
-	HTTP *http.Client
-	URL  string
+	URL string
 	// TokenFile is read on every delivery, so a token that agenix decrypts
 	// after the daemon starts, or a rotated one, is picked up without a
 	// restart.
@@ -31,16 +30,12 @@ type Webhook struct {
 }
 
 // payload is the webhook's request body. The workflow that receives it
-// (n8n/failure-report.json) reads these field names.
+// (n8n/failure-report.json) reads these field names and state.Failure's.
 type payload struct {
-	Host          string    `json:"host"`
-	Configuration string    `json:"configuration"`
-	Mode          string    `json:"mode"`
-	Sha           string    `json:"sha"`
-	Attempts      int       `json:"attempts"`
-	Error         string    `json:"error"`
-	FailedAt      time.Time `json:"failedAt"`
-	Output        []string  `json:"output"`
+	Host          string `json:"host"`
+	Configuration string `json:"configuration"`
+	Mode          string `json:"mode"`
+	state.Failure
 }
 
 // RejectedError is a report the webhook refused as malformed. Sending it again
@@ -65,11 +60,7 @@ func (w *Webhook) Report(ctx context.Context, f state.Failure) error {
 		Host:          w.Host,
 		Configuration: w.Configuration,
 		Mode:          w.Mode,
-		Sha:           f.Sha,
-		Attempts:      f.Attempts,
-		Error:         f.Error,
-		FailedAt:      f.FailedAt,
-		Output:        f.Output,
+		Failure:       f,
 	})
 	if err != nil {
 		return err
@@ -89,10 +80,7 @@ func (w *Webhook) Report(ctx context.Context, f state.Failure) error {
 		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
 	}
 
-	client := w.HTTP
-	if client == nil {
-		client = &http.Client{Timeout: time.Minute}
-	}
+	client := &http.Client{Timeout: time.Minute}
 	resp, err := client.Do(req)
 	if err != nil {
 		return err

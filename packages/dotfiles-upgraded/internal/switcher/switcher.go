@@ -157,19 +157,12 @@ func (e *Exec) Switch(ctx context.Context, sha, narHash string) error {
 		graceDuration = terminationGrace
 	}
 	var grace <-chan time.Time
-	var timer *time.Timer
-	defer func() {
-		if timer != nil {
-			timer.Stop()
-		}
-	}()
 	var cancelErr error
 	startCancellation := func(err error) {
 		cancelErr = err
 		ctxDone = nil
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
-		timer = time.NewTimer(graceDuration)
-		grace = timer.C
+		grace = time.After(graceDuration)
 	}
 	for waitDone != nil || outputDone != nil || grace != nil {
 		select {
@@ -182,9 +175,6 @@ func (e *Exec) Switch(ctx context.Context, sha, narHash string) error {
 					cancelErr = fmt.Errorf("observe rebuild exit: %w", exitErr)
 				}
 				ctxDone = nil
-				if timer != nil {
-					timer.Stop()
-				}
 				grace = nil
 				stdout.Close()
 				stderr.Close()

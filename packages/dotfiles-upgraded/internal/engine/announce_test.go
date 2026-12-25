@@ -2,17 +2,13 @@ package engine
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"log/slog"
-	"net/http"
-	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"dotfiles-upgraded/internal/announce"
-	"dotfiles-upgraded/internal/github"
 	"dotfiles-upgraded/internal/state"
 )
 
@@ -40,25 +36,15 @@ func (n *fakeNotifier) Take() (announce.Announcement, bool) {
 // successful push status.
 func announcedEngine(t *testing.T, githubSha string, st state.State) (*Engine, *rolloutSwitch, *rolloutStore, *fakeNotifier, *atomic.Int32) {
 	t.Helper()
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		if r.URL.Path == "/repos/whexy/dotfiles/commits/"+githubSha+"/status" {
-			fmt.Fprint(w, `{"statuses":[{"context":"ci/woodpecker/push/woodpecker","state":"success"}]}`)
-			return
-		}
-		fmt.Fprint(w, githubSha)
-	}))
-	t.Cleanup(server.Close)
-	refs := github.New("whexy/dotfiles", "", server.Client())
-	refs.BaseURL = server.URL
+	statuses := `{"statuses":[{"context":"ci/woodpecker/push/woodpecker","state":"success"}]}`
+	refs, calls := fakeGitHub(t, githubSha, &statuses)
 	sw := &rolloutSwitch{}
 	store := &rolloutStore{st: st}
 	notifier := &fakeNotifier{healthy: true, wake: make(chan struct{}, 1)}
 	e := New(Config{Ref: "master", RequireCIPass: true, PollInterval: 10 * time.Minute, NotifiedPollInterval: 6 * time.Hour, MaxAttempts: 1},
 		refs, sw, store, rolloutClock{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	e.Notifier = notifier
-	return e, sw, store, notifier, &calls
+	return e, sw, store, notifier, calls
 }
 
 const (
@@ -165,6 +151,24 @@ func TestAnnouncementOverrulesCIVerdict(t *testing.T) {
 	}
 }
 
+func TestPendingCITimesOut(t *testing.T) {
+	statuses := `{"statuses":[]}`
+	refs, _ := fakeGitHub(t, shaB, &statuses)
+	clock := &steppingClock{now: time.Unix(1000, 0)}
+	e := New(Config{Ref: "master", RequireCIPass: true, PollInterval: time.Minute, MaxAttempts: 1, PendingTimeout: time.Hour},
+		refs, &rolloutSwitch{}, &rolloutStore{}, clock, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	for _, step := range []struct {
+		after time.Duration
+		want  state.Phase
+	}{{0, state.PhaseAwaitingCI}, {59 * time.Minute, state.PhaseAwaitingCI}, {time.Minute, state.PhaseCITimedOut}} {
+		clock.now = clock.now.Add(step.after)
+		if e.RunOnce(context.Background()); e.phase != step.want {
+			t.Fatalf("at %s: phase = %s, want %s", clock.now, e.phase, step.want)
+		}
+	}
+}
+
 func TestUnhealthyStreamPollsGitHub(t *testing.T) {
 	e, sw, _, notifier, calls := announcedEngine(t, shaB, state.State{LastSuccessSha: shaA, LastSeenSha: shaA})
 	notifier.healthy = false
@@ -211,7 +215,7 @@ func TestWakeEndsTheWait(t *testing.T) {
 	}
 }
 
-// steppingClock advances by each Sleep and counts them.
+// steppingClock advances by each Sleep.
 type steppingClock struct{ now time.Time }
 
 func (c *steppingClock) Now() time.Time { return c.now }

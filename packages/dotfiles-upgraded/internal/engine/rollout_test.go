@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,24 +36,39 @@ func (s *rolloutSwitch) Switch(_ context.Context, sha, narHash string) error {
 	return nil
 }
 
+// fakeGitHub serves sha as the tip, with the commit statuses statuses points
+// to, and counts the requests.
+func fakeGitHub(t *testing.T, sha string, statuses *string) (*github.Client, *atomic.Int32) {
+	t.Helper()
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path == "/repos/whexy/dotfiles/commits/"+sha+"/status" {
+			fmt.Fprint(w, *statuses)
+			return
+		}
+		fmt.Fprint(w, sha)
+	}))
+	t.Cleanup(server.Close)
+	refs := github.New("whexy/dotfiles", "")
+	refs.BaseURL = server.URL
+	return refs, &calls
+}
+
 func TestBotRolloutRequiresSuccessfulPush(t *testing.T) {
 	const sha = "1234567890123456789012345678901234567890"
-	for _, verdict := range []string{"success", "failure", "error", "pending"} {
+	for verdict, phase := range map[string]state.Phase{
+		"success": state.PhaseUpToDate,
+		"failure": state.PhaseCIFailed,
+		"error":   state.PhaseCIFailed,
+		"pending": state.PhaseAwaitingCI,
+	} {
 		t.Run(verdict, func(t *testing.T) {
 			statuses := `{"statuses":[{"context":"ci/woodpecker/cron/woodpecker","state":"success"}]}`
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/repos/whexy/dotfiles/commits/"+sha+"/status" {
-					fmt.Fprint(w, statuses)
-					return
-				}
-				fmt.Fprint(w, sha)
-			}))
-			defer server.Close()
-			refs := github.New("whexy/dotfiles", "", server.Client())
-			refs.BaseURL = server.URL
+			refs, _ := fakeGitHub(t, sha, &statuses)
 			sw := &rolloutSwitch{}
 			store := &rolloutStore{}
-			e := New(Config{Ref: "master", RequireCIPass: true, PollInterval: time.Minute}, refs, sw, store, rolloutClock{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			e := New(Config{Ref: "master", RequireCIPass: true, PollInterval: time.Minute, MaxAttempts: 1}, refs, sw, store, rolloutClock{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 			e.RunOnce(context.Background())
 			if len(sw.shas) != 0 {
 				t.Fatal("cron status allowed rollout without push status")
@@ -61,6 +77,9 @@ func TestBotRolloutRequiresSuccessfulPush(t *testing.T) {
 			e.RunOnce(context.Background())
 			if got, want := len(sw.shas), map[bool]int{true: 1, false: 0}[verdict == "success"]; got != want {
 				t.Fatalf("switches = %d, want %d", got, want)
+			}
+			if e.phase != phase {
+				t.Fatalf("phase = %s, want %s", e.phase, phase)
 			}
 			if verdict == "success" && store.st.LastSuccessSha != sha {
 				t.Fatal("same bot commit was not adopted")
@@ -80,7 +99,7 @@ func TestRateLimitIsLogged(t *testing.T) {
 			}
 			fmt.Fprint(w, shaA)
 		}))
-		refs := github.New("whexy/dotfiles", "", server.Client())
+		refs := github.New("whexy/dotfiles", "")
 		refs.BaseURL = server.URL
 		var log bytes.Buffer
 		e := New(Config{Ref: "master", RequireCIPass: true, PollInterval: time.Minute, MaxAttempts: 1}, refs, &rolloutSwitch{}, &rolloutStore{}, rolloutClock{}, slog.New(slog.NewTextHandler(&log, nil)))

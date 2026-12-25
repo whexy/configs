@@ -24,6 +24,9 @@ const (
 	maxBackoff  = time.Minute
 	// maxLine bounds one ntfy event; an announcement is about 7 KiB.
 	maxLine = 64 << 10
+	// grace is how long the stream may carry nothing before Healthy turns
+	// false, so a relay restart does not send the whole fleet to GitHub.
+	grace = 5 * time.Minute
 )
 
 // Publish posts message to an ntfy topic URL with a bearer token.
@@ -40,10 +43,14 @@ func Publish(ctx context.Context, client *http.Client, topicURL, token, message 
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf("ntfy answered %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return unexpected(resp)
 	}
 	return nil
+}
+
+func unexpected(resp *http.Response) error {
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	return fmt.Errorf("ntfy answered %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 }
 
 // Status is the subscription's health as status.json reports it.
@@ -59,11 +66,8 @@ type Subscriber struct {
 	Verifier Verifier
 	Repo     string
 	Ref      string
-	// Grace is how long the stream may carry nothing before Healthy turns false,
-	// so a relay restart does not send the whole fleet to GitHub.
-	Grace time.Duration
-	HTTP  *http.Client
-	Log   *slog.Logger
+	HTTP     *http.Client
+	Log      *slog.Logger
 
 	mu        sync.Mutex
 	latest    *Announcement
@@ -82,7 +86,6 @@ func NewSubscriber(topicURL string, verifier Verifier, repo, ref string, log *sl
 		Verifier: verifier,
 		Repo:     repo,
 		Ref:      ref,
-		Grace:    5 * time.Minute,
 		// No overall timeout: the response is a stream that never ends.
 		HTTP: &http.Client{Transport: &http.Transport{
 			Proxy:                 http.ProxyFromEnvironment,
@@ -116,7 +119,7 @@ func (s *Subscriber) Take() (Announcement, bool) {
 	return a, true
 }
 
-// Healthy reports whether the stream has carried something within Grace.
+// Healthy reports whether the stream has carried something within grace.
 func (s *Subscriber) Healthy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -170,8 +173,7 @@ func (s *Subscriber) stream(ctx context.Context) (opened bool, err error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return false, fmt.Errorf("ntfy answered %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return false, unexpected(resp)
 	}
 	s.setConnected(true)
 	s.Log.Info("announcement stream connected", "url", s.TopicURL)
@@ -249,11 +251,11 @@ func (s *Subscriber) alive() {
 }
 
 // checkGrace turns the subscription unhealthy once it has carried nothing for
-// longer than Grace, and wakes the engine so it resumes polling GitHub at once.
+// longer than grace, and wakes the engine so it resumes polling GitHub at once.
 func (s *Subscriber) checkGrace() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.connected || !s.healthy || time.Since(s.lastAlive) < s.Grace {
+	if s.connected || !s.healthy || time.Since(s.lastAlive) < grace {
 		return
 	}
 	s.healthy = false

@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"time"
 
 	"dotfiles-upgraded/internal/commit"
 )
@@ -43,8 +42,7 @@ type Announcement struct {
 	// Seq is the CI pipeline number, which grows with every pipeline the
 	// repository starts. A host takes only an announcement with a higher Seq
 	// than the last it took, so replaying an older one cannot roll it back.
-	Seq  int64     `json:"seq"`
-	Time time.Time `json:"time"`
+	Seq int64 `json:"seq"`
 }
 
 type envelope struct {
@@ -118,8 +116,7 @@ func Sign(key *mldsa.PrivateKey, a Announcement) (string, error) {
 }
 
 // Verify checks message's ML-DSA signature against v and returns the
-// announcement it carries. Any other signature in the message, ed25519
-// included, is ignored: it proves nothing against a quantum adversary.
+// announcement it carries.
 func (v Verifier) Verify(message string) (Announcement, error) {
 	var env envelope
 	if err := json.Unmarshal([]byte(message), &env); err != nil {
