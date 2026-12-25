@@ -76,7 +76,7 @@ pkgs.writeShellApplication {
 
     load_state_credentials() {
       local plain key value
-      plain="$(age -d -i "$identity" "$secrets/terraform-state.age" 2>/dev/null)" ||
+      plain="$(age -d -i "$identity" "$secrets/terraform-state.age")" ||
         die "cannot decrypt secrets/terraform-state.age with $identity (mudd and the editors can)"
       for key in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ENDPOINT_URL_S3; do
         value="$(printf '%s\n' "$plain" | sed -n "s/^$key=//p" | head -n 1)"
@@ -117,7 +117,9 @@ pkgs.writeShellApplication {
           echo "$name: $home has no post-quantum key yet; left unsealed"
           continue
         fi
-        if ! recipients="$(nix eval --json --file "$secrets/secrets.nix" "\"$file\".publicKeys" 2>/dev/null)"; then
+        recipients="$(nix eval --json --file "$secrets/secrets.nix" --apply "s: s.\"$file\".publicKeys or null")" ||
+          die "cannot evaluate secrets/secrets.nix"
+        if [ "$recipients" = null ]; then
           echo "$name: add to secrets/secrets.nix, then seal again:"
           echo "  \"$file\".publicKeys = tunnel \"$home\";"
           continue
