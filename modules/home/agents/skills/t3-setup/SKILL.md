@@ -5,8 +5,8 @@ description: How Wenxuan's T3 Code servers are reached without T3 Connect - publ
 
 # T3 Code on Wenxuan's hosts
 
-Wenxuan does not use T3 Connect. Every T3 Code server has these routes
-instead, both set up by dotfiles:
+Wenxuan does not use T3 Connect. Dotfiles gives every T3 Code server a tailnet
+route instead, and a public one where its home runs its tunnel:
 
 | Route                               | URL                                      |
 | ----------------------------------- | ---------------------------------------- |
@@ -33,14 +33,16 @@ Dotfiles starts each server that has the public route with
 that route. Give Wenxuan that full URL. The token in it is the credential:
 never commit it or write it into a repository.
 
-No `webhookUrl` means the host has no public route, or its server predates
-the fork's `T3CODE_PUBLIC_URL` support. Don't send Wenxuan to T3 Connect:
-build the URL yourself.
+The server returns `webhookUrl` only when the task is created, only to a caller
+allowed to run the task, and only on a host with a public route. If
+permissions or policy withheld it, point Wenxuan to the task in T3 Code's
+Settings. Otherwise don't send Wenxuan to T3 Connect: build the URL yourself.
 
-1. Keep the task's `scheduledTaskId`.
+1. Check the public route is up. If it isn't, stop and say this host has no
+   public route: GitHub and other outside senders cannot reach the tailnet
+   URL.
 2. On the host whose server owns the task (the one you run on, when T3 Code
-   started you), read the token from the server's database. Open it read-only:
-   it is the live T3 Code database.
+   started you), read the token from the server's live database, read-only:
 
    ```sh
    id='scheduled-task:...'   # the scheduledTaskId
@@ -50,9 +52,6 @@ build the URL yourself.
    ```
 
    Without `sqlite3` on `PATH`, run it as `nix shell nixpkgs#sqlite -c sqlite3 ...`.
-
-3. Check the public route is up. If it isn't, say this host has no public
-   route: GitHub and other outside senders cannot reach the tailnet URL.
 
 To test without starting a run:
 
