@@ -13,7 +13,26 @@
   administrator rights, so the script re-launches itself elevated. Restart
   Firefox afterwards for everything to take effect.
 #>
+param(
+    # The elevated run may belong to another account, whose own APPDATA
+    # would point at the wrong profiles.
+    [string] $AppData = $env:APPDATA,
+    [switch] $Relaunched
+)
+
 $ErrorActionPreference = 'Stop'
+
+# The elevated run has its own window, which would close before its messages
+# could be read.
+function Wait-Reader {
+    if ($Relaunched) { Read-Host 'Press Enter to close' | Out-Null }
+}
+trap {
+    Write-Host "error: $_" -ForegroundColor Red
+    Wait-Reader
+    exit 1
+}
+
 $src = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 function Test-Administrator {
@@ -24,9 +43,10 @@ function Test-Administrator {
 
 if (-not (Test-Administrator)) {
     Write-Host 'Elevation required for policies.json - restarting as administrator...'
-    Start-Process powershell.exe -Verb RunAs -ArgumentList @(
-        '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
-    exit
+    $elevated = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @(
+        '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"",
+        '-AppData', "`"$AppData`"", '-Relaunched')
+    exit $elevated.ExitCode
 }
 
 if (Get-Process firefox -ErrorAction SilentlyContinue) {
@@ -34,7 +54,7 @@ if (Get-Process firefox -ErrorAction SilentlyContinue) {
 }
 
 # --- Per-profile files -------------------------------------------------------
-$profilesRoot = Join-Path $env:APPDATA 'Mozilla\Firefox\Profiles'
+$profilesRoot = Join-Path $AppData 'Mozilla\Firefox\Profiles'
 if (-not (Test-Path $profilesRoot)) {
     throw "No Firefox profiles found at $profilesRoot. Start Firefox once, then re-run."
 }
@@ -64,3 +84,4 @@ else {
 }
 
 Write-Host 'Done. Restart Firefox to apply.'
+Wait-Reader
