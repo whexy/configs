@@ -1,8 +1,9 @@
 { pkgs, flake, ... }:
 
 # cf, Cloudflare's unified CLI for its public API and Workers projects
-# (https://developers.cloudflare.com/cf/). nixpkgs' `cloudflare-cli` is an
-# unrelated community tool, and Wrangler and cloudflared are not this CLI.
+# (https://developers.cloudflare.com/cf/). nixpkgs' own `cf` trails
+# upstream and has neither Cloudflare's agent skill nor the telemetry default;
+# its `cloudflare-cli` is an unrelated community tool.
 let
   inherit (pkgs) lib stdenv;
 
@@ -37,9 +38,6 @@ pkgs.buildNpmPackage (finalAttrs: {
     hash = "sha256-p6L2TgBDV1qV2EPoQ6TQnSOiFoUt3C/1EjODcz6pDsU=";
   };
 
-  # engines: ^22.23 || ^24.22 || ^26.12; the Darwin branch's nodejs_24 is
-  # still 24.21.
-  nodejs = pkgs.nodejs_22;
   npmDepsHash = "sha256-4ARAFzMyelAVN5qsyLC/YLJo8NnEVfucesGsTdoM7Zw=";
 
   # Nix owns this copy, so the daily update notice, which tells the user to
