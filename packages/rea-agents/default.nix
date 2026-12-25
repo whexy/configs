@@ -57,8 +57,8 @@ pkgs.buildNpmPackage (finalAttrs: {
 
   # REA reads its skills from its own directory; agents read a copy.
   postInstall = ''
-    mkdir -p $out/share/skills
-    cp -R $out/lib/node_modules/rea-agents/skills/*/ $out/share/skills/
+    mkdir -p $out/share
+    cp -R ${finalAttrs.passthru.agentSkills}/share/skills $out/share/skills
   '';
 
   env.npm_config_frida_local_prebuilds = fridaPrebuilds;
@@ -95,6 +95,11 @@ pkgs.buildNpmPackage (finalAttrs: {
 
   passthru = {
     inherit fridaPrebuild;
+    agentSkills = pkgs.runCommand "rea-agents-skills-${finalAttrs.version}" { } ''
+      tar -xzf ${finalAttrs.src} package/skills
+      mkdir -p $out/share/skills
+      cp -R package/skills/*/ $out/share/skills/
+    '';
     updater = flake.lib.updater {
       kind = "npm";
       inherit lockfileFilter prebuilds;

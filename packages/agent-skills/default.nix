@@ -27,7 +27,9 @@ let
     ) { } features;
 in
 (skills.build {
-  packages = lib.concatMap (feature: feature.packages or [ ]) features;
+  packages = map (package: package.unwrapped or package) (
+    lib.concatMap (feature: feature.packages or [ ]) features
+  );
   local = merge "local";
   override = merge "override";
   docs = merge "docs";

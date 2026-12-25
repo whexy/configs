@@ -6,11 +6,17 @@
 # is bound onto PATH because the tool shells out to it for probing,
 # extraction, chunking, and silence detection, and not every host has it
 # installed.
+let
+  # Copied in at install, so editing the skill leaves the build's source
+  # unchanged.
+  agentSkills = pkgs.runCommand "transcribe-skills" { } ''
+    mkdir -p $out/share
+    cp -r ${./skills} $out/share/skills
+  '';
+in
 pkgs.stdenvNoCC.mkDerivation {
   pname = "transcribe";
   version = "1.0.0";
-  # The skill is copied in at install, so editing it leaves the build's
-  # source unchanged.
   src = pkgs.lib.fileset.toSource {
     root = ./.;
     fileset = pkgs.lib.fileset.difference ./. ./skills;
@@ -24,9 +30,11 @@ pkgs.stdenvNoCC.mkDerivation {
       --add-flags "$out/lib/transcribe/transcribe.py" \
       --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.ffmpeg ]}
     mkdir -p $out/share
-    cp -r ${./skills} $out/share/skills
+    cp -r ${agentSkills}/share/skills $out/share/skills
     runHook postInstall
   '';
+
+  passthru = { inherit agentSkills; };
 
   meta = {
     description = "Transcripts for agents: WeType segments by default, whisper-1 word timing for video cutting";

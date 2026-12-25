@@ -40,7 +40,9 @@ linked into `~/.agents/skills`, `~/.claude/skills` and each harness's own
 skill root. [`skill-tree`](skill-tree) builds them from
 `dotfiles.agents.skills`:
 
-- `packages`: packages that ship skills at `share/skills/<name>/SKILL.md`.
+- `packages`: packages that ship skills at `share/skills/<name>/SKILL.md`. One
+  with a large closure also exposes that tree alone as `passthru.agentSkills`,
+  which the build takes instead of the package.
 - `local.<name>`: a skill written in this repo. Each directory in
   [`skills/`](skills) is one.
 - `override.<name>`: patches, replaces or ignores a skill a listed package

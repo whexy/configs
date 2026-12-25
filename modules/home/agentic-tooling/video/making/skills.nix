@@ -47,7 +47,7 @@ in
   # ManimGX's tree joins its skill with the guide and examples from
   # elsewhere in its repository, so it is not a skill upstream ships.
   docs = {
-    hyperframes = "${hyperframes}/share/skills";
+    hyperframes = "${hyperframes.agentSkills}/share/skills";
     manimgx = manimgx.docs;
   };
 }

@@ -37,6 +37,24 @@ let
     hash = "sha256-YZiYysVQ+k3N3iCytXEJZG9DnJpHBqIbGrwpngPdBCs=";
   };
 
+  # community/ nests skills that upstream installs on demand and leaves out of
+  # its plugin bundles; broll needs none of them.
+  agentSkills =
+    pkgs.runCommand "hyperframes-skills-${version}"
+      {
+        # Only Node's shebangs are patched, as the npm build's fixup does.
+        strictDeps = true;
+        buildInputs = [ pkgs.nodejs_22 ];
+      }
+      ''
+        mkdir -p $out/share/skills
+        for skill in ${skills}/skills/*/; do
+          [ "$(basename "$skill")" = community ] || cp -R "$skill" $out/share/skills/
+        done
+        chmod -R u+w $out/share/skills
+        patchShebangs --host $out/share/skills
+      '';
+
   # A caller's own settings still win. The switches stop HyperFrames from
   # installing skills into every agent's global directories, phoning home,
   # and npm-installing optional packages into ~/.cache at run time.
@@ -138,12 +156,8 @@ pkgs.buildNpmPackage (finalAttrs: {
   postInstall = ''
     tar -xzf ${gsap} -O package/dist/gsap.min.js > gsap.min.js
     install -Dm444 gsap.min.js $out/share/hyperframes/vendor/gsap.min.js
-    mkdir -p $out/share/skills
-    # community/ nests skills that upstream installs on demand and leaves
-    # out of its plugin bundles; broll needs none of them.
-    for skill in ${skills}/skills/*/; do
-      [ "$(basename "$skill")" = community ] || cp -R "$skill" $out/share/skills/
-    done
+    mkdir -p $out/share
+    cp -R ${agentSkills}/share/skills $out/share/skills
   '';
 
   postFixup = ''
@@ -155,6 +169,7 @@ pkgs.buildNpmPackage (finalAttrs: {
   passthru = {
     gsap = "${finalAttrs.finalPackage}/share/hyperframes/vendor/gsap.min.js";
     gsapTarball = gsap;
+    inherit agentSkills;
     skillsSrc = skills;
     updater = flake.lib.updater {
       kind = "script";

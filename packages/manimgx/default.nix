@@ -57,6 +57,10 @@ let
     cp ${repo}/skills/manimgx/SKILL.md $out/
     cp -R ${repo}/docs/content/user-guide ${repo}/examples $out/
   '';
+  agentSkills = pkgs.runCommand "manimgx-skills-${version}" { } ''
+    mkdir -p $out/share/skills
+    cp -R ${repo}/skills/*/ $out/share/skills/
+  '';
 in
 python3.pkgs.buildPythonApplication {
   pname = "manimgx";
@@ -121,14 +125,14 @@ python3.pkgs.buildPythonApplication {
     substituteInPlace $out/bin/manimgx \
       --replace-fail "from manimgx.cli import main" "from _manimgx_launcher import main"
 
-    mkdir -p $out/share/skills
-    cp -R ${repo}/skills/*/ $out/share/skills/
+    mkdir -p $out/share
+    cp -R ${agentSkills}/share/skills $out/share/skills
   '';
 
   pythonImportsCheck = [ "manimgx" ];
 
   passthru = {
-    inherit docs repo;
+    inherit agentSkills docs repo;
     # update.py pins the wheels and fonts from PyPI's digests.
     updater = flake.lib.updater {
       kind = "script";

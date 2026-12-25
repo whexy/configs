@@ -23,6 +23,10 @@ let
     sparseCheckout = [ "skills/cf-cli" ];
     hash = "sha256-HvoCtS+hWNdmLUrQBaia7ATa1iH0c8aI6D70F+5DcAI=";
   };
+  agentSkills = pkgs.runCommand "cf-skills" { } ''
+    mkdir -p $out/share/skills
+    cp -R ${skills}/skills/cf-cli $out/share/skills/
+  '';
 in
 pkgs.buildNpmPackage (finalAttrs: {
   pname = "cf";
@@ -66,8 +70,8 @@ pkgs.buildNpmPackage (finalAttrs: {
   dontAutoPatchelf = true;
 
   postInstall = ''
-    mkdir -p $out/share/skills
-    cp -R ${skills}/skills/cf-cli $out/share/skills/
+    mkdir -p $out/share
+    cp -R ${agentSkills}/share/skills $out/share/skills
   ''
   + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
     for shell in bash fish zsh; do
@@ -89,7 +93,7 @@ pkgs.buildNpmPackage (finalAttrs: {
     '';
 
   passthru = {
-    inherit skills;
+    inherit skills agentSkills;
     updater = flake.lib.updater {
       kind = "npm";
       inherit lockfileFilter;

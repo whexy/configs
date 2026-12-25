@@ -20,7 +20,9 @@ in
           pkgs.patch
         ];
         spec = builtins.toJSON {
-          packages = lib.unique (map toString packages);
+          # A package may carry its skills apart from its program, whose
+          # closure (Ghidra, Mesa, Chrome) the tree would otherwise fetch.
+          packages = lib.unique (map (package: toString (package.agentSkills or package)) packages);
           local = lib.mapAttrs (_: skill: skill.source) local;
           override = lib.mapAttrs (_: o: {
             patches = o.patches or [ ];

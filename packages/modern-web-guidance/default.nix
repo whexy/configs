@@ -26,8 +26,8 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
     # The CLI finds its index and guides beside itself.
     mkdir -p $out/lib
     cp -R skills/modern-web-guidance $out/lib/modern-web-guidance
-    mkdir -p $out/share/skills
-    cp -R skills/*/ $out/share/skills/
+    mkdir -p $out/share
+    cp -R ${finalAttrs.passthru.agentSkills}/share/skills $out/share/skills
 
     # Every run would otherwise start a detached process that posts usage
     # to Google; this is its only network access.
@@ -38,7 +38,14 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  passthru.updater = flake.lib.updater { kind = "nix-update"; };
+  passthru = {
+    agentSkills = pkgs.runCommand "modern-web-guidance-skills-${finalAttrs.version}" { } ''
+      tar -xzf ${finalAttrs.src} package/skills
+      mkdir -p $out/share/skills
+      cp -R package/skills/*/ $out/share/skills/
+    '';
+    updater = flake.lib.updater { kind = "nix-update"; };
+  };
 
   meta = {
     description = "Chrome's web platform best practices, searchable offline by agents";
