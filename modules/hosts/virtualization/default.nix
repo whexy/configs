@@ -52,6 +52,12 @@
           network sets this to keep published ports off it.
         '';
       };
+
+      manyNetworks = lib.mkEnableOption ''
+        room for 4096 Docker networks instead of about 30. Harbor gives every
+        trial a network of its own, so the default pools cap how many trials
+        run at once. It takes all of 172.16.0.0/12, which the host must not
+        reach anything else through'';
     };
 
     podman.enable = lib.mkEnableOption "Podman";

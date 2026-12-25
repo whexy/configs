@@ -34,6 +34,14 @@ in
             (lib.mkIf (cfg.docker.publishAddress != null) {
               ip = cfg.docker.publishAddress;
             })
+            (lib.mkIf cfg.docker.manyNetworks {
+              default-address-pools = [
+                {
+                  base = "172.16.0.0/12";
+                  size = 24;
+                }
+              ];
+            })
           ];
         };
 
