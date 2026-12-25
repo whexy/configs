@@ -29,7 +29,7 @@ let
       line: builtins.match regex line != null
     ) (throw "t3code-fork: no line matching ${regex} in ${file}") lines;
 
-  version = lib.last (matchLine ''(export )?const VERSION = "([^"]+)";'' 0);
+  version = lib.head (matchLine ''export const VERSION = "([^"]+)";'' 0);
   platform =
     {
       aarch64-linux = "linux-arm64";
@@ -65,7 +65,6 @@ pkgs.stdenvNoCC.mkDerivation {
   buildInputs = with pkgs; [
     alsa-lib
     at-spi2-core
-    atk
     dbus
     expat
     glib

@@ -34,7 +34,7 @@ else
   fork
   // passthru
   // {
-    passthru = fork.passthru or { } // passthru;
+    passthru = fork.passthru // passthru;
     meta = fork.meta // {
       changelog = "https://github.com/whexy/t3code/commits/${inputs.t3code-fork.rev}";
       inherit platforms;

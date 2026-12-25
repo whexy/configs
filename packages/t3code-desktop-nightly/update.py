@@ -10,7 +10,7 @@ from updater.pins import b64_to_sri, write_sources
 
 def appimage(manifest: str) -> tuple[str, str]:
     """The x86_64 AppImage an electron-updater manifest lists, and its hash.
-    Its name is the manifest's to choose: T3 dropped the version from it."""
+    The manifest chooses its name."""
     found = []
     url = None
     for line in manifest.splitlines():
