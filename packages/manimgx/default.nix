@@ -94,9 +94,6 @@ python3.pkgs.buildPythonApplication {
     typing-extensions
   ];
 
-  # nixpkgs' typer trails the floor manimgx declares.
-  pythonRelaxDeps = [ "typer" ];
-
   # On Linux, wgpu dlopens Vulkan's loader, which finds Mesa's drivers
   # through /run/opengl-driver. wgpu refuses the stock Dozen there, WSL's
   # only GPU driver, so the engine would draw with llvmpipe on the CPU; the

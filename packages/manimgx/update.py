@@ -28,8 +28,8 @@ def required_version(release: dict[str, Any], name: str) -> str:
 
 def main() -> None:
     pkg = Package.from_env()
-    version = pypi_release("manimgx")["info"]["version"]
-    release = pypi_release("manimgx", version)
+    release = pypi_release("manimgx")
+    version = release["info"]["version"]
 
     hashes = {
         system: wheel_hash(release, f"manimgx-{version}-cp313-abi3-{platform}.whl")
