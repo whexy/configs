@@ -1,6 +1,6 @@
 # Installs the shared Atuin key and sync session from agenix into Atuin's
-# data directory. Usage: atuin-provision.py <data dir> <agenix-decrypt>
-# <atuin> <key.age> <session.age>
+# data directory. Usage: atuin-provision.py <agenix-decrypt> <atuin> <key.age>
+# <session.age>
 import os
 import pathlib
 import sqlite3
@@ -8,8 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-root = pathlib.Path(sys.argv[1])
-decrypt_command, atuin, key_secret, session_secret = sys.argv[2:6]
+decrypt_command, atuin, key_secret, session_secret = sys.argv[1:5]
 
 
 def decrypt(secret):
@@ -23,15 +22,18 @@ key = decrypt(key_secret)
 token = decrypt(session_secret).decode().strip()
 if not key or not token:
     raise SystemExit("Atuin credentials are empty")
+# Atuin uses ~/.atuin/data, or the older ~/.local/share/atuin where only that
+# exists, so ask it rather than guess.
+root = pathlib.Path(
+    subprocess.run(
+        [atuin, "config", "get", "--resolved", "data_dir"],
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+    ).stdout.strip()
+)
 key_path = root / "key"
 session_path = root / "session"
-if (
-    key_path.exists()
-    and key_path.read_bytes() == key
-    and session_path.exists()
-    and session_path.read_bytes() == token.encode()
-):
-    sys.exit()
 root.mkdir(parents=True, exist_ok=True, mode=0o700)
 if key_path.exists() and key_path.read_bytes() != key:
     # A host that used Atuin before the shared key has records encrypted
@@ -39,7 +41,6 @@ if key_path.exists() and key_path.read_bytes() != key:
     # rekey saves the new key only after the store is rewritten.
     subprocess.run(
         [atuin, "store", "rekey", key.decode().strip()],
-        env={**os.environ, "ATUIN_SESSION": os.environ.get("ATUIN_SESSION", "provision")},
         stdout=subprocess.DEVNULL,
         check=True,
     )
@@ -70,7 +71,9 @@ if meta.exists():
                 "INSERT INTO meta (key,value,updated_at) "
                 "VALUES ('session',?,strftime('%s','now')) "
                 "ON CONFLICT(key) DO UPDATE "
-                "SET value=excluded.value,updated_at=excluded.updated_at",
+                "SET value=excluded.value,updated_at=excluded.updated_at "
+                "WHERE value IS NOT excluded.value",
                 (token,),
             )
-replace("session", token.encode())
+if not session_path.exists() or session_path.read_bytes() != token.encode():
+    replace("session", token.encode())

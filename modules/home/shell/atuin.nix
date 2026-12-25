@@ -77,7 +77,7 @@ in
           "agenixGenerateKey"
         ]
         ''
-          run ${pkgs.python3}/bin/python3 ${./atuin-provision.py} "''${XDG_DATA_HOME:-$HOME/.local/share}/atuin" \
+          run ${pkgs.python3}/bin/python3 ${./atuin-provision.py} \
             ${lib.getExe decrypt} ${lib.getExe atuin} ${../../../secrets/atuin-key.age} ${../../../secrets/atuin-session.age} \
             || warnEcho "Atuin sync credentials were not provisioned"
         '';
