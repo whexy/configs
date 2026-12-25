@@ -38,7 +38,8 @@ export async function githubToken(env = process.env, fetcher = fetch) {
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({
     iat: now - 60,
-    exp: now + 600,
+    // GitHub allows 600 s by its own clock, which may run behind this one.
+    exp: now + 540,
     iss: env.GITHUB_APP_ID,
   })}`;
   const jwt = `${unsigned}.${sign("RSA-SHA256", Buffer.from(unsigned), env.GITHUB_APP_PRIVATE_KEY).toString("base64url")}`;

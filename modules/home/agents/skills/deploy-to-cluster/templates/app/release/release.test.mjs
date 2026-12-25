@@ -46,11 +46,15 @@ function fixture({ draft = true, missing = false, digestError } = {}) {
       },
       request: async (_token, path, options) => {
         calls.push({ path, options });
+        // Another version's draft, which must never be published.
+        const other = { id: 6, tag_name: "v0.1.0-alpha.2", draft: true };
         if (path.includes("?per_page="))
-          return missing ? [] : [{ id: 7, tag_name: env.CI_COMMIT_TAG, draft }];
+          return missing
+            ? [other]
+            : [other, { id: 7, tag_name: env.CI_COMMIT_TAG, draft }];
         if (path.endsWith("generate-notes"))
           return { body: "## What's Changed\n* Feature by @whexy in #4" };
-        if (options?.method === "PATCH")
+        if (options?.method === "PATCH" && path.endsWith("/releases/7"))
           return {
             html_url: `https://github.com/${env.CI_REPO}/releases/tag/${env.CI_COMMIT_TAG}`,
           };
@@ -80,7 +84,13 @@ test("App authentication signs a valid JWT and restricts the installation token 
       const [header, payload, signature] = options.headers.authorization
         .slice(7)
         .split(".");
-      assert.equal(JSON.parse(Buffer.from(payload, "base64url")).iss, "123");
+      const claims = JSON.parse(Buffer.from(payload, "base64url"));
+      const now = Math.floor(Date.now() / 1000);
+      assert.equal(claims.iss, "123");
+      assert.ok(claims.iat <= now);
+      assert.ok(claims.exp > now);
+      // GitHub's limit is 600 s by its own clock, which may run behind.
+      assert.ok(claims.exp <= now + 570);
       assert.ok(
         verify(
           "RSA-SHA256",
@@ -160,8 +170,9 @@ test("release PR advances the version in every shipped file", async () => {
     const path = typeof extra === "string" ? extra : extra.path;
     const update = release.updates.find((candidate) => candidate.path === path);
     assert.ok(update, `Missing release update for ${path}`);
+    // Before the first release the file already holds `next`.
     const updated = update.updater.updateContent(
-      (await contents(path)).parsedContent,
+      (await contents(path)).parsedContent.replaceAll(next, "0.0.0"),
     );
     assert.ok(updated.includes(next), `Version not updated in ${path}`);
     if (current)
@@ -265,7 +276,7 @@ test("registry digest comes from the published manifest and malformed responses 
     imageDigest(env.CI_REPO, "0.1.0-alpha.3", "secret", async (url) =>
       url.includes("/token?")
         ? Response.json({ token: "pull-token" })
-        : new Response(null),
+        : new Response(null, { headers: { "docker-content-digest": "latest" } }),
     ),
     /invalid image digest/,
   );
