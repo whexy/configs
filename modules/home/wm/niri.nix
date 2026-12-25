@@ -26,11 +26,14 @@ in
         map (m: {
           name = m.connector;
           value = lib.filterAttrs (_: v: v != null) {
-            mode = lib.optionalAttrs (m.resolution != null) {
-              inherit (m.resolution) width;
-              inherit (m.resolution) height;
-              refresh = m.refreshRate; # null → niri picks highest for the resolution
-            };
+            mode =
+              if m.resolution == null then
+                null
+              else
+                {
+                  inherit (m.resolution) width height;
+                  refresh = m.refreshRate; # null → niri picks highest for the resolution
+                };
             inherit (m) scale;
           };
         }) monitors
