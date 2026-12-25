@@ -136,10 +136,10 @@ import { categories } from "../data/hosts";
     tabs.forEach((tab, i) => {
       if (i === activeCategory) {
         tab.classList.add("text-snow", "border-nix");
-        tab.classList.remove("text-dim");
+        tab.classList.remove("text-dim", "border-transparent");
       } else {
         tab.classList.remove("text-snow", "border-nix");
-        tab.classList.add("text-dim");
+        tab.classList.add("text-dim", "border-transparent");
       }
     });
   }
@@ -170,13 +170,13 @@ import { categories } from "../data/hosts";
       await navigator.clipboard.writeText(currentCommand);
       copyBtn.textContent = "copied";
       copyBtn.classList.add("text-nix");
-      setTimeout(() => {
-        copyBtn.textContent = "copy";
-        copyBtn.classList.remove("text-nix");
-      }, 1200);
     } catch {
       copyBtn.textContent = "error";
     }
+    setTimeout(() => {
+      copyBtn.textContent = "copy";
+      copyBtn.classList.remove("text-nix");
+    }, 1200);
   });
 
   selectCategory(0);
