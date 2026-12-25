@@ -2,6 +2,8 @@
 {
   dotfiles.autoUpgrade.enable = true;
 
+  homebrew.casks = [ "obsidian" ];
+
   imports = flake.lib.darwinHost {
     system = "aarch64-darwin";
     inherit hostName;
