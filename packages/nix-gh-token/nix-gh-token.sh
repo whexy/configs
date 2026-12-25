@@ -37,13 +37,11 @@ if [ -z "$token" ]; then
   exit 0
 fi
 
-# `gh auth token` hands back whatever is stored, revoked or not, and Nix's
-# tarball fetcher hard-fails with HTTP 401 on a rejected token instead of
-# retrying anonymously. Probe the token so a rotated one is dropped rather
-# than materialised. `gh api` exits 1 when offline too, so the verdict is
-# the status line `--include` prints only once GitHub has answered.
+# `gh auth token` hands back whatever is stored, revoked or not. `gh api`
+# exits 1 when offline too, so the verdict is the status line `--include`
+# prints only once GitHub has answered.
 response=$(GH_TOKEN="$token" gh api user --include --silent 2>/dev/null || true)
-read -r _ status _ <<<"$response" || true
+read -r _ status _ <<<"$response"
 case "$status" in
 200) ;;
 401)
@@ -64,9 +62,7 @@ done
 
 mkdir -p "$(dirname "$out")"
 
-umask 077
 tmp=$(mktemp "$out.XXXXXX")
-chmod 600 "$tmp"
 
 # `extra-` appends instead of replacing, so this never clobbers tokens that a
 # host or the daemon configured elsewhere.
