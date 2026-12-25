@@ -8,38 +8,23 @@ let
     name = "ai-quota-logos";
   };
 
-  # Brand accents, in the order renderers emit their rules. summary.jq tags
-  # each quota window with its provider's accent name.
-  accents = [
-    {
-      name = "gray";
-      hex = "#98989d";
-    }
-    {
-      name = "blue";
-      hex = "#007cff";
-    }
-    {
-      name = "green";
-      hex = "#10a37f";
-    }
-    {
-      name = "orange";
-      hex = "#d97757";
-    }
-    {
-      name = "cyan";
-      hex = "#22b8cf";
-    }
-    {
-      name = "white";
-      hex = "#ffffff";
-    }
-  ];
-  accent = name: builtins.head (builtins.filter (a: a.name == name) accents);
+  # Brand accents. summary.jq tags each quota window with its provider's accent
+  # name.
+  accents = {
+    gray = "#98989d";
+    blue = "#007cff";
+    green = "#10a37f";
+    orange = "#d97757";
+    cyan = "#22b8cf";
+    white = "#ffffff";
+  };
+  accent = name: {
+    inherit name;
+    hex = accents.${name};
+  };
 in
 {
-  inherit accents logos;
+  inherit accents;
 
   apiUrl = "https://ai-quota.clusters.work/api/quota";
   usageUrl = "https://ai-quota.clusters.work/api/usage";
@@ -52,8 +37,6 @@ in
     {
       name = "claude";
       title = "Claude";
-      variable = "claude";
-      icon = "󰚩";
       logo = "${logos}/claude.png";
       logoScale = 0.026;
       accent = accent "orange";
@@ -62,8 +45,6 @@ in
     {
       name = "kimi";
       title = "Kimi";
-      variable = "kimi";
-      icon = "󰽥";
       logo = "${logos}/kimi.png";
       logoScale = 0.025;
       accent = accent "blue";
@@ -72,8 +53,6 @@ in
     {
       name = "codex";
       title = "Codex";
-      variable = "codex";
-      icon = "󰚩";
       logo = "${logos}/codex.png";
       logoScale = 0.027;
       accent = accent "green";
@@ -82,8 +61,6 @@ in
     {
       name = "antigravity";
       title = "Gemini";
-      variable = "antigravity";
-      icon = "󰇂";
       logo = "${logos}/antigravity.png";
       logoScale = 0.026;
       accent = accent "gray";
@@ -92,8 +69,6 @@ in
     {
       name = "grok";
       title = "Grok";
-      variable = "grok";
-      icon = "󰬅";
       logo = "${logos}/grok.png";
       logoScale = 0.026;
       accent = accent "white";
@@ -102,8 +77,6 @@ in
     {
       name = "opencode-go";
       title = "OpenCode";
-      variable = "opencode_go";
-      icon = "󰅴";
       logo = "${logos}/opencode-go.png";
       logoScale = 0.025;
       accent = accent "gray";
@@ -112,8 +85,6 @@ in
     {
       name = "zed";
       title = "Zed";
-      variable = "zed";
-      icon = "󰬡";
       logo = "${logos}/zed.png";
       logoScale = 0.024;
       accent = accent "cyan";

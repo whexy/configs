@@ -68,7 +68,6 @@ pkgs.stdenvNoCC.mkDerivation {
       apiUrl
       updateInterval
       providers
-      logos
       ;
     summaryFilter = ./summary.jq;
   };

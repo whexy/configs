@@ -85,7 +85,7 @@ let
 
     while :; do
       emit
-      ${pactl} subscribe 2>/dev/null | while read -r event; do
+      ${pactl} subscribe | while read -r event; do
         case "$event" in
           *"on sink #"* | *"on server"*) ;;
           *) continue ;;
@@ -126,7 +126,7 @@ let
 
     (defwidget core-tray []
       (box :class "pill tray"
-        (systray :orientation "horizontal" :icon-size 14 :spacing 8 :prepend-new false)))
+        (systray :icon-size 14 :spacing 8 :prepend-new false)))
     (defwidget core-battery []
       (box :class "pill battery" :visible {BATTERY != ""} (label :text BATTERY)))
     (defwidget core-network [] (box :class "pill network" (label :text NETWORK)))
@@ -161,33 +161,26 @@ let
     (defwidget clock [] (box :class "pill clock" (label :text {formattime(EWW_TIME, "%H:%M:%S")})))
 
     (defwidget bar-layout []
-      (centerbox :orientation "h" :hexpand true
-        (box :orientation "h" :halign "start" :space-evenly false ${renderWidgets cfg.eww.left})
-        (box :orientation "h" :halign "center" :space-evenly false ${renderWidgets cfg.eww.center})
-        (box :orientation "h" :halign "end" :space-evenly false ${renderWidgets cfg.eww.right})))
+      (centerbox :hexpand true
+        (box :halign "start" :space-evenly false ${renderWidgets cfg.eww.left})
+        (box :halign "center" :space-evenly false (clock))
+        (box :halign "end" :space-evenly false ${renderWidgets cfg.eww.right})))
 
     (defwindow bar
       :monitor 0
-      :geometry (geometry :x "0%" :y "0%" :width "100%" :height "30px" :anchor "bottom center")
-      :stacking "fg"
+      :geometry (geometry :width "100%" :height "30px" :anchor "bottom center")
       :exclusive true
       :namespace "eww-bar"
       (bar-layout))
   '';
 
   # Material You (Material 3) dark palette: tone-80 accent text over dark
-  # surface containers. Feature modules append state rules through
-  # dotfiles.panel.eww.styles and can reuse these variables (same file).
+  # surface containers.
   scss = ''
-    // Material You dark palette.
     $primary: #d0bcff;
     $on-primary: #381e72;
     $primary-container: #4f378b;
     $on-primary-container: #eaddff;
-    $secondary-container: #4a4458;
-    $error: #f2b8b5;
-    $warning: #eac46d;
-    $surface: #141218;
     $surface-container-high: #2b2930;
     $surface-container-highest: #36343b;
     $on-surface: #e6e0e9;
@@ -292,11 +285,6 @@ let
 
     ${cfg.eww.styles}
   '';
-
-  # Store-path copies of the deployed text, as restart triggers for the
-  # daemon unit below.
-  yuckFile = pkgs.writeText "eww.yuck" yuck;
-  scssFile = pkgs.writeText "eww.scss" scss;
 in
 {
   config = lib.mkIf enabled {
@@ -338,8 +326,6 @@ in
     };
 
     dotfiles.panel.eww = {
-      left = lib.mkDefault [ ];
-      center = lib.mkDefault [ "clock" ];
       # Core widgets must remain when feature modules append their pills.
       right = lib.mkBefore (
         [
@@ -360,10 +346,7 @@ in
     systemd.user.services = {
       status-notifier-watcher = {
         Unit = {
-          Before = [
-            "tray.target"
-            "eww.service"
-          ];
+          Before = [ "tray.target" ];
           PartOf = [ "graphical-session.target" ];
         };
         Install.WantedBy = [ "graphical-session.target" ];
@@ -376,8 +359,8 @@ in
           # Restart the daemon rather than hot-reloading its systray widget.
           # Consecutive reloads can corrupt libdbusmenu state and abort Eww.
           X-Restart-Triggers = [
-            yuckFile
-            scssFile
+            config.xdg.configFile."eww/eww.yuck".source
+            config.xdg.configFile."eww/eww.scss".source
           ];
         };
         Service = {

@@ -1,4 +1,6 @@
-# AI quota pills for the status bar.
+# AI quota pills for the status bars and the tmux status line. Each renderer
+# polls the public quota API itself; SketchyBar and tmux draw from a cached
+# response.
 #
 # API and provider metadata and the quota semantics (summary.jq) come from
 # the ai-quota-popup package, which renders the same data in detail.

@@ -31,7 +31,7 @@ pkgs.writeShellScript "renpho-weight" ''
     # Headers go through stdin: argv is readable by every local user.
     if printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' \
         "$(<"${cfIdFile}")" "$(<"${cfSecretFile}")" \
-      | ${curl} -fsS --max-time 15 -H @- -o "$tmp" "${dataUrl}" 2>/dev/null \
+      | ${curl} -fsS --max-time 15 -H @- -o "$tmp" "${dataUrl}" \
       && ${jq} -e '.measurements | length > 0' "$tmp" >/dev/null 2>&1; then
       ${coreutils}/mv -f "$tmp" "$cache"
     else

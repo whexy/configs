@@ -2,14 +2,11 @@
 #
 # Each provider is one Liquid Glass capsule with stacked, read-only quota
 # tracks. The shortest window is on top; weekly and monthly windows follow.
-# When countdown display is enabled, the reset time is shown on the right.
 #
 # Every item a refresh can touch is declared up front, and a refresh only
-# flips properties in a single message. Adding an item rebuilds its window and
-# restacks the bar, and each `sketchybar` invocation ends in a repaint, so
-# removing and re-adding the tracks painted one empty frame per refresh.
-# SketchyBar drops property writes that do not change a value, so unchanged
-# quotas now repaint nothing at all.
+# flips properties in a single message: adding an item restacks the bar, and
+# each `sketchybar` invocation ends in a repaint. SketchyBar drops property
+# writes that do not change a value, so unchanged quotas repaint nothing.
 {
   config,
   lib,
@@ -21,7 +18,6 @@ let
   cfg = config.dotfiles.panel;
   aiQuotaPackage = perSystem.self.ai-quota-popup;
   style = import ../sketchybar-style.nix { inherit config; };
-  showCountdown = cfg.aiQuota.showCountdown;
   inherit (aiQuotaPackage)
     apiUrl
     summaryFilter
@@ -47,14 +43,13 @@ let
   maxRows = 3;
 
   fetchPlugin = mkPlugin "fetch" ''
-    out="$(${curl} -fsS --max-time 10 ${lib.escapeShellArg apiUrl} 2>/dev/null)" || exit 0
+    out="$(${curl} -fsS --max-time 10 ${lib.escapeShellArg apiUrl})" || exit 0
     printf '%s\n' "$out" | ${jq} -e '.providers | arrays' >/dev/null 2>&1 || exit 0
     mkdir -p ${lib.escapeShellArg (builtins.dirOf cacheFile)}
     tmp="${cacheFile}.tmp.$$"
     trap 'rm -f "$tmp"' EXIT
     printf '%s\n' "$out" > "$tmp"
     mv "$tmp" ${lib.escapeShellArg cacheFile}
-    trap - EXIT
     ${sketchybar} --trigger ai_quota_refresh
   '';
 
@@ -63,7 +58,6 @@ let
   pillPlugin =
     provider: accent:
     mkPlugin "pill-${provider}" ''
-      [ -f ${lib.escapeShellArg cacheFile} ] || exit 0
       summary="$(${jq} -c -f ${summaryFilter} --arg provider ${lib.escapeShellArg provider} ${lib.escapeShellArg cacheFile} 2>/dev/null)" || exit 0
 
       if [ "$(printf '%s' "$summary" | ${jq} -r '.present')" != "true" ]; then
@@ -72,44 +66,37 @@ let
           --set ai_quota.${provider}.icon drawing=off
           --set ai_quota.${provider}.glass background.drawing=off
           --set ai_quota.${provider}.slot drawing=off
-          ${lib.optionalString showCountdown "--set ai_quota.${provider}.countdown drawing=off"}
         )
         ${sketchybar} "''${hide_args[@]}"
         exit 0
       fi
 
-      ${lib.optionalString showCountdown ''
-        countdown="$(printf '%s' "$summary" | ${jq} -r '.display_meter.countdown // "—"')"
-      ''}
       args=(
         --set ai_quota.${provider}.glass background.drawing=on
         --set ai_quota.${provider}.icon drawing=on
         --set ai_quota.${provider}.slot drawing=on
-        ${lib.optionalString showCountdown ''--set ai_quota.${provider}.countdown drawing=on label="$countdown"''}
       )
 
       # Zero-width sliders share the reserved track slot. Right padding offsets
       # each account column without changing the capsule's layout width.
-      while IFS=$'\t' read -r column row columns rows used remaining span; do
+      while IFS=$'\t' read -r column row columns rows used remaining color; do
         lane="ai_quota.${provider}.lane.$column.$row"
         if [ "$used" != 1 ]; then
           args+=(--set "$lane" drawing=off)
           continue
         fi
         column_width=$(((${toString trackWidth} - 2 * (columns - 1)) / columns))
-        [ "$column_width" -ge 1 ] || column_width=1
         case "$rows:$row" in
           2:0) lane_y=4 ;; 2:1) lane_y=-4 ;;
           3:0) lane_y=6 ;; 3:1) lane_y=0 ;; 3:2) lane_y=-6 ;;
           *) lane_y=0 ;;
         esac
-        lane_color=${accent}
-        if [ "$span" -ge 2592000 ]; then
-          lane_color=${dim "66" accent}
-        elif [ "$span" -ge 604800 ]; then
-          lane_color=${dim "aa" accent}
-        fi
-        offset=$(( ${toString laneRightPadding} + (columns - column - 1) * (column_width + 2) ))
+        case "$color" in
+          *Faint) lane_color=${dim "66" accent} ;;
+          *Dim) lane_color=${dim "aa" accent} ;;
+          *) lane_color=${accent} ;;
+        esac
+        offset=$(( ${toString rightPadding} + (columns - column - 1) * (column_width + 2) ))
         args+=(--set "$lane" drawing=on slider.width="$column_width"
           padding_right="$offset" y_offset="$lane_y"
           slider.percentage="$remaining" slider.highlight_color="$lane_color")
@@ -124,7 +111,7 @@ let
         | [$column, $row, $count, $rows,
            (if $meter == null then 0 else 1 end),
            (if $meter == null then 0 else ($meter.remaining | round) end),
-           (if $meter == null then 0 else $meter.span end)] | @tsv')
+           (if $meter == null then "-" else $meter.color end)] | @tsv')
 
       ${sketchybar} "''${args[@]}"
     '';
@@ -156,7 +143,6 @@ let
       "icon.background.image.scale" = p.logoScale;
       "icon.background.image.padding_left" = 7;
       "icon.background.image.padding_right" = 5;
-      label = "";
       "label.drawing" = "off";
       "background.drawing" = "off";
     };
@@ -165,13 +151,11 @@ let
   };
 
   trackWidth = 42;
-  rightPadding = 8;
 
   # A lane paints its track leftwards from its own right edge, so the trailing
   # gap has to come from the lane's own right padding; a wider `slot` would
-  # only pad the side away from the capsule edge. The countdown label already
-  # supplies that gap when it is drawn.
-  laneRightPadding = if showCountdown then 0 else rightPadding;
+  # only pad the side away from the capsule edge.
+  rightPadding = 8;
 
   # One slider per (account column, window row) the pill can ever show. Each
   # starts hidden and is only revealed for the slots a refresh actually fills.
@@ -188,7 +172,7 @@ let
           drawing = "off";
           width = 0;
           padding_left = 0;
-          padding_right = laneRightPadding;
+          padding_right = rightPadding;
           "slider.highlight_color" = accent;
           "slider.background.color" = style.colors.track;
           "slider.background.height" = 4;
@@ -210,29 +194,8 @@ let
       width = trackWidth;
       padding_left = 0;
       padding_right = 0;
-      icon = "";
       "icon.drawing" = "off";
-      label = "";
       "label.drawing" = "off";
-      "background.drawing" = "off";
-    };
-    clickScript = popupClick provider;
-  };
-
-  mkCountdownItem = provider: accent: {
-    name = "ai_quota.${provider}.countdown";
-    side = "right";
-    settings = {
-      drawing = "off";
-      icon = "";
-      "icon.drawing" = "off";
-      label = "—";
-      "label.color" = accent;
-      "label.font" = ".AppleSystemUIFont:Medium:11.5";
-      "label.width" = 44;
-      "label.align" = "center";
-      "label.padding_left" = 6;
-      "label.padding_right" = 8;
       "background.drawing" = "off";
     };
     clickScript = popupClick provider;
@@ -250,10 +213,7 @@ let
   # rather than follow the icon it would otherwise paint over.
   providerItems =
     p:
-    lib.optional showCountdown (mkCountdownItem p.name (accentColor p))
-    # Sliders paint their track in the layout flow direction, so every lane is
-    # declared before the `slot` that reserves its space.
-    ++ mkLaneItems p.name (accentColor p)
+    mkLaneItems p.name (accentColor p)
     ++ [
       (mkSlotItem p.name)
       (mkIconItem p)
@@ -264,8 +224,7 @@ let
     members = [
       "ai_quota.${p.name}.icon"
       "ai_quota.${p.name}.slot"
-    ]
-    ++ lib.optional showCountdown "ai_quota.${p.name}.countdown";
+    ];
     settings = style.capsuleSettings;
   };
 in

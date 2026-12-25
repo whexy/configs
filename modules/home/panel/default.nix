@@ -13,7 +13,6 @@ let
   osConfig = args.osConfig or null;
   cfg = config.dotfiles.panel;
   display = osConfig.dotfiles.hardware.display or { };
-  macbookScreen = display.macbookScreen or false;
   dynamicIsland = display.dynamicIsland or false;
   sketchybarReserve = 34;
   islandGap = 6;
@@ -110,11 +109,6 @@ in
         defaultText = lib.literalMD "`claude` and `codex` on macOS, every provider elsewhere";
         description = "The providers whose quota the bars and the tmux status line show.";
       };
-      showCountdown = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Whether to show the reset countdown in AI quota bar pills.";
-      };
     };
 
     eww = {
@@ -136,12 +130,6 @@ in
         type = lib.types.listOf lib.types.str;
         default = [ ];
         description = "Widget names shown on the bar's left slot.";
-      };
-
-      center = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [ ];
-        description = "Widget names shown on the bar's center slot.";
       };
 
       right = lib.mkOption {
@@ -188,11 +176,10 @@ in
         description = "Whether SketchyBar shapes its built-in display's bar and capsules after the Dynamic Island.";
       };
 
-      # On notched MacBook panels macOS keeps the menu-bar height out of the
+      # Beside a Dynamic Island macOS keeps the island's band out of the
       # built-in display's visible frame even with the menu bar auto-hidden,
-      # so `builtInTop` leaves it out; other displays give up nothing. Beside
-      # a Dynamic Island windows keep a gap below its band, and on other
-      # displays start where they do on the built-in one.
+      # so `builtInTop` holds only the gap below it. Windows on other displays
+      # start where they do on the built-in one.
       reserve = lib.mkOption {
         type = lib.types.attrsOf lib.types.int;
         readOnly = true;
@@ -214,8 +201,6 @@ in
                 0
               else if islandShaped then
                 islandGap
-              else if macbookScreen then
-                0
               else
                 sketchybarReserve;
             bottom = 0;

@@ -6,7 +6,7 @@ let
 
   # macOS Liquid Glass palette (0xAARRGGBB): dark-variant system colors for
   # state, translucent white tints for the glass capsules. Status icons stay
-  # monochrome white; color is reserved for state (charging, low, muted) and
+  # monochrome white; color is reserved for state (charging, low) and
   # the accent-blue active workspace.
   colors = {
     bar = "0x00000000"; # fully transparent, wallpaper shows through
@@ -15,8 +15,8 @@ let
     glass = "0x1affffff"; # 10% white, default item capsule
     glassBorder = "0x40ffffff"; # 25% white hairline, capsule edge highlight
     track = "0x26ffffff"; # 15% white, unfilled slider track
-    red = "0xffff453a"; # systemRed: muted, critical
-    yellow = "0xffffd60a"; # systemYellow: battery low, quota warning
+    red = "0xffff453a"; # systemRed: battery critical
+    yellow = "0xffffd60a"; # systemYellow: battery low
     green = "0xff30d158"; # systemGreen: charging, live SSH context
     greenGlass = "0x2630d158"; # 15% systemGreen, SSH pill background
     greenBorder = "0x8030d158"; # 50% systemGreen, SSH pill border

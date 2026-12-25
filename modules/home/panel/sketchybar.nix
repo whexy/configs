@@ -13,7 +13,7 @@
 let
   cfg = config.dotfiles.panel;
   style = import ./sketchybar-style.nix { inherit config; };
-  inherit (style) colors capsule;
+  inherit (style) colors;
   desktopStyle = import ../desktop/style.nix;
 
   sketchybar = lib.getExe pkgs.sketchybar;
@@ -25,6 +25,9 @@ let
   barOffset = if cfg.sketchybar.dynamicIsland then style.island.top else 0;
 
   mkPlugin = name: pkgs.writeShellScript "sketchybar-${name}";
+
+  renderSettings =
+    settings: lib.concatStringsSep " " (lib.mapAttrsToList (k: v: ''${k}="${toString v}"'') settings);
 
   clockPlugin = mkPlugin "clock" ''
     ${sketchybar} --set "$NAME" label="$(/bin/date '+%b %d %H:%M')"
@@ -58,10 +61,6 @@ let
 
     ${sketchybar} --set "$NAME" drawing=on icon="$icon" icon.color="$color" label="$percentage%"
   '';
-
-  # ---------------------------------------------------------------------------
-  # Bar items, declared as data and rendered below.
-  # ---------------------------------------------------------------------------
 
   # SketchyBar lays right-side items out right-to-left in the order they are
   # added, so these two anchor the far right and every contributed right-side
@@ -97,12 +96,7 @@ let
   renderItem =
     item:
     let
-      settings = lib.concatStringsSep " " (
-        lib.mapAttrsToList (k: v: ''${k}="${toString v}"'') item.settings
-      );
-      click = lib.optionalString (
-        (item.clickScript or null) != null
-      ) " click_script=\"${item.clickScript}\"";
+      click = lib.optionalString (item.clickScript != null) " click_script=\"${item.clickScript}\"";
       subscribed = item.subscribe or [ ];
       events = lib.optionalString (
         subscribed != [ ]
@@ -115,32 +109,20 @@ let
     in
     ''
       ${sketchybar} ${add} \
-        --set ${item.name} ${settings}${click}${events}
+        --set ${item.name} ${renderSettings item.settings}${click}${events}
     '';
 
-  renderBracket =
-    bracket:
-    let
-      settings = lib.concatStringsSep " " (
-        lib.mapAttrsToList (k: v: ''${k}="${toString v}"'') bracket.settings
-      );
-    in
-    ''
-      ${sketchybar} --add bracket ${bracket.name} ${lib.concatStringsSep " " bracket.members} \
-        --set ${bracket.name} ${settings}
-    '';
+  renderBracket = bracket: ''
+    ${sketchybar} --add bracket ${bracket.name} ${lib.concatStringsSep " " bracket.members} \
+      --set ${bracket.name} ${renderSettings bracket.settings}
+  '';
 
   sketchybarConfig = pkgs.writeShellScript "sketchybarrc" ''
     bar=(
       position=top
       height=${toString barHeight}
       color=${colors.bar}
-      margin=0
       y_offset=${toString barOffset}
-      corner_radius=0
-      border_width=0
-      shadow=off
-      sticky=on
       topmost=window
       padding_left=10
       padding_right=10
@@ -162,12 +144,7 @@ let
       label.color=${colors.fg}
       label.padding_left=4
       label.padding_right=7
-      background.drawing=on
-      background.color=${capsule.color}
-      background.height=${toString capsule.height}
-      background.corner_radius=${toString capsule.corner_radius}
-      background.border_width=${toString capsule.border_width}
-      background.border_color=${capsule.border_color}
+      ${renderSettings style.capsuleSettings}
     )
     ${sketchybar} --default "''${defaults[@]}"
 
@@ -190,8 +167,6 @@ in
     # therefore changes with the config, so Home Manager bootouts and
     # bootstraps the bar exactly once; a separate file onChange would race it
     # and cause the clear/refill/clear/refill sequence seen during switches.
-    xdg.configFile."sketchybar/sketchybarrc".source = sketchybarConfig;
-
     launchd.agents.sketchybar = style.mkAgent "sketchybar" [
       sketchybar
       "--config"

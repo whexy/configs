@@ -25,7 +25,7 @@ let
       # The stream ends when niri restarts. Every connection opens with full
       # snapshots, so reconnecting resumes from the current state.
       while :; do
-        ${niri} msg --json event-stream 2>/dev/null | ${jq} -n --unbuffered ${flag} -f ${program}
+        ${niri} msg --json event-stream | ${jq} -n --unbuffered ${flag} -f ${program}
         ${sleep} 1
       done
     '';

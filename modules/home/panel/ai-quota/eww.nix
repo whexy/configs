@@ -1,8 +1,7 @@
 # Eww quota capsules (Linux).
 #
 # One poll fetches every provider. Compact Material 3 capsules show all quota
-# windows as stacked tracks plus the reset that can next restore availability;
-# clicking a capsule toggles the shared detail app.
+# windows as stacked tracks; clicking a capsule toggles the shared detail app.
 {
   config,
   lib,
@@ -13,7 +12,6 @@
 let
   cfg = config.dotfiles.panel;
   aiQuotaPackage = perSystem.self.ai-quota-popup;
-  showCountdown = cfg.aiQuota.showCountdown;
 
   inherit (aiQuotaPackage)
     accents
@@ -29,54 +27,45 @@ let
 
   enabled = cfg.renderer == "eww" && cfg.aiQuota.enable;
 
-  # Eww keeps the last value when the script fails, and logs why.
-  quotaScript = pkgs.writeShellScript "eww-ai-quota" ''
-    raw="$(${curl} -fsS --max-time 10 ${lib.escapeShellArg apiUrl})" || exit 1
-    ${lib.concatMapStringsSep "\n" (p: ''
-      ${p.variable}="$(printf '%s\n' "$raw" | ${jq} -c -f ${summaryFilter} --arg provider ${p.name} --arg accent ${p.accent.name})" || exit 1
-    '') providers}
-    ${jq} -cn \
-      ${
-        lib.concatMapStringsSep " \\\n      " (
-          p: ''--argjson ${p.variable} "$'' + p.variable + ''"''
-        ) providers
-      } \
-      '{${lib.concatMapStringsSep ", " (p: ''"${p.name}": $'' + p.variable) providers}}'
+  # summary.jq is a whole program over $provider and $ARGS, so it nests as a
+  # function body and one jq run summarizes every provider.
+  quotaFilter = pkgs.writeText "eww-ai-quota.jq" ''
+    def summary($provider; $ARGS):
+    ${builtins.readFile summaryFilter}
+    ;
+    . as $quota
+    | [
+        $ARGS.positional[]
+        | split(":") as [$provider, $accent]
+        | {($provider): ($quota | summary($provider; {named: {accent: $accent}}))}
+      ]
+    | add
   '';
 
-  countdownRules = lib.concatMapStringsSep "\n" (p: ''
-    .quota-${p.name} .quota-countdown {
-      color: ${p.accent.hex};
-    }
-  '') providers;
+  providerArgs = lib.concatMapStringsSep " " (
+    p: lib.escapeShellArg "${p.name}:${p.accent.name}"
+  ) providers;
+
+  # Eww keeps the last value when the script fails, and logs why.
+  quotaScript = pkgs.writeShellScript "eww-ai-quota" ''
+    set -o pipefail
+    ${curl} -fsS --max-time 10 ${lib.escapeShellArg apiUrl} |
+      ${jq} -c -f ${quotaFilter} --args ${providerArgs}
+  '';
 
   # Windows further from binding are drawn in fainter tones of the accent.
-  rgb =
-    hex:
-    lib.concatMapStringsSep ", "
-      (i: toString (lib.fromHexString (builtins.substring (1 + 2 * i) 2 hex)))
-      [
-        0
-        1
-        2
-      ];
-  trackRules = lib.removeSuffix "\n" (
-    lib.concatMapStringsSep "\n" (a: ''
-      .quota-track.${a.name} progress { background-color: ${a.hex}; }
-      .quota-track.${a.name}Dim progress { background-color: rgba(${rgb a.hex}, 0.7); }
-      .quota-track.${a.name}Faint progress { background-color: rgba(${rgb a.hex}, 0.45); }
-    '') accents
-  );
+  trackRules = lib.concatMapAttrsStringSep "\n" (name: hex: ''
+    .quota-track.${name} progress { background-color: ${hex}; }
+    .quota-track.${name}Dim progress { background-color: rgba(${hex}, 0.7); }
+    .quota-track.${name}Faint progress { background-color: rgba(${hex}, 0.45); }
+  '') accents;
 
   providerDef = p: ''
     (defwidget ai-quota-${p.name} []
       (eventbox :cursor "pointer" :timeout "1s"
         :onclick "${aiQuotaPopup} --toggle ${p.name}"
         (box :space-evenly false
-          :class {"pill quota quota-${p.name}"
-            + (jq(AI_QUOTA, ".\"${p.name}\".display_meter.state == \"warning\"") ? " warning" : "")
-            + (jq(AI_QUOTA, ".\"${p.name}\".display_meter.state == \"critical\"") ? " critical" : "")
-            + (jq(AI_QUOTA, ".\"${p.name}\".state == \"error\"") ? " error" : "")}
+          :class "pill quota"
           :visible {jq(AI_QUOTA, ".\"${p.name}\".present")}
           (image :class "quota-icon" :path "${p.logo}"
             :image-width 16 :image-height 16 :preserve-aspect-ratio true)
@@ -88,11 +77,7 @@ let
               (box :orientation "v" :spacing 2 :space-evenly false
                 (for meter in {column.meters}
                   (progress :class {"quota-track " + (meter?.color ?: "missing")}
-                    :orientation "h" :value {meter?.remaining ?: 0})))))
-          ${lib.optionalString showCountdown ''
-            (label :class "quota-countdown"
-              :text {jq(AI_QUOTA, ".\"${p.name}\".display_meter.countdown // \"—\"", "r")})
-          ''})))
+                    :orientation "h" :value {meter?.remaining ?: 0}))))))))
   '';
 in
 {
@@ -102,12 +87,13 @@ in
     dotfiles.panel.eww = {
       defs = ''
         (defpoll AI_QUOTA :interval "${toString updateInterval}s"
-          :initial '{${
-            lib.concatMapStringsSep "," (
-              p:
-              ''"${p.name}":{"present":false,"state":"empty","remaining":0,"display_meter":null,"compact_lines":[],"compact_meters":[]}''
-            ) providers
-          }}'
+          :initial '${
+            builtins.toJSON (
+              lib.genAttrs (map (p: p.name) providers) (_: {
+                present = false;
+              })
+            )
+          }'
           "${quotaScript}")
       ''
       + lib.concatMapStringsSep "\n" providerDef providers;
@@ -168,22 +154,6 @@ in
           min-width: 0;
           min-height: 3px;
           border-radius: 2px;
-        }
-
-        .quota-countdown {
-          min-width: 46px;
-          margin-left: 8px;
-          font-size: 11px;
-          font-weight: bold;
-        }
-
-        ${countdownRules}
-        .quota.error {
-          color: $on-surface-variant;
-        }
-
-        .quota.error .quota-countdown {
-          color: $on-surface-variant;
         }
 
         .quota-track.missing { opacity: 0; }

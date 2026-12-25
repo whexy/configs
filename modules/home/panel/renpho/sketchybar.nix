@@ -24,7 +24,7 @@ let
     fi
     color=${colors.purple}
     [ "$stale" -eq 0 ] || color=${colors.gray}
-    ${sketchybar} --set "$NAME" drawing=on icon.color="$color" label="$weight"kg
+    ${sketchybar} --set "$NAME" icon.color="$color" label="$weight"kg
   '';
 
   pillItem = {

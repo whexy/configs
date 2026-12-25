@@ -54,8 +54,6 @@ in
           (deflisten SSH_CONTEXT :initial "" "${niriEvents.sshContext sshWindow}")
         ''}
 
-        ; One button per workspace so the focused one can be highlighted and
-        ; empty ones dimmed (the paneru SketchyBar states); clicks switch.
         (defwidget workspaces []
           (box :class "pill workspaces" :spacing 2 :visible {jq(WORKSPACES, "length") > 0}
             (for ws in {WORKSPACES}
@@ -74,7 +72,7 @@ in
 
       styles = ''
         // Focused = filled primary pill, occupied = full emphasis, empty =
-        // dimmed; mirrors the paneru SketchyBar workspace states.
+        // dimmed; mirrors the SketchyBar workspace states.
         .workspaces {
           padding: 2px 5px;
         }
@@ -108,10 +106,11 @@ in
           color: $on-surface-variant;
         }
 
+        $ssh: #b1d18b;
         .ssh-context {
-          color: #b1d18b;
-          background-color: rgba(177, 209, 139, 0.14);
-          border: 1px solid rgba(177, 209, 139, 0.5);
+          color: $ssh;
+          background-color: rgba($ssh, 0.14);
+          border: 1px solid rgba($ssh, 0.5);
         }
       '';
 

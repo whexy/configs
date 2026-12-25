@@ -3,8 +3,7 @@
 # tmux re-runs `#()` on every status redraw, up to once a second per client,
 # so the script caches the API response for updateInterval seconds and reuses
 # its rendered pills until that response or the theme changes. The pills are a
-# function of those two alone: even the countdown comes from the response's
-# reset_in, not the clock.
+# function of those two alone.
 # Colors come from the catppuccin theme options at render time because `#()`
 # output is not format-expanded again.
 {
@@ -16,7 +15,6 @@
 }:
 let
   cfg = config.dotfiles.panel;
-  showCountdown = cfg.aiQuota.showCountdown;
 
   inherit (perSystem.self.ai-quota-popup)
     apiUrl
@@ -49,19 +47,18 @@ let
     | $quota
     | (try summary($provider) catch {present: false})
     | select(.present == true)
-    | [$title, $color, .state, ((.remaining // 0) | round | tostring),
-       (.display_meter.countdown // "—")]
+    | [$title, $color, .state, ((.remaining // 0) | round | tostring)]
     | join("|")
   '';
 
   script = pkgs.writeShellScript "tmux-ai-quota" ''
     # macOS has no XDG_RUNTIME_DIR but a per-user TMPDIR; /tmp is shared.
-    cache="''${XDG_RUNTIME_DIR:-''${TMPDIR:-/tmp}}/tmux-ai-quota-''${UID:-$(id -u)}.json"
+    cache="''${XDG_RUNTIME_DIR:-''${TMPDIR:-/tmp}}/tmux-ai-quota-$UID.json"
     rendered="''${cache%.json}.status"
 
     # Theme options may themselves be formats, so expand them through tmux.
-    theme="$(tmux display -p '#{E:@catppuccin_status_background}|#{E:@thm_surface_1}|#{E:@thm_surface_0}|#{E:@thm_fg}|#{E:@thm_overlay_1}|#{E:@thm_yellow}|#{E:@thm_red}|#{E:@thm_overlay_0}|#{E:@thm_peach}|#{E:@thm_blue}|#{E:@thm_green}|#{E:@thm_mauve}|#{E:@thm_sky}|#{E:@thm_fg}|#{E:@thm_mantle}')"
-    IFS='|' read -r bg name_bg pct_bg fg dim warn crit err \
+    theme="$(tmux display -p '#{E:@catppuccin_status_background}|#{E:@thm_surface_1}|#{E:@thm_surface_0}|#{E:@thm_fg}|#{E:@thm_yellow}|#{E:@thm_red}|#{E:@thm_overlay_0}|#{E:@thm_peach}|#{E:@thm_blue}|#{E:@thm_green}|#{E:@thm_mauve}|#{E:@thm_sky}|#{E:@thm_fg}|#{E:@thm_mantle}')"
+    IFS='|' read -r bg name_bg pct_bg fg warn crit err \
       c_peach c_blue c_green c_mauve c_sky c_fg mantle <<< "$theme"
     [ "$bg" = default ] || [ -z "$bg" ] && bg="$mantle"
     # Powerline half-circles; catppuccin's own right separator is a plain space.
@@ -95,7 +92,7 @@ let
     fi
 
     pills=
-    while IFS='|' read -r title color state remaining countdown; do
+    while IFS='|' read -r title color state remaining; do
       eval "name_fg=\$c_$color"
 
       case "$state" in
@@ -109,7 +106,6 @@ let
         body="#[fg=$err]--"
       else
         body="#[fg=$pct_fg,bold]$remaining%#[nobold]"
-        ${lib.optionalString showCountdown ''body="$body #[fg=$dim]$countdown"''}
       fi
 
       printf -v pill '#[fg=%s,bg=%s]%s#[fg=%s,bg=%s,bold]%s#[nobold] #[bg=%s] %s#[fg=%s,bg=%s]%s' \
