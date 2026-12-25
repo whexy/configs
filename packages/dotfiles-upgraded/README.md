@@ -243,6 +243,10 @@ with real IDs when importing it on the tailnet editor
   the repository's watchers; an issue opened with the owner's own token would
   not.
 
+To update a deployed workflow, change it in place and publish it. Importing the
+file again as a new workflow makes a second copy that claims the same webhook
+path.
+
 To rotate the token, re-encrypt the secret (`agenix -e
 upgrade-webhook-token.age`) and update the Header Auth credential. Until both
 match, reports wait in `state.json`.
