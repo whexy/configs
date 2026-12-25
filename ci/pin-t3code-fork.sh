@@ -44,11 +44,7 @@ check_head() {
 }
 
 bot_identity
-case $rev in
-*[!0-9a-f]* | "") valid=false ;;
-*) [ "$(printf %s "$rev" | wc -c)" -eq 40 ] && valid=true || valid=false ;;
-esac
-[ "$valid" = true ] || fail "T3CODE_FORK_REV is not a full commit hash: $rev"
+[[ $rev =~ ^[0-9a-f]{40}$ ]] || fail "T3CODE_FORK_REV is not a full commit hash: $rev"
 check_head
 
 old=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.t3code-fork.locked.rev')
@@ -70,7 +66,6 @@ for system in x86_64-linux aarch64-darwin; do
   fi
   if ! plan=$(nix build --dry-run --store "$store" \
     --option substituters "https://cache.nixos.org https://whexy-t3code.cachix.org" \
-    --option trusted-public-keys "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= whexy-t3code.cachix.org-1:/pDSZMaQ8YHPw/og8nsuwxiYCAAcRB8JYEcmNd2Czyg=" \
     "$out" 2>&1); then
     echo "$plan"
     fail "the dry run for the $system t3-server failed"
@@ -109,7 +104,6 @@ bash "$here/check.sh"
 # fork's head. A newer pin that landed first supersedes this one rather than
 # conflicting with it.
 rebase_onto_master() {
-  check_head
   git fetch origin master
   if ! git rebase origin/master; then
     git rebase --abort

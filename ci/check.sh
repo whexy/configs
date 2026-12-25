@@ -105,12 +105,12 @@ fi
 # the last path is the flake's own.
 archived=$(nix flake archive --dry-run --json .)
 own=${archived##*\"path\":\"}
-inputs=$({ grep -oE '"/nix/store/[^"]+"' <<<"$archived" || true; } | tr -d '"' | grep -vxF "${own%%\"*}" | sort -u) || true
+inputs=$(grep -oE '"/nix/store/[^"]+"' <<<"$archived" | tr -d '"' | grep -vxF "${own%%\"*}" | sort -u) || true
 
 keyfile=$(mktemp)
 trap 'rm -rf "$eval_log" "$keyfile"' EXIT
 printf '%s' "$NIX_CACHE_SIGNING_KEY" | tr -d '[:space:]' >"$keyfile"
-store="s3://nix?endpoint=$CI_CACHE_ENDPOINT&region=us-east-1&compression=zstd&multipart-upload=true&secret-key=$keyfile"
+store="s3://nix?endpoint=$CI_CACHE_ENDPOINT&compression=zstd&multipart-upload=true&secret-key=$keyfile"
 
 # A check whose output a cache already holds passed when that output was
 # built, so only the others are built, and no cached output is downloaded. A check is
@@ -176,15 +176,7 @@ fi
 if [ "$docs_only" = true ]; then
   echo "Only docs, markdown and skills changed: configurations are not evaluated"
 else
-  kinds=()
-  for part in darwin nixos home; do
-    if has "$part"; then
-      kinds+=("$part")
-    fi
-  done
-  if [ ${#kinds[@]} -gt 0 ]; then
-    add_config_jobs "${kinds[@]}"
-  fi
+  add_config_jobs "${parts[@]}"
 fi
 # Evaluation fetches an input only when it reaches it, and the inputs of
 # inputs after those, so NixOS hosts would wait on one after another. Listing

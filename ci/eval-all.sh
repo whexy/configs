@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # Evaluate every configuration a host can switch to: each NixOS and Darwin
 # system and each standalone home. Auto-upgrade switches hosts to any commit
-# CI passes, so a configuration left out here could break unnoticed. The only
-# one skipped is a host whose hosts/<name> tree is identical to one already
-# evaluated: blueprint gives it nothing else but its name.
+# CI passes, so a configuration left out here could break unnoticed.
 #
 # Blueprint publishes standalone homes for every system, and the hosts do not
 # say which one their machine is, so homes are evaluated for x86_64-linux.
@@ -59,7 +57,6 @@ memory_budget() {
     if [ "$limit" != max ] && [ "$limit" -lt "$best" ]; then
       best=$limit
     fi
-    [ "$dir" = /sys/fs/cgroup ] && break
     dir=$(dirname "$dir")
   done
   echo $((best / 1048576 - 1024))
@@ -164,18 +161,13 @@ evaluate() {
   fi
 }
 
-# A host's tree, by the names and contents of its tracked files.
-tree_hash() {
-  (cd "hosts/$1" && git ls-files -z | sort -z | xargs -0 -r sha256sum) | sha256sum | cut -d' ' -f1
-}
-
 names() {
   nix eval --raw ".#$1" --apply 'c: builtins.concatStringsSep " " (builtins.attrNames c)'
 }
 
 # Peak memory of each evaluation in MiB, about a fifth above what was
 # measured. Darwin hosts read every other home for their Rex host list, so
-# they evaluate in one process, which shares that work; three of them peak
+# they evaluate in one process, which shares that work; three of them peaked
 # at 7010 MiB.
 nixos_weight=2304
 nixos_desktop_weight=3072 # seeley and ellison
@@ -186,26 +178,14 @@ darwin_extra_weight=1408
 # add_config_jobs [KIND...]: the jobs for darwin, nixos and home
 # configurations, all three by default.
 add_config_jobs() {
-  local -A seen=()
-  local kinds=("$@") list name host weight darwin=()
+  local kinds=("$@") list name weight darwin=()
   if [ ${#kinds[@]} -eq 0 ]; then
     kinds=(darwin nixos home)
   fi
-  config_skipped=0
-  unique() {
-    if [ -n "${seen[$1]:-}" ]; then
-      echo "SKIP $2: hosts/$3 is identical to hosts/${seen[$1]}"
-      config_skipped=$((config_skipped + 1))
-      return 1
-    fi
-    seen[$1]=$3
-  }
 
   if [[ " ${kinds[*]} " == *" darwin "* ]]; then
     list=$(names darwinConfigurations)
-    for name in $list; do
-      unique "darwin:$(tree_hash "$name")" "darwinConfigurations.$name" "$name" && darwin+=("$name")
-    done
+    read -ra darwin <<<"$list"
     if [ ${#darwin[@]} -gt 0 ]; then
       add_job darwin $((darwin_weight + (${#darwin[@]} - 1) * darwin_extra_weight)) \
         evaluate darwinConfigurations system "${darwin[@]}"
@@ -215,7 +195,6 @@ add_config_jobs() {
   if [[ " ${kinds[*]} " == *" nixos "* ]]; then
     list=$(names nixosConfigurations)
     for name in $list; do
-      unique "nixos:$(tree_hash "$name")" "nixosConfigurations.$name" "$name" || continue
       case $name in
       seeley | ellison) weight=$nixos_desktop_weight ;;
       *) weight=$nixos_weight ;;
@@ -227,8 +206,6 @@ add_config_jobs() {
   if [[ " ${kinds[*]} " == *" home "* ]]; then
     list=$(names legacyPackages.x86_64-linux.homeConfigurations)
     for name in $list; do
-      host=${name#*@}
-      unique "home:${name%@*}:$(tree_hash "$host")" "homeConfigurations.\"$name\"" "$host" || continue
       add_job "$name" "$home_weight" evaluate legacyPackages.x86_64-linux.homeConfigurations activationPackage "$name"
     done
   fi
@@ -246,7 +223,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   done
   add_config_jobs "$@"
   if run_jobs; then
-    echo "OK - every ${*:-configuration} evaluates ($config_skipped identical hosts skipped)"
+    echo "OK - every ${*:-configuration} evaluates"
   else
     echo "Some configurations do not evaluate" >&2
     exit 1
