@@ -127,11 +127,14 @@ build_checks() {
 $(nix eval --raw --file flake.nix nixConfig --apply 'c: "extra-substituters = "
     + toString c.extra-substituters + "\nextra-trusted-public-keys = " + toString c.extra-trusted-public-keys')"
   export NIX_CONFIG
-  # shellcheck disable=SC2046
+  # One query per path: given several, `nix path-info` prints nothing as soon
+  # as one of them is missing. `echo` writes a line at once, while nix writes
+  # the newline apart, which parallel queries would interleave.
+  # shellcheck disable=SC2016
   while read -r path; do
     cached[$path]=1
-  done < <(nix path-info --json --json-format 1 --option substitute false --store "$CI_CACHE_ENDPOINT/nix" \
-    $(cut -d' ' -f2 <<<"$lines") 2>/dev/null | grep -oE '"/nix/store/[^"]+":\{' | cut -d'"' -f2)
+  done < <(cut -d' ' -f2 <<<"$lines" | xargs -P 16 -I{} sh -c \
+    'nix path-info --option substitute false --store "$CI_CACHE_ENDPOINT/nix" "$1" >/dev/null 2>&1 && echo "$1"' _ {})
   while read -r drv out; do
     [ -n "${cached[$out]:-}" ] || rest+=("$drv^*")
   done <<<"$lines"
