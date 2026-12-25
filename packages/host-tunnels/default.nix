@@ -26,7 +26,8 @@ pkgs.writeShellApplication {
       fmt | validate        offline: no credential, no state
       init                  connect to the R2 state backend
       plan                  save a plan to the user tmpfs for review
-      apply                 apply exactly that saved plan, delete it, then seal
+      apply                 apply exactly that saved plan, then seal; the plan
+                            is deleted once apply has started
       seal                  write secrets/cloudflared/<tunnel>.age for every
                             tunnel whose home has a key and no token file yet
       <tofu command>        e.g. state list, show
@@ -57,17 +58,10 @@ pkgs.writeShellApplication {
     TF_DATA_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles-host-tunnels/$(printf '%s' "$root" | sha256sum | cut -c1-16)"
     export TF_DATA_DIR
 
-    agenix_dir() {
-      case "$(uname -s)" in
-      Darwin) printf '%s/agenix' "$(getconf DARWIN_USER_TEMP_DIR | sed 's:/*$::')" ;;
-      *) printf '%s/agenix' "''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" ;;
-      esac
-    }
-
     load_token() {
       [ -n "''${CLOUDFLARE_API_TOKEN:-}" ] && return
       local file
-      file="$(agenix_dir)/cloudflare-terraform-token"
+      file="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/agenix/cloudflare-terraform-token"
       # -s, not -r: an interrupted agenix decryption leaves an empty file.
       [ -s "$file" ] || die "no Cloudflare API token: set CLOUDFLARE_API_TOKEN or decrypt $file (tooling.cloudflare.terraformToken: mudd)"
       CLOUDFLARE_API_TOKEN="$(cat "$file")"
@@ -85,9 +79,7 @@ pkgs.writeShellApplication {
       done
     }
 
-    tunnels_json=""
     load_tunnels() {
-      [ -n "$tunnels_json" ] && return
       tunnels_json="$(nix eval --json "git+file://$root#lib.hostTunnels")" ||
         die "cannot evaluate flake.lib.hostTunnels (git add new files first)"
       export TF_VAR_tunnels="$tunnels_json"
@@ -149,12 +141,12 @@ pkgs.writeShellApplication {
       usage
       ;;
     fmt)
-      exec tofu -chdir="$dir" fmt "$@"
+      tf fmt "$@"
       ;;
     validate)
       export TF_DATA_DIR="$TMPDIR/dotfiles-host-tunnels-offline"
       tf init -backend=false -input=false >/dev/null
-      exec tofu -chdir="$dir" validate "$@"
+      tf validate "$@"
       ;;
     import)
       die "use import blocks: 'tofu import' writes state without a reviewed plan"
@@ -164,7 +156,7 @@ pkgs.writeShellApplication {
       ;;
     init)
       load_state_credentials
-      exec tofu -chdir="$dir" init -input=false "$@"
+      tf init -input=false "$@"
       ;;
     plan)
       online
@@ -186,7 +178,7 @@ pkgs.writeShellApplication {
       ;;
     *)
       online
-      exec tofu -chdir="$dir" "$cmd" "$@"
+      tf "$cmd" "$@"
       ;;
     esac
   '';
