@@ -7,12 +7,13 @@
 let
   cfg = config.dotfiles.network;
   inherit (config.dotfiles.platform) wsl;
+  online = import ../../../../lib/online-probe.nix lib cfg.internetWatchdog.targets;
 in
 {
   config = lib.mkMerge [
     (lib.mkIf cfg.internetWatchdog.enable {
       systemd.services.internet-watchdog = {
-        description = "Reboot after ${toString cfg.internetWatchdog.timeout} minutes without internet";
+        description = "Reboot after 20 minutes without internet";
         wantedBy = [ "multi-user.target" ];
         # Restarting on switch would reset the outage clock.
         restartIfChanged = false;
@@ -26,13 +27,15 @@ in
                 pkgs.systemd
               ];
               text = ''
-                targets=(${lib.escapeShellArgs cfg.internetWatchdog.targets})
-                base=${toString (cfg.internetWatchdog.timeout * 60)}
-                max=${toString (cfg.internetWatchdog.maxTimeout * 60)}
+                # Seconds offline before a reboot. The count starts with this
+                # service, so each boot gets the full wait.
+                base=1200
+                max=14400
 
+                ${online}
                 # Reboots in a row that never got back online. Each one doubles
-                # the wait from the second on, so a lasting upstream outage
-                # does not reboot the host every `timeout` for days.
+                # the wait from the second on, up to `max`, so a lasting
+                # upstream outage is retried less often but never given up on.
                 state=$STATE_DIRECTORY/offline-reboots
                 reboots=$(cat "$state" 2>/dev/null || echo 0)
                 [[ $reboots =~ ^[0-9]+$ ]] || reboots=0
@@ -47,20 +50,17 @@ in
 
                 last_ok=$SECONDS
                 while true; do
-                  for target in "''${targets[@]}"; do
-                    if ping -n -q -c 1 -W 5 "$target" >/dev/null 2>&1; then
-                      if (( SECONDS - last_ok > 120 )); then
-                        echo "internet back after $(( (SECONDS - last_ok) / 60 )) minutes"
-                      fi
-                      if (( reboots > 0 )); then
-                        echo 0 >"$state"
-                        reboots=0
-                        limit=$base
-                      fi
-                      last_ok=$SECONDS
-                      break
+                  if online; then
+                    if (( SECONDS - last_ok > 120 )); then
+                      echo "internet back after $(( (SECONDS - last_ok) / 60 )) minutes"
                     fi
-                  done
+                    if (( reboots > 0 )); then
+                      echo 0 >"$state"
+                      reboots=0
+                      limit=$base
+                    fi
+                    last_ok=$SECONDS
+                  fi
                   down=$(( SECONDS - last_ok ))
                   if (( down >= limit )); then
                     echo "no internet for $(( down / 60 )) minutes; rebooting"
@@ -105,8 +105,9 @@ in
               ];
               text = ''
                 iface=${lib.escapeShellArg cfg.internetWatchdog.linkReset.interface}
-                targets=(${lib.escapeShellArgs cfg.internetWatchdog.targets})
-                first=${toString (cfg.internetWatchdog.linkReset.after * 60)}
+                # Seconds offline before the first reset, between its three
+                # steps, and before the steps start over.
+                first=120
                 gap=90
                 pause=300
 
@@ -121,16 +122,7 @@ in
                   fi
                 }
 
-                online() {
-                  local target
-                  for target in "''${targets[@]}"; do
-                    if ping -n -q -c 1 -W 5 "$target" >/dev/null 2>&1; then
-                      return 0
-                    fi
-                  done
-                  return 1
-                }
-
+                ${online}
                 reset_step() {
                   local pci
                   pci=$(basename "$dev")
@@ -215,21 +207,12 @@ in
                 pkgs.systemd
               ];
               text = ''
-                targets=(${lib.escapeShellArgs cfg.internetWatchdog.targets})
                 peers=(${lib.escapeShellArgs cfg.tailscale.watchdog.peers})
-                restart_after=${toString (cfg.tailscale.watchdog.restartAfter * 60)}
-                reboot_after=${toString (cfg.tailscale.watchdog.rebootAfter * 60)}
+                # Seconds without the tailnet while the internet is up.
+                restart_after=300
+                reboot_after=1800
 
-                online() {
-                  local target
-                  for target in "''${targets[@]}"; do
-                    if ping -n -q -c 1 -W 5 "$target" >/dev/null 2>&1; then
-                      return 0
-                    fi
-                  done
-                  return 1
-                }
-
+                ${online}
                 # Healthy while the control plane sees this node or any peer
                 # answers, so neither a coordination-server outage nor the
                 # peers being down alone counts against it.

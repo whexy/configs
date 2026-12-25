@@ -47,16 +47,7 @@ in
               ]
               ++ lib.optional config.services.tailscale.enable config.services.tailscale.package;
               text = ''
-                targets=(${lib.escapeShellArgs config.dotfiles.network.internetWatchdog.targets})
-                online() {
-                  local target
-                  for target in "''${targets[@]}"; do
-                    if ping -n -q -c 1 -W 5 "$target" >/dev/null 2>&1; then
-                      return 0
-                    fi
-                  done
-                  return 1
-                }
+                ${import ../../../lib/online-probe.nix lib config.dotfiles.network.internetWatchdog.targets}
                 tailnet() {
                   ${
                     if config.services.tailscale.enable then
