@@ -83,10 +83,10 @@ in
         # fails to start without this profile. `t3 browser setup` cannot add
         # it: its profile matches T3's own download path, not the store path
         # of the packaged browser. The container loads it into its own
-        # AppArmor namespace; apparmor-profiles provides `abi/4.0`.
+        # AppArmor namespace; NixOS always adds apparmor-profiles, which
+        # provides `abi/4.0`.
         security.apparmor = {
           enable = true;
-          packages = [ pkgs.apparmor-profiles ];
           policies.t3-chrome-headless-shell.profile = ''
             abi <abi/4.0>,
             profile t3-chrome-headless-shell /nix/store/*-t3code-chrome-headless-shell-*/chrome-headless-shell flags=(unconfined) {
