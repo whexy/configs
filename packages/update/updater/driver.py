@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 import traceback
 from pathlib import Path
@@ -19,7 +18,6 @@ from .pins import compare_releases
 # Packages are discovered on one system so the list does not depend on the
 # machine; each update then evaluates and builds on the machine's own system.
 DISCOVERY_SYSTEM = "x86_64-linux"
-FLAKE_SYSTEMS = ("x86_64-linux", "aarch64-linux", "aarch64-darwin")
 
 # What the driver reads of a package, null when it has no updater.
 INFO = """
@@ -30,7 +28,6 @@ name: pkg:
       inherit updater;
       inherit (pkg) version;
       pname = pkg.pname or name;
-      changelog = pkg.meta.changelog or null;
     };
   in if updater == null then null else builtins.deepSeq info info
 """
@@ -44,15 +41,13 @@ pkgs: builtins.mapAttrs (name: pkg:
 ) pkgs
 """
 
-NAME = re.compile(r"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*")
-
 Snapshot = dict[str, bytes]
 
 
 def snapshot(directory: Path) -> Snapshot:
     return {
         str(path.relative_to(directory)): path.read_bytes()
-        for path in sorted(directory.rglob("*"))
+        for path in directory.rglob("*")
         if path.is_file()
     }
 
@@ -125,7 +120,8 @@ SKILLS_PACKAGE = "agent-skills"
 
 def check_targets(pkg: Package, targets: list[str]) -> None:
     """Build each target on this system, and evaluate it on the others."""
-    pairs = [{"system": s, "path": t.split(".")} for t in targets for s in FLAKE_SYSTEMS]
+    systems = nix.eval_json(f"{pkg.root}#packages", apply="builtins.attrNames")
+    pairs = [{"system": s, "path": t.split(".")} for t in targets for s in systems]
     apply = f"""
     ps: map (pair:
       let p = builtins.foldl' (a: n: if a == null then null else a.${{n}} or null)
@@ -228,9 +224,6 @@ def main(argv: list[str] | None = None) -> int:
     # Child nix calls, nix-update's included, use the flake's substituters.
     os.environ["NIX_CONFIG"] = os.environ.get("NIX_CONFIG", "") + "\naccept-flake-config = true\n"
 
-    for name in args.names:
-        if not NAME.fullmatch(name):
-            parser.error(f"not a package name: {name!r}")
     found = discover(root)
     unknown = [n for n in args.names if n not in found]
     if unknown:
@@ -262,7 +255,6 @@ def main(argv: list[str] | None = None) -> int:
             system=system,
             root=root,
             pname=info["pname"],
-            changelog=info["changelog"],
             updater=info["updater"],
         )
         print(f"=== {name} {pkg.version}", file=sys.stderr, flush=True)
@@ -286,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
     for u in updates:
         print(f"  updated  {u.name}  {u.old} -> {u.new}", file=sys.stderr)
     for name, error in failed.items():
-        print(f"  failed   {name}  {error.splitlines()[0] if error else ''}", file=sys.stderr)
+        print(f"  failed   {name}  {error.splitlines()[0]}", file=sys.stderr)
     if not updates and not failed:
         print("  every package is up to date", file=sys.stderr)
     return 1 if failed else 0

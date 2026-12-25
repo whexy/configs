@@ -36,10 +36,10 @@ The kinds, cheapest first:
 | `platform-binaries` | one prebuilt archive per platform, downloaded to hash it                                          |
 | `script`            | whatever the package's own `update.py` `main()` writes, with the `updater` library and `settings` |
 
-`github-branch`, `platform-binaries` and `script` write `sources.json` (`npm`
-only its prebuilds' pins), which the package reads with `lib.importJSON`;
-`flake.lib.platformBinary` fetches a per-platform pin from it with the
-`urlTemplate` and `platforms` the updater gets.
+`github-branch` and `platform-binaries` write `sources.json` (`npm` only its
+prebuilds' pins, `script` if its `main()` does), which the package reads with
+`lib.importJSON`; `flake.lib.platformBinary` fetches a per-platform pin from it
+with the `urlTemplate` and `platforms` the updater gets.
 
 - `npm`: `flake.lib.npmTarball` sets up `lockfileFilter`, the jq filter that
   both the package's `postPatch` and the lockfile regeneration apply.
@@ -59,5 +59,4 @@ runs `nix flake update`, then `nix run .#update -- --stage --report <file>`,
 which stages each package that passes and writes its old and new version and
 changelog to the file. The lane commits the inputs and packages together as
 `chore: update dependencies`, with the input report and the package pins in
-the body, and pushes after the shared check (`ci/check.sh`). When master moved during the run, each push first
-rebases onto it and checks the rebased tree again.
+the body, and pushes after the shared check (`ci/check.sh`).

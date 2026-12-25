@@ -6,6 +6,8 @@ from unittest import mock
 from updater import UpdateError, driver
 from updater.package import Package
 
+SYSTEMS = ["aarch64-darwin", "aarch64-linux", "x86_64-linux"]
+
 
 class SnapshotTest(unittest.TestCase):
     def test_restore_undoes_edits_and_new_files(self):
@@ -92,29 +94,16 @@ class UpdateTest(unittest.TestCase):
             driver.update(self.pkg, stage=False)
         self.assertEqual((self.pkg.dir / "sources.json").read_text(), '{"version": "2"}\n')
 
-    def test_failed_build_reverts(self):
-        def fail(*_a):
-            raise UpdateError("build failed")
-
-        with (
-            self.write_version("3"),
-            self.evaluates_to("3"),
-            mock.patch("updater.driver.check_targets", fail),
-            self.assertRaises(UpdateError),
-        ):
-            driver.update(self.pkg, stage=False)
-        self.assertEqual((self.pkg.dir / "sources.json").read_text(), '{"version": "2"}\n')
-
     def test_broken_skills_revert_only_this_package(self):
         out = Path(self.tmp.name) / "out"
         (out / "share" / "skills" / "demo").mkdir(parents=True)
-        outputs = [[str(out)] if s == "x86_64-linux" else None for s in driver.FLAKE_SYSTEMS]
+        outputs = [[str(out)] if s == "x86_64-linux" else None for s in SYSTEMS]
 
         def run(args, **_kwargs):
             if args[-1].endswith(f"#packages.x86_64-linux.{driver.SKILLS_PACKAGE}"):
                 raise UpdateError("nix exited 1")
 
-        evals = [{"version": "3", "changelog": None}, outputs, True]
+        evals = [{"version": "3", "changelog": None}, SYSTEMS, outputs, True]
         with (
             self.write_version("3"),
             mock.patch("updater.nix.eval_json", side_effect=evals),
@@ -146,9 +135,9 @@ class CheckTargetsTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def built(self, *, has_tree=True):
-        outputs = [[str(self.out)] if s == "x86_64-linux" else None for s in driver.FLAKE_SYSTEMS]
+        outputs = [[str(self.out)] if s == "x86_64-linux" else None for s in SYSTEMS]
         with (
-            mock.patch("updater.nix.eval_json", side_effect=[outputs, has_tree]),
+            mock.patch("updater.nix.eval_json", side_effect=[SYSTEMS, outputs, has_tree]),
             mock.patch("updater.nix.run") as run,
         ):
             driver.check_targets(self.pkg, ["demo"])

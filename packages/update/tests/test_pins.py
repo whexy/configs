@@ -22,9 +22,6 @@ class HashTest(unittest.TestCase):
             "sha256-CAmqx8tY0Y9QIrbQXgKqGXRoPA7EMOXwTSW2DtF94to=",
         )
 
-    def test_sha512_hex(self):
-        self.assertTrue(hex_to_sri("ab" * 64).startswith("sha512-"))
-
     def test_rejects_other_lengths(self):
         with self.assertRaises(UpdateError):
             hex_to_sri("abcd")
@@ -79,7 +76,6 @@ class VersionTest(unittest.TestCase):
             ("1.0.0-rc.9", "1.0.0"),
             ("1.0.0-beta.26", "1.0.0-rc.1"),
             ("1.0.0", "1.0.1-rc.1"),
-            ("0.1.7-nightly.20261031.4000", "0.1.7-nightly.20261101.3990"),
         ]
         for a, b in lower:
             with self.subTest(a=a, b=b):

@@ -16,11 +16,10 @@ SOURCES = "sources.json"
 
 
 def hex_to_sri(digest: str) -> str:
-    """Convert a hex digest to an SRI hash, choosing the algorithm by length."""
-    algo = {64: "sha256", 128: "sha512"}.get(len(digest))
-    if algo is None or not re.fullmatch(r"[0-9a-fA-F]+", digest):
-        raise UpdateError(f"not a sha256 or sha512 hex digest: {digest!r}")
-    return f"{algo}-{base64.b64encode(bytes.fromhex(digest)).decode()}"
+    """Convert a hex sha256 digest to an SRI hash."""
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+        raise UpdateError(f"not a sha256 hex digest: {digest!r}")
+    return f"sha256-{base64.b64encode(bytes.fromhex(digest)).decode()}"
 
 
 def b64_to_sri(algo: str, digest: str) -> str:

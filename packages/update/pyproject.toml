@@ -1,9 +1,6 @@
 [tool.ruff]
 extend = "../../lib/python-checks/pyproject.toml"
 
-[tool.ruff.lint.isort]
-known-first-party = ["updater"]
-
 [tool.basedpyright]
 extends = "../../lib/python-checks/pyproject.toml"
 # The tests also see every package's update.py, which default.nix names, so

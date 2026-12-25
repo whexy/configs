@@ -73,13 +73,10 @@ def fod_hash(installable: str) -> str:
     return match.group(1)
 
 
-def prefetch(url: str, expected: str | None = None) -> tuple[str, str]:
-    """Download a file into the store; return its SRI sha256 and store path."""
-    args = ["nix", "store", "prefetch-file", "--json", "--hash-type", "sha256"]
-    if expected is not None:
-        args += ["--expected-hash", expected]
-    data = json.loads(run([*args, url], capture=True).stdout)
-    return data["hash"], data["storePath"]
+def prefetch(url: str) -> str:
+    """Download a file into the store; return its SRI sha256."""
+    args = ["nix", "store", "prefetch-file", "--json", "--hash-type", "sha256", url]
+    return json.loads(run(args, capture=True).stdout)["hash"]
 
 
 def flake_prefetch(ref: str) -> dict[str, Any]:
@@ -97,8 +94,8 @@ def flake_prefetch(ref: str) -> dict[str, Any]:
     }
 
 
-def git(*args: str, capture: bool = True) -> str:
-    return run(["git", *args], capture=capture).stdout or ""
+def git(*args: str) -> str:
+    return run(["git", *args], capture=True).stdout
 
 
 def branch_head(repo_url: str) -> str:

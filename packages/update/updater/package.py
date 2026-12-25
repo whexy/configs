@@ -19,7 +19,6 @@ class Package:
     system: str
     root: Path
     pname: str = ""
-    changelog: str | None = None
     updater: dict[str, Any] = field(default_factory=dict)
 
     @property

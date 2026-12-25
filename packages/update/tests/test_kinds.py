@@ -10,6 +10,8 @@ from unittest import mock
 from updater import UpdateError, kinds
 from updater.package import Package
 
+HEAD = {"rev": "a" * 40, "lastModified": 1793155082, "hash": "sha256-" + "A" * 43 + "="}
+
 
 class KindTest(unittest.TestCase):
     def setUp(self):
@@ -32,9 +34,9 @@ class KindTest(unittest.TestCase):
         }
         fetched = []
 
-        def prefetch(url, expected=None):
+        def prefetch(url):
             fetched.append(url)
-            return f"sha256-{url[-20:]}", "/nix/store/x"
+            return f"sha256-{url[-20:]}"
 
         with (
             mock.patch("updater.net.fetch_json", lambda _url: {"tag_name": "v0.3.0"}),
@@ -51,8 +53,12 @@ class KindTest(unittest.TestCase):
             self.assertEqual(self.sources()["version"], "0.3.0")
             self.assertEqual(set(self.sources()["hashes"]), set(config["platforms"]))
 
-            # A platform added to the config re-pins the same version.
+            # Pinned already: nothing is downloaded.
             fetched.clear()
+            kinds.platform_binaries(self.pkg, config)
+            self.assertEqual(fetched, [])
+
+            # A platform added to the config re-pins the same version.
             config["platforms"]["aarch64-linux"] = "linux-arm64"
             kinds.platform_binaries(self.pkg, config)
             self.assertEqual(len(fetched), 3)
@@ -67,9 +73,9 @@ class KindTest(unittest.TestCase):
         lock = self.pkg.dir / "package-lock.json"
         fetched = []
 
-        def prefetch(url, expected=None):
+        def prefetch(url):
             fetched.append(url)
-            return f"sha256-{url[-20:]}", "/nix/store/x"
+            return f"sha256-{url[-20:]}"
 
         def lock_addon(version):
             lock.write_text(json.dumps({"packages": {"node_modules/addon": {"version": version}}}))
@@ -135,14 +141,9 @@ class KindTest(unittest.TestCase):
     def test_npm_version(self):
         with mock.patch("updater.net.fetch_json", lambda _url: {"latest": "2.0", "next": "3.0"}):
             self.assertEqual(kinds.npm_version("x"), "2.0")
-        with (
-            mock.patch("updater.net.fetch_json", lambda _url: {"next": "3.0"}),
-            self.assertRaises(UpdateError),
-        ):
-            kinds.npm_version("x")
 
     def test_script_requires_update_py(self):
-        with self.assertRaises(UpdateError):
+        with self.assertRaisesRegex(UpdateError, "needs .*update.py"):
             kinds.script(self.pkg, {})
 
     def test_unknown_kind(self):
@@ -150,35 +151,19 @@ class KindTest(unittest.TestCase):
         with self.assertRaises(UpdateError):
             kinds.run_kind(self.pkg)
 
-
-HEAD = {"rev": "a" * 40, "lastModified": 1793155082, "hash": "sha256-" + "A" * 43 + "="}
-
-
-class GithubBranchTest(unittest.TestCase):
-    """The pin follows the default branch's head and carries its commit date."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        root = Path(self.tmp.name)
-        (root / "packages" / "demo").mkdir(parents=True)
-        self.pkg = Package(name="demo", version="0", system="x86_64-linux", root=root)
-
-    def tearDown(self):
-        self.tmp.cleanup()
-
     def pin(self):
         with mock.patch("updater.nix.flake_prefetch", return_value=dict(HEAD)) as prefetch:
             kinds.github_branch(self.pkg, {"owner": "o", "repo": "r"})
         prefetch.assert_called_once_with("github:o/r")
-        return json.loads((self.pkg.dir / "sources.json").read_text())
+        return self.sources()
 
-    def test_pins_head_with_its_date(self):
+    def test_github_branch_pins_head_with_its_date(self):
         self.assertEqual(
             self.pin(),
             {"version": "0-unstable-2026-10-28", "rev": HEAD["rev"], "hash": HEAD["hash"]},
         )
 
-    def test_same_head_leaves_pins_alone(self):
+    def test_github_branch_same_head_leaves_pins_alone(self):
         pins = self.pkg.dir / "sources.json"
         pins.write_text(json.dumps({"rev": HEAD["rev"], "kept": True}))
         self.assertTrue(self.pin()["kept"])
