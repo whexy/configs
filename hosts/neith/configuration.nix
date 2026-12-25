@@ -15,6 +15,7 @@
   # masquerade keeps preserving it. k8s-4 holds the default 41641.
   dotfiles = {
     autoUpgrade.enable = true;
+    virtualization.docker.manyNetworks = true;
     network.tailscale.port = 41642;
     platform.incusContainer.nvidia.enable = true;
   };
