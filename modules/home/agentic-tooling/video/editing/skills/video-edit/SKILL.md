@@ -96,7 +96,7 @@ frame − N). If the face drifts out of sync later in the video, add
 and `resolve/build_vN.py`. Run the script: it creates the timeline
 `<name> agent vN` with main on V1/A1, the camera mirroring every cut on V2,
 and a marker per overlay. Its result has `ok: true` when the timeline ends
-on the planned frame. `--section S` builds one section as its own timeline.
+on the planned frame and every camera and B-roll clip was placed. `--section S` builds one section as its own timeline.
 
 ### 6. B-roll
 
@@ -192,7 +192,7 @@ Do not ask questions. Decide, and note your assumptions in report.md.
 | Command                                                                               | Does                                                                                |
 | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `init MAIN --name NAME [--camera CAM]`                                                | creates the edit root, `sources.json`, `spec.json`, `style/`                        |
-| `silences [--refresh]`                                                                | detects pauses at the noise floor + 9 dB                                            |
+| `silences [--refresh]`                                                                | detects pauses just above the noise floor                                           |
 | `snap [--dry-run]`                                                                    | moves range edges into silences                                                     |
 | `sync-script` / `set-offset N [--at S]`                                               | camera alignment                                                                    |
 | `build [--section S] [--version N] [--no-camera]`                                     | plan and build script                                                               |
