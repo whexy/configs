@@ -44,6 +44,18 @@ in
       };
     })
 
+    # Docker puts containers in system.slice, where nothing bounds their sum.
+    (lib.mkIf (cfg.docker.enable && cfg.docker.memoryCap != null) {
+      virtualisation.docker.daemon.settings.cgroup-parent = "containers.slice";
+      systemd.slices.containers = {
+        description = "Docker containers";
+        sliceConfig = {
+          MemoryMax = cfg.docker.memoryCap;
+          CPUWeight = 50;
+        };
+      };
+    })
+
     (lib.mkIf (cfg.docker.enable && cfg.docker.onDemand) {
       virtualisation.docker.daemon.settings.hosts = [ "unix://${dockerDirectSocket}" ];
 

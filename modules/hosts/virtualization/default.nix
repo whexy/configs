@@ -29,6 +29,19 @@
         '';
       };
 
+      memoryCap = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "65%";
+        description = ''
+          The memory all containers may use together, as systemd's MemoryMax
+          takes it; null sets no limit. Containers then run in a slice of
+          their own, which also yields the CPU to user sessions under
+          contention. A container started with its own `--cgroup-parent` is
+          outside it.
+        '';
+      };
+
       publishAddress = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
