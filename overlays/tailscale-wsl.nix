@@ -10,43 +10,15 @@ _final: prev: {
     set -euo pipefail
     source ${../lib/wsl-interop.bash}
 
-    CACHE_FILE="''${XDG_CACHE_HOME:-$HOME/.cache}/tailscale-wsl/tailscale-exe-path"
-
-    # Try cached path first
-    if [[ -f "$CACHE_FILE" ]]; then
-      CACHED_PATH=$(<"$CACHE_FILE")
-      if [[ -x "$CACHED_PATH" ]]; then
-        exec "$CACHED_PATH" "$@"
+    find_tailscale() {
+      local found program_files
+      # The Windows installer adds its directory to the system PATH.
+      found=$(win_which tailscale.exe) || true
+      if [[ ! -x $found ]] && program_files=$(win_env_path ProgramFiles); then
+        found=$program_files/Tailscale/tailscale.exe
       fi
-      # Cache invalid, remove it
-      rm -f "$CACHE_FILE"
-    fi
-
-    # Search for tailscale.exe
-    TS_EXE=""
-
-    # Method 1: the Windows PATH (the Windows installer adds its directory to the system PATH)
-    TS_EXE=$(win_which tailscale.exe) || true
-
-    # Method 2: the default install location under Program Files
-    if [[ -z "$TS_EXE" ]] || [[ ! -x "$TS_EXE" ]]; then
-      PROGRAM_FILES=$(win_env_path ProgramFiles) || true
-      if [[ -n "$PROGRAM_FILES" ]] && [[ -x "$PROGRAM_FILES/Tailscale/tailscale.exe" ]]; then
-        TS_EXE="$PROGRAM_FILES/Tailscale/tailscale.exe"
-      fi
-    fi
-
-    # Fail if not found
-    if [[ -z "$TS_EXE" ]] || [[ ! -x "$TS_EXE" ]]; then
-      echo "Error: tailscale.exe not found. Install Tailscale on Windows:" >&2
-      echo "  winget install tailscale.tailscale" >&2
-      exit 1
-    fi
-
-    # Cache the path for next time
-    mkdir -p "$(dirname "$CACHE_FILE")"
-    echo "$TS_EXE" > "$CACHE_FILE"
-
-    exec "$TS_EXE" "$@"
+      echo "$found"
+    }
+    win_exec tailscale Tailscale tailscale.tailscale find_tailscale "$@"
   '';
 }

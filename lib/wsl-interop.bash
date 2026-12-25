@@ -1,12 +1,12 @@
 # Windows-side lookups for the WSL wrappers around Windows programs.
 #
-# Sourced from bash. Each function prints only its result and returns
-# non-zero when the lookup fails, so a caller can capture it and report the
-# failure in its own words.
+# Sourced from bash. Each lookup prints only its result and returns non-zero
+# when it fails, so a caller can capture it and report the failure in its own
+# words.
 #
 # Windows tools are called by absolute path: systemd user services such as
 # t3code.service run without the Windows directories on PATH. The prefix
-# follows wsl.wslConf.automount.root in hosts/wsl/hardware.nix.
+# follows wsl.wslConf.automount.root in modules/hosts/platform/wsl/nixos.nix.
 wsl_system32=/mnt/c/Windows/System32
 
 # A Windows environment variable that names a directory, as a WSL path.
@@ -45,4 +45,29 @@ win_reg_default() {
     fi
   done < <("$wsl_system32/reg.exe" query "$1" /ve 2>/dev/null)
   return 1
+}
+
+# win_exec PROGRAM PRODUCT WINGET_ID FINDER ARGS...: replace the shell with
+# PROGRAM.exe, at the path FINDER prints. The path is cached, since asking
+# Windows for it is slow.
+win_exec() {
+  local program=$1 product=$2 winget_id=$3 finder=$4 exe
+  local cache="${XDG_CACHE_HOME:-$HOME/.cache}/$program-wsl/$program-exe-path"
+  shift 4
+  if [[ -f $cache ]]; then
+    exe=$(<"$cache")
+    if [[ -x $exe ]]; then
+      exec "$exe" "$@"
+    fi
+    rm -f "$cache"
+  fi
+  exe=$("$finder") || true
+  if [[ ! -x $exe ]]; then
+    echo "Error: $program.exe not found. Install $product on Windows:" >&2
+    echo "  winget install $winget_id" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$cache")"
+  echo "$exe" >"$cache"
+  exec "$exe" "$@"
 }
