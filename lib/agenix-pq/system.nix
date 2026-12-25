@@ -1,5 +1,5 @@
 # #468's host identity for NixOS and nix-darwin: /etc/agenix/key.txt, made
-# before agenix decrypts and tried before the SSH host keys.
+# before agenix decrypts. modules/hosts/agenix makes it the only identity.
 {
   config,
   options,
@@ -19,12 +19,6 @@ let
       "progress"
       "detailed"
     ];
-  };
-  requirePq = import ./require-pq.nix {
-    inherit lib pkgs;
-    inherit (cfg) package;
-    name = "agenix-post-quantum-check";
-    secrets = lib.filter (s: s.enable) (lib.attrValues cfg.secrets);
   };
 
   sysusers =
@@ -54,16 +48,12 @@ in
         description = "The identity's recipient (0644), the line `secrets/secrets.nix` lists.";
       };
     };
-
-    requirePostQuantum = lib.mkEnableOption "requiring all enabled secrets to use post-quantum encryption";
   };
 
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
       {
         age.ageBin = lib.mkDefault "${cfg.package}/bin/age";
-        # Beside agenix's own default, the SSH host keys, as #468 has it.
-        age.identityPaths = lib.mkIf cfg.key.enable (lib.mkOptionDefault (lib.mkBefore [ cfg.key.path ]));
 
         # #468 generates the key in a unit of its own under sysusers; no host
         # here runs sysusers, so that path is not carried.
@@ -82,16 +72,12 @@ in
           };
           agenixInstall.deps = [ "agenixGenerateKey" ];
         };
-        system.checks = lib.mkIf cfg.requirePostQuantum [ requirePq ];
       })
       (lib.optionalAttrs isDarwin {
         # extraActivation runs before launchd loads activate-agenix; the
         # daemon makes the key again at boot if it went missing.
         system.activationScripts.extraActivation.text = lib.mkIf cfg.key.enable (lib.mkBefore generateKey);
-        launchd.daemons.activate-agenix.script = lib.mkMerge [
-          (lib.mkIf cfg.key.enable (lib.mkBefore generateKey))
-          (lib.mkIf cfg.requirePostQuantum (lib.mkBefore "# post-quantum check: ${requirePq}"))
-        ];
+        launchd.daemons.activate-agenix.script = lib.mkIf cfg.key.enable (lib.mkBefore generateKey);
       })
     ]
   );

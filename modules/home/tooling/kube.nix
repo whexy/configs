@@ -18,7 +18,8 @@ let
   relay = config.dotfiles.tailnetRelay;
   decrypt = flake.lib.agenixDecrypt {
     inherit pkgs;
-    inherit (config.age) identityPaths package;
+    inherit (config.age) package;
+    identity = config.age.key.path;
   };
 
   writeConfig = pkgs.writeShellApplication {

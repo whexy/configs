@@ -18,12 +18,6 @@ let
       "detailed"
     ];
   };
-  requirePq = import ./require-pq.nix {
-    inherit lib pkgs;
-    inherit (cfg) package;
-    name = "agenix-home-post-quantum-check";
-    secrets = lib.filter (s: s.enable) (lib.attrValues cfg.secrets);
-  };
 in
 {
   options.age = {
@@ -44,8 +38,6 @@ in
         description = "The identity's recipient (0644), the line `secrets/secrets.nix` lists.";
       };
     };
-
-    requirePostQuantum = lib.mkEnableOption "requiring all enabled secrets to use post-quantum encryption";
   };
 
   config = lib.mkIf cfg.enable {
@@ -54,9 +46,6 @@ in
         lib.hm.dag.entryAfter [ "writeBoundary" ] ''
           run ${pkgs.writeShellScript "agenix-home-generate-key" generateKey}
         ''
-      );
-      agenixRequirePostQuantum = lib.mkIf cfg.requirePostQuantum (
-        lib.hm.dag.entryAnywhere "# post-quantum check: ${requirePq}"
       );
     };
   };
