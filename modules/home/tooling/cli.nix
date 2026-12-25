@@ -17,6 +17,7 @@
         cloudflared
         duf
         dust
+        perSystem.self.doordash-cli
         fd
         file
         lazygit
@@ -29,10 +30,6 @@
         unrar
         xz
       ]
-      # Upstream ships prebuilt binaries for only some platforms.
-      ++ lib.optionals (lib.meta.availableOn pkgs.stdenv.hostPlatform perSystem.self.doordash-cli) [
-        perSystem.self.doordash-cli
-      ]
       ++ lib.optionals config.targets.genericLinux.enable [
         _1password-cli
       ]
@@ -41,7 +38,6 @@
         perSystem.self.caffeinate
       ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
-        # only available on macOS
         container
       ];
   };

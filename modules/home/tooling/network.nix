@@ -1,4 +1,3 @@
-# Network diagnostic tools.
 {
   config,
   pkgs,

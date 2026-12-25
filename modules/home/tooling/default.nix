@@ -10,21 +10,10 @@
     network.enable = lib.mkEnableOption "network diagnostic tools";
     extras.enable = lib.mkEnableOption "extra dev utilities";
     debug.enable = lib.mkEnableOption "Linux tracing, profiling, and fuzzing tools";
-    kube = {
-      enable = lib.mkEnableOption "my clusters in ~/.kube/config, switched with kubectx";
-      clusters = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [ "clusters-work" ];
-        description = ''
-          Clusters to install, each read from `secrets/kube-<name>.age`. The
-          kubeconfig must name its cluster, user, and context `<name>`.
-        '';
-      };
-    };
+    kube.enable = lib.mkEnableOption "my clusters in ~/.kube/config, switched with kubectx";
     appStoreConnect.enable = lib.mkEnableOption "asc, the App Store Connect CLI, with my API key for it and Apple's tools";
     aws.enable = lib.mkEnableOption "AWS CLI with my credentials from agenix";
     cloudflare = {
-      essentials.enable = lib.mkEnableOption "basic command-line tools for file transfer, archives and system administration";
       cli.enable = lib.mkEnableOption "cf, the Cloudflare CLI, and its agent skill";
       apiToken.enable = lib.mkEnableOption "my scoped Cloudflare API token for cf, read from agenix on each run";
       terraformToken.enable = lib.mkEnableOption "the Cloudflare API token that clusters-work's Terraform and terraform/tunnels read from the agenix directory";
@@ -33,14 +22,7 @@
     celld.enable = lib.mkEnableOption "celld, the CLI for the cluster's celld fleets, and its agent skill";
     craft.enable = lib.mkEnableOption "craft, the CLI for the cluster's VM sandboxes, and its agent skill";
     clustersWorkKey.enable = lib.mkEnableOption "the clusters-work agenix key, which that repository's dev shell decrypts its secrets with";
-    woodpecker = {
-      enable = lib.mkEnableOption "woodpecker-cli preconfigured against my CI server";
-      server = lib.mkOption {
-        type = lib.types.str;
-        default = "https://make.clusters.work";
-        description = "Woodpecker server URL passed as WOODPECKER_SERVER.";
-      };
-    };
+    woodpecker.enable = lib.mkEnableOption "woodpecker-cli preconfigured against my CI server";
   };
 
   imports = [

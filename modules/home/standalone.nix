@@ -11,6 +11,8 @@
     overlays = flake.lib.commonOverlays;
   };
 
+  programs.home-manager.enable = true;
+
   targets.genericLinux = {
     enable = true;
     gpu.enable = false;

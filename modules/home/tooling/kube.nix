@@ -14,13 +14,15 @@
   ...
 }:
 let
-  cfg = config.dotfiles.tooling.kube;
   relay = config.dotfiles.tailnetRelay;
   decrypt = flake.lib.agenixDecrypt {
     inherit pkgs;
     inherit (config.age) package;
     identity = config.age.key.path;
   };
+
+  # Each read from secrets/kube-<name>.age.
+  clusters = [ "clusters-work" ];
 
   writeConfig = pkgs.writeShellApplication {
     name = "kube-write-config";
@@ -39,7 +41,7 @@ let
       files=()
       add() {
         if ${lib.getExe decrypt} -o "$work/$1" "$2" &&
-          [ "$(KUBECONFIG="$work/$1" kubectl config view --flatten 2>/dev/null \
+          [ "$(KUBECONFIG="$work/$1" kubectl config view --flatten \
             -o jsonpath="{.contexts[?(@.name==\"$1\")].context.cluster}/{.contexts[?(@.name==\"$1\")].context.user}")" = "$1/$1" ]; then
           files+=("$work/$1")
         else
@@ -48,10 +50,10 @@ let
       }
       ${lib.concatMapStrings (name: ''
         add ${lib.escapeShellArg name} ${../../../secrets/kube-${name}.age}
-      '') cfg.clusters}
+      '') clusters}
       if [ ''${#files[@]} -eq 0 ]; then
         echo "kube: no cluster available; leaving $target as it is" >&2
-        exit 0
+        exit 1
       fi
 
       # Built from the secrets alone, so rotated credentials always land and
@@ -87,7 +89,7 @@ let
   };
 in
 {
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf config.dotfiles.tooling.kube.enable {
     home = {
       packages = [
         pkgs.kubectl

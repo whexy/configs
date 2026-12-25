@@ -16,11 +16,11 @@
         reptyr
         rr
         strace
+        valgrind
       ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [
         # only available on x86_64 Linux
         aflplusplus
-        valgrind
       ];
   };
 }

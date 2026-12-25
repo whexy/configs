@@ -1,6 +1,5 @@
-{
+args@{
   config,
-  inputs,
   lib,
   pkgs,
   ...
@@ -12,12 +11,10 @@
       [
         witr
         curl
-        inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.home-manager
         jq
         just
         magic-wormhole-rs
         mosh
-        podman
         ripgrep
         rsync
         wget
@@ -25,6 +22,8 @@
         zstd
         tailcat
       ]
+      # The system's podman comes with its own configuration.
+      ++ lib.optionals (!(args.osConfig.virtualisation.podman.enable or false)) [ podman ]
       # macOS ships the BSD userland, which lacks GNU tools like `timeout`.
       ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ coreutils ];
   };

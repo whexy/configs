@@ -12,8 +12,6 @@
   ...
 }:
 let
-  cfg = config.dotfiles.tooling.woodpecker;
-
   wrapped = pkgs.writeShellScriptBin "woodpecker-cli" ''
     set -euo pipefail
 
@@ -25,15 +23,15 @@ let
       path = config.age.secrets.woodpecker-token.path;
       required = true;
     }}
-    export WOODPECKER_SERVER=${lib.escapeShellArg cfg.server}
-    # Nix owns this binary; the self-updater must never fire.
+    export WOODPECKER_SERVER=https://make.clusters.work
+    # Nix updates this binary, so the CLI's check for a newer version is off.
     export WOODPECKER_DISABLE_UPDATE_CHECK=1
 
     exec ${lib.getExe pkgs.woodpecker-cli} "$@"
   '';
 in
 {
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf config.dotfiles.tooling.woodpecker.enable {
     home.packages = [ wrapped ];
 
     age.secrets.woodpecker-token.file = ../../../secrets/woodpecker-token.age;
