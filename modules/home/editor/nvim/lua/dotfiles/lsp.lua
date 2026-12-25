@@ -91,33 +91,11 @@ local function servers()
 	require("refjump").setup({ keymaps = { next = "]]", prev = "[[" } })
 	require("lsp-file-operations").setup({})
 
-	vim.api.nvim_create_user_command("LspInfo", function()
-		local clients = vim.lsp.get_clients({ bufnr = 0 })
-		if #clients == 0 then
-			return vim.notify("No LSP clients attached", vim.log.levels.WARN)
-		end
-		local lines = { "LSP clients attached to this buffer:", "" }
-		for _, client in ipairs(clients) do
-			table.insert(lines, ("  %s (id: %d)"):format(client.name, client.id))
-			table.insert(lines, ("    root: %s"):format(client.root_dir or "none"))
-			table.insert(lines, "")
-		end
-		vim.notify(table.concat(lines, "\n"), vim.log.levels.INFO)
-	end, { desc = "Show LSP info for current buffer" })
-
+	vim.api.nvim_create_user_command("LspInfo", "checkhealth vim.lsp", { desc = "Show LSP info" })
 	vim.api.nvim_create_user_command("LspLog", function()
-		vim.cmd.edit(vim.lsp.get_log_path())
+		vim.cmd.edit(vim.lsp.log.get_filename())
 	end, { desc = "Open LSP log file" })
-
-	vim.api.nvim_create_user_command("LspRestart", function()
-		for _, client in ipairs(vim.lsp.get_clients({ bufnr = 0 })) do
-			local name = client.name
-			vim.lsp.stop_client(client.id)
-			vim.defer_fn(function()
-				vim.lsp.enable(name)
-			end, 500)
-		end
-	end, { desc = "Restart LSP clients for current buffer" })
+	vim.api.nvim_create_user_command("LspRestart", "lsp restart", { desc = "Restart LSP clients for current buffer" })
 end
 
 -- Formatting on save and linting, and the 'textwidth' of each language.

@@ -126,7 +126,8 @@ function M.load(specs)
 		group = vim.api.nvim_create_augroup("dotfiles_pack", { clear = true }),
 		callback = function(event)
 			local data = event.data
-			if data.spec.name == "nvim-treesitter" and data.kind == "update" then
+			-- reconcile() replaces an outdated plugin by reinstalling it.
+			if data.spec.name == "nvim-treesitter" and data.kind ~= "delete" then
 				if not data.active then
 					vim.cmd.packadd("nvim-treesitter")
 				end

@@ -113,7 +113,13 @@ local function full()
 
 	local function diagnostic_jump(lhs, direction, severity, desc)
 		map("n", lhs, function()
-			vim.diagnostic.jump({ count = direction * vim.v.count1, severity = severity, float = true })
+			vim.diagnostic.jump({
+				count = direction * vim.v.count1,
+				severity = severity,
+				on_jump = function(_, bufnr)
+					vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false })
+				end,
+			})
 		end, { desc = desc })
 	end
 	local severity = vim.diagnostic.severity
@@ -135,15 +141,29 @@ local function full()
 
 	vim.api.nvim_create_user_command("Run", function(opts)
 		local buffer = vim.api.nvim_create_buf(true, false)
-		vim.api.nvim_buf_set_name(buffer, "Run Output")
+		vim.api.nvim_buf_set_name(buffer, "Run Output " .. buffer)
 		vim.cmd("botright split")
 		vim.api.nvim_win_set_buf(0, buffer)
-		local function append(_, data)
-			if data then
-				vim.api.nvim_buf_set_lines(buffer, -1, -1, false, data)
+		local start = 0
+		-- A chunk's first and last items may be parts of lines (:help
+		-- channel-lines), so each stream holds its last item back until the
+		-- next chunk; { "" } is the end of the stream.
+		local function appender()
+			local partial = ""
+			return function(_, data)
+				local eof = #data == 1 and data[1] == ""
+				if eof and partial == "" then
+					return
+				end
+				data[1] = partial .. data[1]
+				partial = eof and "" or table.remove(data)
+				if #data > 0 then
+					vim.api.nvim_buf_set_lines(buffer, start, -1, false, data)
+					start = -1
+				end
 			end
 		end
-		vim.fn.jobstart(opts.args, { on_stdout = append, on_stderr = append })
+		vim.fn.jobstart(opts.args, { on_stdout = appender(), on_stderr = appender() })
 	end, { nargs = "+", complete = "shellcmd" })
 end
 
