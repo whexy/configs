@@ -21,23 +21,27 @@ from .pins import compare_releases
 DISCOVERY_SYSTEM = "x86_64-linux"
 FLAKE_SYSTEMS = ("x86_64-linux", "aarch64-linux", "aarch64-darwin")
 
+# What the driver reads of a package, null when it has no updater.
+INFO = """
+name: pkg:
+  let
+    updater = pkg.passthru.updater or null;
+    info = {
+      inherit updater;
+      inherit (pkg) version;
+      pname = pkg.pname or name;
+      changelog = pkg.meta.changelog or null;
+    };
+  in if updater == null then null else builtins.deepSeq info info
+"""
+
 # A package that fails to evaluate is reported, not skipped, so a broken
 # updater config fails the run.
-DISCOVER = """
-pkgs: builtins.listToAttrs (map (name:
-  let
-    pkg = pkgs.${name};
-    found = builtins.tryEval (
-      let updater = pkg.passthru.updater or null; in
-      if updater == null then null
-      else builtins.deepSeq updater {
-        inherit updater;
-        inherit (pkg) version;
-        pname = pkg.pname or name;
-        changelog = pkg.meta.changelog or null;
-      });
-  in { inherit name; value = if found.success then found.value else { error = true; }; }
-) (builtins.attrNames pkgs))
+DISCOVER = f"""
+pkgs: builtins.mapAttrs (name: pkg:
+  let found = builtins.tryEval (({INFO}) name pkg);
+  in if found.success then found.value else {{ error = true; }}
+) pkgs
 """
 
 NAME = re.compile(r"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*")
@@ -99,7 +103,14 @@ def discover(root: Path) -> dict[str, dict[str, Any]]:
 
 def evaluation_error(root: Path, name: str) -> str:
     result = nix.run(
-        ["nix", "eval", "--json", f"{root}#packages.{DISCOVERY_SYSTEM}.{name}.passthru.updater"],
+        [
+            "nix",
+            "eval",
+            "--json",
+            f"{root}#packages.{DISCOVERY_SYSTEM}.{name}",
+            "--apply",
+            f"({INFO}) {json.dumps(name)}",
+        ],
         capture=True,
         check=False,
     )

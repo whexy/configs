@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import time
@@ -28,7 +29,7 @@ def fetch_bytes(url: str) -> bytes:
         except urllib.error.HTTPError as error:
             if error.code < 500 or attempt == _ATTEMPTS:
                 raise UpdateError(f"GET {url}: HTTP {error.code}") from error
-        except (urllib.error.URLError, TimeoutError) as error:
+        except (OSError, http.client.HTTPException) as error:
             if attempt == _ATTEMPTS:
                 raise UpdateError(f"GET {url}: {error}") from error
         time.sleep(attempt * 2)

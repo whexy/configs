@@ -39,7 +39,3 @@ class ScriptTest(unittest.TestCase):
             with self.assertRaises(UpdateError) as raised:
                 kinds.script(pkg, {})
             self.assertIn("exited 1", str(raised.exception))
-
-
-if __name__ == "__main__":
-    unittest.main()

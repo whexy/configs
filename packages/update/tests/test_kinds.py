@@ -151,10 +151,6 @@ class KindTest(unittest.TestCase):
             kinds.run_kind(self.pkg)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 HEAD = {"rev": "a" * 40, "lastModified": 1793155082, "hash": "sha256-" + "A" * 43 + "="}
 
 

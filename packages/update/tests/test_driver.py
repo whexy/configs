@@ -167,7 +167,3 @@ class CheckTargetsTest(unittest.TestCase):
     def test_system_without_the_tree(self):
         (self.out / "share" / "skills" / "demo").mkdir(parents=True)
         self.assertEqual(self.built(has_tree=False), ["packages.x86_64-linux.demo"])
-
-
-if __name__ == "__main__":
-    unittest.main()

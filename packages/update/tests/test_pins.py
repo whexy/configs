@@ -108,7 +108,3 @@ class SourcesTest(unittest.TestCase):
                 replace_once(path, "abc", "def")
             replace_once(path, 'rev = "abc"', 'rev = "def"')
             self.assertEqual(path.read_text(), 'rev = "def"; other = "abc";')
-
-
-if __name__ == "__main__":
-    unittest.main()
