@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_MEDIA, EXIT_TRANSCRIBE, EXIT_NOKEY = range(6)
+EXIT_FAIL, EXIT_USAGE, EXIT_MEDIA, EXIT_TRANSCRIBE, EXIT_NOKEY = range(1, 6)
 
 MACOS = sys.platform == "darwin"
 
@@ -71,7 +71,7 @@ def resolve_path(path):
     """
     # pathlib has no abspath: resolve() also follows symlinks, and
     # absolute() keeps `..`.
-    path = os.path.abspath(str(path))  # noqa: PTH100
+    path = os.path.abspath(path)  # noqa: PTH100
     if MACOS:
         return path
     # Agents under systemd user services lack /bin on PATH, so try the
@@ -134,6 +134,15 @@ class Root:
     def transcript_path(self, source_path):
         return self.path / "transcripts" / f"{Path(source_path).stem}.json"
 
+    def silences_path(self, source_path):
+        return self.path / "transcripts" / f"{Path(source_path).stem}.silences.json"
+
+    def plan_path(self, version):
+        return self.path / "resolve" / f"plan_v{version}.json"
+
+    def readback_path(self, version):
+        return self.path / "verify" / f"readback_v{version}.otio"
+
     def rel(self, path):
         try:
             return str(Path(path).absolute().relative_to(self.path))
@@ -162,7 +171,7 @@ class Root:
             if not versions:
                 raise UsageError("no build yet: run `video-edit build` first")
             version = versions[-1]
-        path = self.path / "resolve" / f"plan_v{version}.json"
+        path = self.plan_path(version)
         if not path.exists():
             raise UsageError(f"no plan v{version} (have: {versions or 'none'})")
         return read_json(path)
@@ -174,7 +183,7 @@ def find_root(explicit=None):
         if not (root / "spec.json").exists():
             raise UsageError(f"{root} is not an edit root (no spec.json)")
         return Root(root)
-    here = Path.cwd().absolute()
+    here = Path.cwd()
     for candidate in (here, *here.parents):
         if (candidate / "spec.json").exists() and (candidate / "sources.json").exists():
             return Root(candidate)

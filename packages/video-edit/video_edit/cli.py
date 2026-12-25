@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from .common import EXIT_FAIL, Root, ToolError, UsageError, eprint, find_root, read_json
+from .common import Root, ToolError, UsageError, eprint, find_root, read_json
 
 EPILOG = (
     "Run commands inside an edit root (or pass --root). stdout carries one "
@@ -188,8 +188,8 @@ def dispatch(args):
     raise UsageError(f"unknown command {c}")
 
 
-def main(argv=None):
-    args = parser().parse_args(argv)
+def main():
+    args = parser().parse_args()
     try:
         code, payload = dispatch(args)
     except ToolError as err:
@@ -202,4 +202,4 @@ def main(argv=None):
         sys.stdout.write(payload)
     else:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
-    return code if code is not None else EXIT_FAIL
+    return code

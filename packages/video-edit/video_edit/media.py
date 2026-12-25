@@ -9,12 +9,12 @@ from pathlib import Path
 from .common import MediaError
 
 ALPHA_FORMATS = ("yuva", "rgba", "bgra", "argb", "abgr", "gbrap", "ya8", "ya16")
-RGB_FORMATS = ("rgb", "bgr", "gbr", "argb", "abgr", "rgba", "bgra", "0rgb", "rgb0")
+RGB_FORMATS = ("rgb", "bgr", "gbr", "argb", "abgr", "0rgb")
 
 
-def run(cmd, **kwargs):
+def run(cmd):
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, **kwargs)
+        result = subprocess.run(cmd, capture_output=True, text=True)
     except FileNotFoundError as err:
         raise MediaError(f"{cmd[0]} not found on PATH") from err
     if result.returncode != 0:
@@ -27,7 +27,7 @@ def ffprobe(path, *args):
     if not Path(path).is_file():
         raise MediaError(f"not a file: {path}")
     out = run(["ffprobe", "-v", "error", *args, "-of", "json", str(path)]).stdout
-    return json.loads(out or "{}")
+    return json.loads(out)
 
 
 def rate(text):
@@ -65,7 +65,7 @@ def probe_source(path):
     info = ffprobe(
         path,
         "-show_entries",
-        "stream=index,codec_type,codec_name,width,height,r_frame_rate,"
+        "stream=index,codec_type,width,height,r_frame_rate,"
         "avg_frame_rate,nb_frames,duration:stream_tags=timecode,DURATION"
         ":format=duration:format_tags=timecode",
     )
@@ -95,36 +95,30 @@ def probe_source(path):
         "path": str(Path(path).absolute()),
         "file_name": Path(path).name,
         "fps": fps_value(fps),
-        "fps_rational": f"{fps.numerator}/{fps.denominator}",
         "vfr": avg is not None and avg != fps,
         "frames": frames,
-        "frames_from": "nb_frames" if nb_frames else "duration",
         "duration": round(duration, 6),
         "width": video.get("width"),
         "height": video.get("height"),
-        "video_codec": video.get("codec_name"),
         "has_audio": any(s.get("codec_type") == "audio" for s in streams),
         "start_timecode": timecode or "00:00:00:00",
     }
 
 
-def probe_video(path, count="frames"):
+def probe_video(path, count):
     """First video stream facts for check/finalize.
 
     count: "frames" decodes every frame (exact, slower), "packets" only
-    demuxes, None skips counting.
+    demuxes.
     """
-    args = ["-select_streams", "v:0"]
-    if count == "frames":
-        args.append("-count_frames")
-    elif count == "packets":
-        args.append("-count_packets")
     info = ffprobe(
         path,
-        *args,
+        "-select_streams",
+        "v:0",
+        f"-count_{count}",
         "-show_entries",
-        "stream=codec_name,profile,pix_fmt,width,height,r_frame_rate,"
-        "avg_frame_rate,nb_frames,nb_read_frames,nb_read_packets,duration,"
+        "stream=codec_name,pix_fmt,width,height,r_frame_rate,"
+        "avg_frame_rate,nb_read_frames,nb_read_packets,duration,"
         "color_space,color_range,color_primaries,color_transfer"
         ":stream_tags=encoder,alpha_mode:format=duration",
     )
@@ -138,14 +132,12 @@ def probe_video(path, count="frames"):
     duration = s.get("duration") or info.get("format", {}).get("duration")
     return {
         "codec": s.get("codec_name"),
-        "profile": s.get("profile"),
         "pix_fmt": pix_fmt,
         "width": s.get("width"),
         "height": s.get("height"),
         "r_frame_rate": s.get("r_frame_rate"),
         "avg_frame_rate": s.get("avg_frame_rate"),
         "frames": int(counted) if counted else None,
-        "nb_frames": int(s["nb_frames"]) if s.get("nb_frames") else None,
         "duration": float(duration) if duration else None,
         "color_space": s.get("color_space"),
         "color_range": s.get("color_range"),
@@ -157,10 +149,10 @@ def probe_video(path, count="frames"):
     }
 
 
-def sniff_encoder(path, limit=8 * 1024 * 1024):
+def sniff_encoder(path):
     """Encoder library named in the stream's SEI/headers, if any."""
     with Path(path).open("rb") as fh:
-        head = fh.read(limit)
+        head = fh.read(8 * 1024 * 1024)
     for marker, name in (
         (b"x264 - core", "libx264"),
         (b"x265 (build", "libx265"),

@@ -14,10 +14,9 @@ from pathlib import Path
 from .common import UsageError, read_json, write_json
 from .context import Edit
 from .media import frames_of
-from .timeline import kept_words
+from .timeline import PHRASE_GAP, kept_words
 from .transcript import join
 
-PHRASE_GAP = 0.3
 SUBDIRS = ("src", "render", "draft", "out")
 
 
@@ -84,9 +83,7 @@ def definition(edit, overlay, kept, slot_dir):
         key=lambda b: (0 if b["t"] <= anchor_t <= b["end"] else 1, abs(b["t"] - anchor_t)),
         default=None,
     )
-    slot_dir = Path(slot_dir)
     slot = {
-        "version": 1,
         "id": overlay["slot"],
         "reason": overlay["reason"],
         "fps": fps,
@@ -94,7 +91,6 @@ def definition(edit, overlay, kept, slot_dir):
         "height": final["height"],
         "frames": frames,
         "duration": frames / fps,
-        "alpha": False,
         "draft": {
             "fps": draft["fps"],
             "width": draft["width"],
@@ -102,7 +98,6 @@ def definition(edit, overlay, kept, slot_dir):
             "frames": draft_frames(frames / fps, draft["fps"]),
         },
         "timeline_offset_frames": overlay["rec_in"],
-        "timeline_offset_seconds": round(start, 6),
         "section": overlay["section"],
         "anchor": {
             "t": round(anchor_t, 3),
@@ -145,7 +140,7 @@ def all_definitions(edit, validation):
 def outputs(slot_dir, slot_id):
     """[(N, path)] of out/<id>_vN.mp4, oldest first."""
     found = []
-    for p in (Path(slot_dir) / "out").glob(f"{slot_id}_v*.mp4"):
+    for p in (slot_dir / "out").glob(f"{slot_id}_v*.mp4"):
         m = re.fullmatch(rf"{re.escape(slot_id)}_v(\d+)\.mp4", p.name)
         if m:
             found.append((int(m.group(1)), p))
@@ -153,7 +148,7 @@ def outputs(slot_dir, slot_id):
 
 
 def check_record(path):
-    return Path(path).with_suffix(".check.json")
+    return path.with_suffix(".check.json")
 
 
 def passing_output(slot_dir, slot_id, sig):
@@ -214,9 +209,8 @@ def run_slots(root):
                 "pending": why,
             }
         )
-    known = set(defs)
     orphans = sorted(
-        p.name for p in (root / "slots").glob("*") if p.is_dir() and p.name not in known
+        p.name for p in (root / "slots").glob("*") if p.is_dir() and p.name not in defs
     )
     return 0, {
         "ok": True,

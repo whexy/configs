@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw
 
 from . import fonts, silence, transcript
 from .common import MediaError, UsageError, find_root
+from .context import Edit
 from .media import ffprobe, run
 from .timeline import kept_words
 
@@ -28,7 +29,7 @@ DIM = (110, 110, 120)
 CUT = (248, 113, 113)
 SILENCE = (50, 80, 120, 120)
 WAVE = (140, 180, 255)
-RATE = 16000
+RATE = silence.SAMPLE_RATE
 
 
 def extract_frame(video, t, out):
@@ -94,12 +95,7 @@ def pcm(video, start, end, wav=None):
                 f.name,
             ]
         )
-        with wave.open(f.name, "rb") as w:
-            data = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
-    data = data.astype(np.float32) / 32768.0
-    if data.size < n:
-        data = np.pad(data, (0, n - data.size))
-    return data[:n]
+        return pcm(video, 0, end - start, f.name)
 
 
 def envelope(samples, n):
@@ -117,7 +113,7 @@ def envelope(samples, n):
     return env / peak if peak > 0 else env
 
 
-def render(pieces, words, silences, cuts, title, out, n_frames=10, wav=None):
+def render(pieces, words, silences, cuts, title, out, n_frames, wav):
     """Composite PNG.
 
     pieces: [(video, src_start, src_end, strip_start)] laid end to end;
@@ -173,10 +169,9 @@ def render(pieces, words, silences, cuts, title, out, n_frames=10, wav=None):
     mid, amp = wave_y + wave_h // 2, wave_h // 2 - 8
     top = [(50 + i, mid - int(v * amp)) for i, v in enumerate(env)]
     bottom = [(50 + i, mid + int(v * amp)) for i, v in enumerate(env)]
-    if top:
-        draw.polygon(top + bottom[::-1], fill=(*WAVE, 70))
-        draw.line(top, fill=WAVE, width=1)
-        draw.line(bottom, fill=WAVE, width=1)
+    draw.polygon(top + bottom[::-1], fill=(*WAVE, 70))
+    draw.line(top, fill=WAVE, width=1)
+    draw.line(bottom, fill=WAVE, width=1)
     for t in cuts:
         draw.line((tx(t), strip_y - 6, tx(t), wave_y + wave_h), fill=CUT, width=2)
 
@@ -208,9 +203,7 @@ def _clip(spans, a, b, shift):
     return [(max(s, a) + shift, min(e, b) + shift) for s, e in spans if e > a and s < b]
 
 
-def run_strip(
-    video, start, end, output=None, n_frames=10, cut=None, around=2.0, version=None, root_arg=None
-):
+def run_strip(video, start, end, output, n_frames, cut, around, version, root_arg):
     if cut is not None:
         return _cut_strip(cut, around, output, n_frames, version, root_arg)
     if video is None or start is None or end is None:
@@ -230,7 +223,7 @@ def run_strip(
     if root:
         path = root.transcript_path(video)
         if path.exists():
-            _, all_words = transcript.load(path)
+            all_words = transcript.load(path)
             words = [
                 {**w, "start": w["start"] - start, "end": w["end"] - start}
                 for w in all_words
@@ -250,8 +243,6 @@ def run_strip(
 
 
 def _cut_strip(cut, around, output, n_frames, version, root_arg):
-    from .context import Edit
-
     root = find_root(root_arg)
     plan = root.plan(version)
     ranges = plan["ranges"]

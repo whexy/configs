@@ -26,6 +26,8 @@ from .media import frames_of
 
 SLOT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 EPS = 1e-6
+# Seconds without speech that end a phrase.
+PHRASE_GAP = 0.3
 CUT_DEFAULTS = {
     "pre": 0.09,
     "preMin": 0.05,
@@ -312,13 +314,12 @@ def place_overlays(overlays, assembled, fps, total):
     return errors, placed
 
 
-def validate(edl, words, silences, fps, duration, cuts=None):
+def validate(edl, words, silences, fps, duration, cuts):
     """Everything `build` and `slots` refuse to work from, plus warnings.
 
     Returns {"errors", "warnings", "ranges" (assembled, all sections),
     "total", "overlays" (placed on the full output)}.
     """
-    cuts = {**CUT_DEFAULTS, **(cuts or {})}
     errors, ranges = parse_ranges(edl, fps, duration)
     warnings = []
     e, w = check_edges(ranges, Words(words), silences, fps, cuts)
@@ -364,14 +365,13 @@ def snap_edge(kind, t, fps, silences, cuts):
     window, want = edge_window(kind, span, fps, cuts)
     if window is None:
         return frames_of((span[0] + span[1]) / 2, fps), "short", span
-    if span[0] - EPS <= frame / fps <= span[1] + EPS and window[0] <= frame <= window[1]:
+    if window[0] <= frame <= window[1]:
         return frame, "ok", span
     return min(max(frames_of(want, fps), window[0]), window[1]), "moved", span
 
 
-def snap(edl, words, silences, fps, cuts=None):
+def snap(edl, words, silences, fps, cuts):
     """(new edl, report): every unlocked range edge moved into its silence."""
-    cuts = {**CUT_DEFAULTS, **(cuts or {})}
     index = Words(words)
     ranges = edl.get("ranges") or []
     for k, r in enumerate(ranges):
@@ -481,8 +481,7 @@ def kept_words(assembled, words, fps):
     for r in assembled:
         t0, t1 = r["src_in"] / fps, r["src_out"] / fps
         base = r["rec_in"] / fps - t0
-        kept = index.within(t0, t1)
-        for j, w in enumerate(kept):
+        for j, w in enumerate(index.within(t0, t1)):
             out.append(
                 {
                     "i": len(out),
@@ -495,7 +494,6 @@ def kept_words(assembled, words, fps):
                     "range": r["position"],
                     "section": r["section"],
                     "cut_before": j == 0,
-                    "cut_after": j == len(kept) - 1,
                 }
             )
     return out

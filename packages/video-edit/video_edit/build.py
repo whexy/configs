@@ -9,8 +9,6 @@ from .context import Edit
 from .media import frames_of
 from .slots import all_definitions, passing_output
 
-TIMEOUT = 60
-
 
 def run_silences(root, refresh=False):
     edit = Edit(root)
@@ -18,7 +16,7 @@ def run_silences(root, refresh=False):
     spans = data["silences"]
     return 0, {
         "ok": True,
-        "file": root.rel(root.transcript_path(edit.main["path"]).with_suffix(".silences.json")),
+        "file": root.rel(root.silences_path(edit.main["path"])),
         "count": data["count"],
         "noise_floor_db": data["noise_floor_db"],
         "threshold_db": data["threshold_db"],
@@ -50,10 +48,6 @@ def run_snap(root, dry_run=False):
 def timeline_name(name, section, version):
     middle = f" {section}" if section else ""
     return f"{name}{middle} agent v{version}"
-
-
-def _sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
 def run_build(root, section=None, version=None, no_camera=False):
@@ -133,14 +127,14 @@ def run_build(root, section=None, version=None, no_camera=False):
                 "frame": o["rec_in"],
                 "color": "Green" if done else "Red",
                 "name": o["slot"],
-                "note": (o["reason"] or "")[:200],
+                "note": o["reason"][:200],
                 "duration": o["frames"],
                 "custom": f"video-edit:{o['slot']}",
             }
         )
 
     name = edit.spec["name"]
-    tracks = {"V1": v1, "A1": [dict(i) for i in v1], "V2": v2, "V3": v3}
+    tracks = {"V1": v1, "A1": v1, "V2": v2, "V3": v3}
     plan = {
         "version": version,
         "name": name,
@@ -149,7 +143,7 @@ def run_build(root, section=None, version=None, no_camera=False):
         "fps": fps,
         "width": edit.spec["timeline"]["width"],
         "height": edit.spec["timeline"]["height"],
-        "start_timecode": edit.spec["timeline"].get("start_timecode", "01:00:00:00"),
+        "start_timecode": edit.spec["timeline"]["start_timecode"],
         "frame_convention": "0-based frames; *_out is exclusive; rec_* are "
         "offsets from the timeline start; AppendToTimeline endFrame = src_out",
         "duration_frames": total,
@@ -166,14 +160,14 @@ def run_build(root, section=None, version=None, no_camera=False):
                         "resolve_path": paths["camera"],
                         "file_name": camera["file_name"],
                         "offset_frames": camera["offset_frames"],
-                        "offset_changes": camera.get("offset_changes") or [],
+                        "offset_changes": camera["offset_changes"],
                     }
                 }
                 if camera
                 else {}
             ),
         },
-        "edl_sha256": _sha(root.edl_path),
+        "edl_sha256": hashlib.sha256(root.edl_path.read_bytes()).hexdigest()[:16],
         "transcript": root.rel(edit.transcript_path),
         "ranges": [
             {
@@ -195,7 +189,7 @@ def run_build(root, section=None, version=None, no_camera=False):
         "tracks": tracks,
         "markers": markers,
     }
-    plan_path = root / "resolve" / f"plan_v{version}.json"
+    plan_path = root.plan_path(version)
     script_path = root / "resolve" / f"build_v{version}.py"
     run = exec_line(root.resolve_path(script_path))
     write_json(plan_path, plan)
@@ -208,7 +202,7 @@ def run_build(root, section=None, version=None, no_camera=False):
         "plan": root.rel(plan_path),
         "script": root.rel(script_path),
         "run": run,
-        "timeout": TIMEOUT,
+        "timeout": resolve_scripts.TIMEOUT,
         "tracks": {k: len(v) for k, v in tracks.items()},
         "broll": {"placed": [i["slot"] for i in v3], "pending": pending},
         "warnings": warnings,
@@ -217,7 +211,7 @@ def run_build(root, section=None, version=None, no_camera=False):
 
 def run_readback_script(root, version=None):
     plan = root.plan(version)
-    otio = root / "verify" / f"readback_v{plan['version']}.otio"
+    otio = root.readback_path(plan["version"])
     otio.parent.mkdir(parents=True, exist_ok=True)
     script_path = root / "resolve" / f"readback_v{plan['version']}.py"
     run = exec_line(root.resolve_path(script_path))
@@ -232,6 +226,6 @@ def run_readback_script(root, version=None):
         "script": root.rel(script_path),
         "otio": root.rel(otio),
         "run": run,
-        "timeout": TIMEOUT,
+        "timeout": resolve_scripts.TIMEOUT,
         "next": f"video-edit verify-timeline --version {plan['version']}",
     }

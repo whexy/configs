@@ -9,7 +9,7 @@ This folder is read-only for slot workers.
 - Full-screen and opaque: the first and last frames are complete
   pictures, with no fade from or to transparency. The editor cuts to B-roll
   hard.
-- The background is `--bg` (#0e0f11) with the dot grid from `.stage`.
+- The background is `--bg` with the dot grid from `.stage`.
 
 ## Palette
 
@@ -34,4 +34,4 @@ This folder is read-only for slot workers.
   `--ease-in-out`, and use `--ease-back` only for small pops.
 - One new element at a time, each entering on a beat from `slot.json`
   (`beats`, `phrases`, `anchor`).
-- Entrances take about `--enter` (0.6 s).
+- Entrances take about `--enter`.

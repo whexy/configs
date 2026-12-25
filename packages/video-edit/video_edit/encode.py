@@ -6,7 +6,7 @@ import tempfile
 from fractions import Fraction
 from pathlib import Path
 
-from .common import MACOS, MediaError, UsageError, write_json
+from .common import MACOS, MediaError, write_json
 from .media import frames_of, probe_video, rate, run, sniff_encoder
 from .slots import check_record, load_slot, outputs
 
@@ -16,6 +16,13 @@ COLORSPACE_FORMATS = {f"yuv{s}p{d}" for s in ("420", "422", "444") for d in ("",
 MATRIX_TAGS = {"bt709": "bt709", "bt470bg": "bt601", "smpte170m": "bt601"}
 UNTAGGED = {None, "", "unknown", "unspecified", "reserved"}
 COLORSPACE_NAME = {"bt709": "bt709", "bt601": "bt470bg"}
+FINAL_PIX_FMT = "yuv420p"
+FINAL_COLOUR = {
+    "color_primaries": "bt709",
+    "color_transfer": "bt709",
+    "color_space": "bt709",
+    "color_range": "tv",
+}
 OUT_TAGS = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
 SCALE_FLAGS = "flags=lanczos+accurate_rnd+full_chroma_int"
 MANIMGX = "manimgx"
@@ -168,10 +175,9 @@ def filter_graph(colour, info, width, height, fps, raw_fps, pad, crop=None):
 
 def encode_args(spec, fps, frames, encoder):
     settings = encoder_settings(spec, encoder)
+    shared = ["-profile:v", spec["final"]["profile"], "-g", str(fps)]
     if encoder.endswith("_nvenc"):
         codec = [
-            "-c:v",
-            encoder,
             "-preset",
             settings["preset"],
             "-tune",
@@ -186,63 +192,33 @@ def encode_args(spec, fps, frames, encoder):
             settings["maxrate"],
             "-bufsize",
             settings["bufsize"],
-            "-profile:v",
-            spec["final"]["profile"],
-            "-g",
-            str(fps),
+            *shared,
             "-bf",
             "2",
         ]
     elif encoder.endswith("_videotoolbox"):
-        codec = [
-            "-c:v",
-            encoder,
-            "-q:v",
-            str(settings["quality"]),
-            "-prio_speed",
-            "0",
-            "-profile:v",
-            spec["final"]["profile"],
-            "-g",
-            str(fps),
-            "-bf",
-            "2",
-        ]
+        codec = ["-q:v", str(settings["quality"]), "-prio_speed", "0", *shared, "-bf", "2"]
     elif encoder.endswith("_vaapi"):
         # No -bf: AMD's HEVC encoders before RDNA 3 have no B-frames.
-        codec = [
-            "-c:v",
-            encoder,
-            "-rc_mode",
-            "CQP",
-            "-qp",
-            str(settings["qp"]),
-            "-profile:v",
-            spec["final"]["profile"],
-            "-g",
-            str(fps),
-        ]
+        codec = ["-rc_mode", "CQP", "-qp", str(settings["qp"]), *shared]
     elif encoder == "libx265":
         codec = [
-            "-c:v",
-            encoder,
             "-preset",
             settings["preset"],
             "-crf",
             str(settings["crf"]),
-            "-profile:v",
-            spec["final"]["profile"],
-            "-g",
-            str(fps),
+            *shared,
             "-bf",
             "2",
             "-x265-params",
             "log-level=error",
         ]
     else:
-        codec = ["-c:v", encoder]
+        codec = []
     tag = ["-tag:v", "hvc1"] if "265" in encoder or "hevc" in encoder else []
     return [
+        "-c:v",
+        encoder,
         *codec,
         "-fps_mode",
         "cfr",
@@ -268,13 +244,11 @@ def encode_args(spec, fps, frames, encoder):
 def next_output(slot_dir, slot_id):
     found = outputs(slot_dir, slot_id)
     n = found[-1][0] + 1 if found else 1
-    return Path(slot_dir) / "out" / f"{slot_id}_v{n}.mp4"
+    return slot_dir / "out" / f"{slot_id}_v{n}.mp4"
 
 
 def run_finalize(root, raw, slot_arg, matrix="auto", rng="auto", footage=False, dry_run=False):
     slot, slot_dir = load_slot(slot_arg)
-    if slot.get("alpha"):
-        raise UsageError("alpha slots can't be finalized: the final spec is 4:2:0 HEVC")
     spec = root.spec()
     info = probe_video(raw, count="packets")
     if info["alpha"]:
@@ -301,9 +275,7 @@ def run_finalize(root, raw, slot_arg, matrix="auto", rng="auto", footage=False, 
         }
     colour = colour_input(info, matrix, rng)
     crop = footage_crop(info, slot["width"], slot["height"]) if footage else None
-    vf = filter_graph(
-        colour, info, slot["width"], slot["height"], fps, raw_fps, max(0, shortfall), crop
-    )
+    vf = filter_graph(colour, info, slot["width"], slot["height"], fps, raw_fps, shortfall, crop)
     encoder = final_encoder(spec)
     device = []
     if encoder.endswith("_vaapi"):
@@ -498,7 +470,7 @@ def contact_sheet(path, total, fps, out, count=12, cols=4, tile_w=480):
                 checker.rectangle((x, y, x + 15, y + 15), fill=(38, 38, 44, 255))
     for k, (frame, pick) in enumerate(zip(frames, picks, strict=False)):
         x, y = (k % cols) * tile_w, (k // cols) * (tile_h + label_h)
-        tile = Image.alpha_composite(check, frame.resize((tile_w, tile_h)))
+        tile = Image.alpha_composite(check, frame)
         sheet.paste(tile.convert("RGB"), (x, y))
         draw.text(
             (x + 6, y + tile_h + 5),
@@ -507,7 +479,6 @@ def contact_sheet(path, total, fps, out, count=12, cols=4, tile_w=480):
             font=font,
         )
     sheet.save(out, "PNG", optimize=True)
-    return out
 
 
 def run_check(root, file, slot_arg, draft=False):
@@ -530,7 +501,7 @@ def run_check(root, file, slot_arg, draft=False):
             problems.append(f"{key} {info[key]}, want {want['fps']}")
     if frames != want["frames"]:
         problems.append(f"{frames} frames, want {want['frames']}")
-    if info["alpha"] and not slot.get("alpha"):
+    if info["alpha"]:
         problems.append(f"has alpha ({info['pix_fmt']}); the slot is opaque")
     if not draft:
         final = spec["final"]
@@ -547,15 +518,9 @@ def run_check(root, file, slot_arg, draft=False):
                 )
         elif not any(gpu in tag or gpu in sniffed for gpu in GPU_ENCODERS):
             problems.append(f"cannot confirm a GPU encoder (tag {tag or 'none'})")
-        if info["pix_fmt"] != final["pix_fmt"]:
-            problems.append(f"pix_fmt {info['pix_fmt']}, want {final['pix_fmt']}")
-        colour = final["color"]
-        for key, want_tag in (
-            ("color_primaries", colour["primaries"]),
-            ("color_transfer", colour["transfer"]),
-            ("color_space", colour["matrix"]),
-            ("color_range", colour["range"]),
-        ):
+        if info["pix_fmt"] != FINAL_PIX_FMT:
+            problems.append(f"pix_fmt {info['pix_fmt']}, want {FINAL_PIX_FMT}")
+        for key, want_tag in FINAL_COLOUR.items():
             if info[key] != want_tag:
                 problems.append(f"{key} {info[key] or 'untagged'}, want {want_tag}")
     rules = spec.get("rules", {})

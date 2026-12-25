@@ -8,9 +8,8 @@ from pathlib import Path
 from . import transcript
 from .common import UsageError, read_json, safe_name
 from .context import Edit
-from .timeline import kept_words
+from .timeline import PHRASE_GAP, kept_words
 
-PHRASE_GAP = 0.3
 SUB_DEFAULTS = {
     "maxChars": 17,
     "minDuration": 0.7,
@@ -190,7 +189,7 @@ def run_srt(root, cues_path, output=None, version=None, section=None, start_tc=N
     timed, errors, warnings = build_cues(cues, words, settings, edit.spec.get("glossary"))
     if errors:
         return 1, {"ok": False, "errors": errors, "warnings": warnings}
-    tc = start_tc or plan.get("start_timecode") or "01:00:00:00"
+    tc = start_tc or plan["start_timecode"]
     offset = tc_seconds(tc, plan["fps"])
     if output is None:
         middle = f"_{section}" if section else ""

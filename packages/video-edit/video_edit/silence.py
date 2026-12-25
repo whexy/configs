@@ -20,13 +20,8 @@ SAMPLE_RATE = 16000
 DEFAULTS = {"thresholdDb": None, "floorOffsetDb": 7, "fallbackDb": -35, "minDuration": 0.05}
 
 
-def settings(spec):
-    return {**DEFAULTS, **(spec.get("silence") or {})}
-
-
 def audio_cache(root, source):
     """16 kHz mono WAV of a source, extracted once into transcripts/."""
-    source = Path(source)
     wav = root / "transcripts" / f"{source.stem}.16k.wav"
     meta = wav.with_suffix(".json")
     stat = source.stat()
@@ -79,7 +74,7 @@ def noise_floor(wav):
     return round(float(20 * np.log10(floor / 32768)), 2) if floor > 0 else None
 
 
-def detect(wav, threshold_db, min_duration, duration=None):
+def detect(wav, threshold_db, min_duration, duration):
     log = run(
         [
             "ffmpeg",
@@ -96,16 +91,16 @@ def detect(wav, threshold_db, min_duration, duration=None):
     ).stderr
     starts = [max(0.0, float(x)) for x in re.findall(r"silence_start: (-?[\d.]+)", log)]
     ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", log)]
-    if len(ends) < len(starts) and duration is not None:
+    if len(ends) < len(starts):
         ends.append(duration)
     return [[round(s, 4), round(e, 4)] for s, e in zip(starts, ends, strict=False) if e > s]
 
 
 def load(root, main, spec, refresh=False):
     """Cached silences of the main source, detected when missing or stale."""
-    conf = settings(spec)
+    conf = {**DEFAULTS, **(spec.get("silence") or {})}
     source = Path(main["path"])
-    path = root / "transcripts" / f"{source.stem}.silences.json"
+    path = root.silences_path(source)
     if path.exists() and not refresh:
         data = read_json(path)
         stat = source.stat() if source.exists() else None
@@ -125,7 +120,7 @@ def load(root, main, spec, refresh=False):
     else:
         threshold, origin = conf["fallbackDb"], "fallback (no noise floor measured)"
     eprint(f"detecting silences at {threshold} dB, >= {conf['minDuration']} s")
-    spans = detect(wav, threshold, conf["minDuration"], main.get("duration"))
+    spans = detect(wav, threshold, conf["minDuration"], main["duration"])
     stat = source.stat()
     data = {
         "source": str(source),

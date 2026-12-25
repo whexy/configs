@@ -4,7 +4,7 @@ import shlex
 import shutil
 from pathlib import Path
 
-from . import encode, resolve_scripts, silence, timeline
+from . import encode, resolve_scripts, silence, subtitles, timeline
 from .common import (
     Root,
     UsageError,
@@ -31,9 +31,7 @@ GLOSSARY = {
 def default_spec(name, main):
     encoder = encode.machine_encoder()
     family = encode.encoder_family(encoder)
-    settings = {family: dict(encode.ENCODER_SETTINGS[family])}
     return {
-        "version": 1,
         "name": name,
         "timeline": {
             "width": main["width"],
@@ -45,26 +43,13 @@ def default_spec(name, main):
             "codec": "hevc",
             "encoder": encoder,
             "profile": "main",
-            "pix_fmt": "yuv420p",
-            "color": {
-                "primaries": "bt709",
-                "transfer": "bt709",
-                "matrix": "bt709",
-                "range": "tv",
-            },
-            **settings,
+            family: dict(encode.ENCODER_SETTINGS[family]),
         },
         "draft": {"width": 1920, "height": 1080, "fps": 30},
         "rules": {"text": False, "textWhitelist": []},
         "cuts": dict(timeline.CUT_DEFAULTS),
         "silence": dict(silence.DEFAULTS),
-        "subtitles": {
-            "maxChars": 17,
-            "minDuration": 0.7,
-            "maxDuration": 7.0,
-            "linger": 0.3,
-            "bridgeGap": 0.5,
-        },
+        "subtitles": dict(subtitles.SUB_DEFAULTS),
         "glossary": dict(GLOSSARY),
     }
 
@@ -75,7 +60,7 @@ def run_init(main, camera, name):
         raise UsageError(f"not a file: {main}")
     root = Root(main.parent / "edit" / safe_name(name))
     warnings = []
-    sources = {"version": 1, "main": probe_source(main)}
+    sources = {"main": probe_source(main)}
     if not sources["main"]["has_audio"]:
         warnings.append("main source has no audio: transcribe and sync need it")
     if sources["main"]["vfr"]:
@@ -122,7 +107,6 @@ def run_init(main, camera, name):
         "sources": {
             role: {k: s[k] for k in ("file_name", "fps", "frames", "duration", "width", "height")}
             for role, s in sources.items()
-            if role != "version"
         },
         "warnings": warnings,
         "next": (
@@ -156,7 +140,7 @@ def run_sync_script(root):
         "ok": True,
         "script": root.rel(path),
         "run": run,
-        "timeout": 60,
+        "timeout": resolve_scripts.TIMEOUT,
         "next": "video-edit set-offset <camera_offset_frames from the result>",
     }
 

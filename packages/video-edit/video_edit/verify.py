@@ -20,6 +20,8 @@ from .common import (
     write_json,
 )
 from .context import Edit
+from .media import frames_of
+from .subtitles import tc_seconds
 from .timeline import kept_words
 
 # OTIO is parsed by hand (OpenTimelineIO is not in nixpkgs) from its
@@ -64,15 +66,13 @@ def _reference(clip):
 
 
 def parse_otio(data, fps):
-    """{"name", "global_start", "tracks": {"V1": [items]}, "markers"}."""
+    """{"global_start", "tracks": {"V1": [items]}, "markers"}."""
     tl = _timeline(data)
     if tl is None:
         raise UsageError("no Timeline in the OTIO file")
-    tracks, counts, markers = {}, {"V": 0, "A": 0}, []
-    for m in tl.get("markers") or []:
-        markers.append(m)
+    tracks, counts = {}, {"V": 0, "A": 0}
     stack = tl.get("tracks") or {}
-    markers += stack.get("markers") or []
+    markers = [*(tl.get("markers") or []), *(stack.get("markers") or [])]
     for track in stack.get("children") or []:
         if _schema(track) not in ("Track", "Sequence"):
             continue
@@ -92,7 +92,6 @@ def parse_otio(data, fps):
                 base = _frames((ref.get("available_range") or {}).get("start_time"), fps) or 0
                 src_in = start - base if start >= base else start
                 item.update(
-                    name=child.get("name") or "",
                     file=_basename(ref.get("target_url")) or child.get("name") or "",
                     src_in=src_in,
                     src_out=src_in + duration,
@@ -106,7 +105,6 @@ def parse_otio(data, fps):
         if f is not None
     )
     return {
-        "name": tl.get("name"),
         "global_start": _frames(tl.get("global_start_time"), fps),
         "tracks": tracks,
         "markers": marker_frames,
@@ -152,14 +150,10 @@ def diff_plan(plan, readback, limit=40):
         akeys = [(a["file"].lower(), a["src_in"]) for a in actual]
         matcher = SequenceMatcher(None, ekeys, akeys, autojunk=False)
         missing, extra = [], []
-        for op, i1, i2, j1, j2 in matcher.get_opcodes():
+        for _op, i1, i2, j1, j2 in matcher.get_opcodes():
             # A replace opcode's two ranges can differ in length; the rest of
             # the longer one is reported as missing or extra below.
-            pairs = (
-                list(zip(range(i1, i2), range(j1, j2), strict=False))
-                if op in ("equal", "replace")
-                else []
-            )
+            pairs = list(zip(range(i1, i2), range(j1, j2), strict=False))
             for i, j in pairs:
                 e, a = expected[i], actual[j]
                 notes = []
@@ -177,10 +171,8 @@ def diff_plan(plan, readback, limit=40):
                         f"{key} item {i} ({_describe(e)}): "
                         f"found {_describe(a)} [{', '.join(notes)}]"
                     )
-            if op in ("delete", "replace"):
-                missing += [expected[i] for i in range(i1 + len(pairs), i2)]
-            if op in ("insert", "replace"):
-                extra += [actual[j] for j in range(j1 + len(pairs), j2)]
+            missing += expected[i1 + len(pairs) : i2]
+            extra += actual[j1 + len(pairs) : j2]
         for e in missing:
             problems.append(f"{key}: missing {_describe(e)}")
         leftovers[key] = extra
@@ -212,8 +204,7 @@ def diff_plan(plan, readback, limit=40):
     notes = []
     start = readback["global_start"]
     if start is not None:
-        h, m, s, f = (int(x) for x in plan["start_timecode"].replace(";", ":").split(":"))
-        want = ((h * 60 + m) * 60 + s) * fps + f
+        want = frames_of(tc_seconds(plan["start_timecode"], fps), fps)
         if start != want:
             notes.append(
                 f"timeline starts at frame {start}, not {plan['start_timecode']}: "
@@ -234,7 +225,7 @@ def diff_plan(plan, readback, limit=40):
 
 def run_verify_timeline(root, version=None, otio=None):
     plan = root.plan(version)
-    path = Path(otio) if otio else root / "verify" / f"readback_v{plan['version']}.otio"
+    path = Path(otio) if otio else root.readback_path(plan["version"])
     if not path.exists():
         raise UsageError(
             f"no readback at {root.rel(path)}: run `video-edit readback-script` "
@@ -291,8 +282,6 @@ def diff_speech(expected, heard, cut_times, near=1.0):
     issues, repeats = [], 0
 
     def nearest(t):
-        if not cut_times:
-            return None, None
         i = bisect.bisect_left(cut_times, t)
         best = min(
             (k for k in (i - 1, i) if 0 <= k < len(cut_times)),
@@ -324,11 +313,9 @@ def diff_speech(expected, heard, cut_times, near=1.0):
             kind = "missing"
         else:
             kind = "changed"
-        t = exp_owner[i1][1] if i1 < len(exp_owner) else got_owner[j1][1]
-        if op == "insert":
-            t = got_owner[j1][1]
+        t = got_owner[j1][1] if op == "insert" else exp_owner[i1][1]
         cut, at = nearest(t)
-        close = at is not None and abs(t - at) <= near
+        close = abs(t - at) <= near
         if close and kind == "missing":
             kind = "clipped"
         if close and kind == "extra":
@@ -340,7 +327,7 @@ def diff_speech(expected, heard, cut_times, near=1.0):
                 "heard": "".join(gained),
                 "out_time": round(t, 2),
                 "cut": cut,
-                "cut_time": None if at is None else round(at, 2),
+                "cut_time": round(at, 2),
                 "at_cut": close and kind != "variant",
             }
         )
@@ -397,7 +384,7 @@ def run_verify_audio(root, version=None):
         if result.returncode != 0:
             tail = " ".join(result.stderr.strip().splitlines()[-3:])
             raise TranscribeError(f"transcribe failed ({result.returncode}): {tail}")
-    _, heard = transcript.load(heard_path)
+    heard = transcript.load(heard_path)
     if not heard:
         raise MediaError("the cut audio transcribed to nothing; is the main audio silent?")
     write_json(meta_path, key)

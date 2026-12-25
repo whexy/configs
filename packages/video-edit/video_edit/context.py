@@ -19,7 +19,7 @@ class Edit:
     @property
     def words(self):
         if self._words is None:
-            _, self._words = transcript.load(self.transcript_path)
+            self._words = transcript.load(self.transcript_path)
         return self._words
 
     @property
