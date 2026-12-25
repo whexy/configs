@@ -102,13 +102,30 @@ in
     # dropped too: peers this host dials first still connect directly, others
     # fall back to DERP.
     (lib.mkIf (cfg.tailscaleOnly.interfaces != [ ]) {
+      # Rules this macOS cannot parse stop the switch while the previous
+      # daemon and its rules are still in place. system.checks would also run
+      # at boot, where stopping would leave /etc unrestored.
+      system.activationScripts.preActivation.text = ''
+        if ! /sbin/pfctl -n -a ${tailscaleOnlyAnchor} -f ${tailscaleOnlyRules}; then
+          echo "error: pfctl rejects the dotfiles.network.tailscaleOnly rules" >&2
+          exit 2
+        fi
+      '';
+
+      # A failed load changes no rules, so the interfaces stay as they were:
+      # open after a boot, until a retry succeeds. There is no block-all
+      # fallback because Tailscale, the only way in, uses these interfaces.
       launchd.daemons.pf-tailscale-only = {
         script = ''
+          set -e
           /sbin/pfctl -a ${tailscaleOnlyAnchor} -f ${tailscaleOnlyRules}
           /sbin/pfctl -E
         '';
         serviceConfig = {
           RunAtLoad = true;
+          # Each successful -E takes another reference on pf, so only a
+          # failed run may repeat.
+          KeepAlive.SuccessfulExit = false;
           StandardOutPath = "/var/log/pf-tailscale-only.log";
           StandardErrorPath = "/var/log/pf-tailscale-only.log";
         };
