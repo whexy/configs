@@ -1,14 +1,12 @@
-# Move an existing job into a fresh multiplexer session with reptyr.
+# Move an existing job into a fresh tmux session with reptyr.
 #
 # reptyr resumes a stopped target itself and moves it into its own session, so
 # the calling shell's job table is never mutated. A failed migration therefore
-# leaves the job exactly as it was and `fg` still recovers it. The migrated
-# process also survives the old shell exiting, which is why no `disown`
-# handshake is needed here.
+# leaves the job exactly as it was and `fg` still recovers it.
 #
-# `backend` and `reptyr` are set by the Nix prelude prepended to this file.
+# `reptyr` is set by the Nix prelude prepended to this file.
 
-self="to$backend"
+self=totmux
 
 die() {
   printf '%s: %s\n' "$self" "$1" >&2
@@ -23,7 +21,7 @@ usage() {
   cat >&2 <<EOF
 usage: $self [options] [PID]
 
-Move a running or Ctrl-Z suspended job into a new $backend session using
+Move a running or Ctrl-Z suspended job into a new tmux session using
 reptyr. With no PID, adopts the calling shell's only stopped job.
 
 Options:
@@ -57,7 +55,6 @@ while [ $# -gt 0 ]; do
   -t | --tree) tree=1 ;;
   -s | --force-stdio) force_stdio=1 ;;
   -n | --no-attach) attach=0 ;;
-  --relax-yama) relax_yama=1 ;;
   --no-relax-yama) relax_yama=0 ;;
   --name)
     [ $# -ge 2 ] || die "--name needs an argument"
@@ -96,7 +93,7 @@ if [ -z "$pid" ]; then
   1) pid=$stopped ;;
   *)
     note "several stopped jobs, pass one explicitly:"
-    read -r -a stopped_pids <<<"$(printf '%s' "$stopped" | tr '\n' ' ')"
+    mapfile -t stopped_pids <<<"$stopped"
     ps -o pid=,args= -p "${stopped_pids[@]}" >&2
     exit 1
     ;;
@@ -104,7 +101,7 @@ if [ -z "$pid" ]; then
 fi
 
 case "$pid" in
-'' | *[!0-9]*) die "not a PID: $pid" ;;
+*[!0-9]*) die "not a PID: $pid" ;;
 esac
 
 kill -0 "$pid" 2>/dev/null || die "no such process: $pid"
@@ -121,7 +118,7 @@ if [ "$tree" = 0 ]; then
   peers=$(pgrep -g "$pgid" | grep -vx "$pid" || true)
   if [ -n "$peers" ]; then
     note "process $pid shares its process group with:"
-    read -r -a peer_pids <<<"$(printf '%s' "$peers" | tr '\n' ' ')"
+    mapfile -t peer_pids <<<"$peers"
     ps -o pid=,args= -p "${peer_pids[@]}" >&2
     die "single-process migration would split that group; retry with --tree"
   fi
@@ -134,7 +131,8 @@ yama_relaxed=0
 
 restore_yama() {
   if [ "$yama_relaxed" = 1 ]; then
-    sudo -n sysctl -q -w "kernel.yama.ptrace_scope=$yama_orig" 2>/dev/null || true
+    sudo -n sysctl -q -w "kernel.yama.ptrace_scope=$yama_orig" 2>/dev/null ||
+      note "could not restore kernel.yama.ptrace_scope=$yama_orig; it is still 0"
     yama_relaxed=0
   fi
 }
@@ -172,42 +170,8 @@ exec "\${SHELL:-/bin/sh}"
 EOF
 chmod +x "$runner"
 
-create_session() {
-  case "$backend" in
-  tmux)
-    tmux new-session -d -s "$session" "$runner"
-    ;;
-  zellij)
-    zellij attach --create-background "$session" >/dev/null
-    zellij --session "$session" run -- "$runner" >/dev/null
-    ;;
-  esac
-}
-
 destroy_session() {
-  case "$backend" in
-  tmux) tmux kill-session -t "$session" 2>/dev/null || true ;;
-  zellij) zellij delete-session "$session" --force >/dev/null 2>&1 || true ;;
-  esac
-}
-
-attach_session() {
-  case "$backend" in
-  tmux)
-    if [ -n "${TMUX:-}" ]; then
-      tmux switch-client -t "$session"
-    else
-      tmux attach-session -t "$session"
-    fi
-    ;;
-  zellij)
-    if [ -n "${ZELLIJ:-}" ]; then
-      note "already inside zellij; attach elsewhere with: zellij attach $session"
-    else
-      zellij attach "$session"
-    fi
-    ;;
-  esac
+  tmux kill-session -t "$session" 2>/dev/null || true
 }
 
 # reptyr keeps running as the target's proxy until the target exits, so its own
@@ -239,7 +203,7 @@ report_failure() {
   fi
 }
 
-create_session
+tmux new-session -d -s "$session" "$runner"
 
 if [ "$tree" = 1 ]; then
   # -T steals the original terminal's master fd rather than moving the
@@ -274,12 +238,16 @@ fi
 restore_yama
 
 if [ "$tree" = 1 ]; then
-  note "stole the terminal of $pid into $backend session '$session'"
+  note "stole the terminal of $pid into tmux session '$session'"
 else
-  note "moved $pid from $old_tty to $(ps -o tty= -p "$pid" | tr -d ' ') in $backend session '$session'"
+  note "moved $pid from $old_tty to $(ps -o tty= -p "$pid" | tr -d ' ') in tmux session '$session'"
   note "the old shell still lists it as a job; disown it there to exit that shell cleanly"
 fi
 
 if [ "$attach" = 1 ]; then
-  attach_session
+  if [ -n "${TMUX:-}" ]; then
+    tmux switch-client -t "$session"
+  else
+    tmux attach-session -t "$session"
+  fi
 fi

@@ -1,6 +1,6 @@
 # Terminal
 
-Ghostty, tmux, zellij and Rex. Only Rex needs more than its options say.
+Ghostty, tmux and Rex. Only Rex needs more than its options say.
 
 Home Manager supplies the Rex skill wherever `dotfiles.terminal.rex.local`
 is true. Leave “Integrate with available agents” off in the app. The skill

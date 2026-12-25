@@ -42,7 +42,6 @@ in
       terminfo.enable = lib.mkEnableOption "Ghostty's xterm-ghostty terminfo entry, for Ghostty terminals that reach this machine";
     };
     tmux.enable = lib.mkEnableOption "tmux";
-    zellij.enable = lib.mkEnableOption "zellij";
     rex = {
       enable = lib.mkEnableOption "the Rex terminal multiplexer app with Ghostty's look (macOS)";
       terminfo.enable = lib.mkEnableOption "Rex's xterm-rex terminfo entry, for Rex terminals that reach this machine";
@@ -98,7 +97,7 @@ in
         '';
       };
     };
-    adopt.enable = lib.mkEnableOption "totmux/tozellij job adoption wrappers (Linux)";
+    adopt.enable = lib.mkEnableOption "totmux, which moves a running job into tmux (Linux)";
   };
 
   imports = [
@@ -106,7 +105,6 @@ in
     ./ghostty.nix
     ./rex.nix
     ./tmux.nix
-    ./zellij.nix
   ];
 
   config = lib.mkMerge [
