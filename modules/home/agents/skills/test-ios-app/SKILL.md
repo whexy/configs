@@ -113,8 +113,8 @@ for it:
 
 Sign the app in as a test account kept for agents, never as Wenxuan.
 
-- Its credentials are a 1Password item that the harness reads through
-  `op-sa`. Never read, print or type them, and never sign in through the
+- Its credentials are a 1Password item that the harness reads
+  itself. Never read, print or type them, and never sign in through the
   app's form. The harness mints a session, keeps it in the cache with mode
   600, and writes it into the app's container, where a Debug-only code path
   reads it.

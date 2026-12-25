@@ -29,8 +29,6 @@ repeated explanation.
 
 ### Pattern 0 — No useless text
 
-Text must provide useful information.
-
 Delete persistent text that only:
 
 - explains an obvious UI

@@ -145,21 +145,19 @@ path and anything verification could not fix.
 ## Rules
 
 - Cut in silences: snap before every build.
-- Never transcribe a cached source again.
 - Never modify a timeline: every build makes a new version.
 - Never touch the subtitle track through the API.
 - Always pass `timeout` to `run_script` and `run_script_unsafe`.
 - No per-item loops in Resolve; generated scripts use batch calls.
 - Keep every output inside the edit root.
 - Slot subagents never call Resolve and never edit `style/`.
-- Never re-render a slot that passed.
+- Never re-record or re-render a clip that passed.
 
 ## The user's preferences
 
 - No text in B-roll, Chinese or otherwise, unless `spec.json`
   `rules.textWhitelist` allows it.
 - Render on the GPU.
-- Never re-record or re-render finished clips.
 - Subtitles break lines by meaning, not by length.
 
 ## Brief template
@@ -189,16 +187,5 @@ Do not ask questions. Decide, and note your assumptions in report.md.
 
 ## Commands
 
-| Command                                                                               | Does                                                                                |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `init MAIN --name NAME [--camera CAM]`                                                | creates the edit root, `sources.json`, `spec.json`, `style/`                        |
-| `silences [--refresh]`                                                                | detects pauses just above the noise floor                                           |
-| `snap [--dry-run]`                                                                    | moves range edges into silences                                                     |
-| `sync-script` / `set-offset N [--at S]`                                               | camera alignment                                                                    |
-| `build [--section S] [--version N] [--no-camera]`                                     | plan and build script                                                               |
-| `slots`                                                                               | `slots/<id>/slot.json` per overlay                                                  |
-| `finalize RAW --slot DIR [--footage] [--input-matrix auto\|bt601\|bt709] [--dry-run]` | encode to `out/<id>_vN.mp4` with the machine's encoder; `--footage` trims and crops |
-| `check FILE --slot DIR [--draft]`                                                     | spec check plus contact sheet                                                       |
-| `strip VIDEO START END` / `strip --cut K`                                             | filmstrip and waveform PNG                                                          |
-| `words [--section S]` / `srt CUES [-o FILE] [--start-tc TC]`                          | subtitles                                                                           |
-| `readback-script` / `verify-timeline` / `verify-audio`                                | verification                                                                        |
+`video-edit --help` lists the commands, and `video-edit COMMAND --help` a
+command's options.

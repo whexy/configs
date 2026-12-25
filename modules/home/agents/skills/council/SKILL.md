@@ -8,8 +8,8 @@ description: Bring in three delegates, one strong model from each of three provi
 Bring in three delegates to help with the user's request, usually for review
 or feedback. Use one strong model from each of three different providers, at
 high reasoning effort. If the user's instructions name council members, use
-those. Otherwise the council is these three, each run through its
-provider's own harness:
+those, each through the harness the global "Choosing a harness" rule gives.
+Otherwise the council is these three:
 
 - Claude Opus 5.6, through Claude Code
 - GPT-6.3-astra, through Codex
@@ -20,10 +20,6 @@ both through OpenCode:
 
 - DeepSeek V4.1 Flash, not the Pro model
 - Kimi K3.1
-
-Codex and OpenCode also list other vendors' models. Take each member from its
-family's harness, including members the user names: Claude Code for Claude,
-Codex for GPT, Antigravity for Gemini, OpenCode for every other model.
 
 In T3 Code, use `orchestrator_capabilities` to resolve each member to its
 provider instance and current model ID (pass `search` when one is not listed),

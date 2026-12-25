@@ -51,18 +51,9 @@ zoom:
   arrows are for annotations that bind to nothing.
 - Use `text` shapes for titles, with `fontSize` in px and `maxWidth` to wrap a
   caption, and `note` shapes for asides.
-- Styles:
-  - `color` takes tldraw color names (`black`, `grey`, `light-violet`,
-    `violet`, `blue`, `light-blue`, `yellow`, `orange`, `green`,
-    `light-green`, `light-red`, `red`, `white`); `fill: "tint"` keeps colored
-    boxes readable.
-  - `dash` (`draw`, `solid`, `dashed`, `dotted`), `size` (`s` to `xl`), and
-    `font` (`draw`, `sans`, `serif`, `mono`) default to the hand-drawn look;
-    `dash: "solid"` with `font: "sans"` reads as a clean diagram.
-  - `textAlign` and `verticalAlign` take `start`, `middle`, or `end`.
-  - Arrows take `arrowheadStart`/`arrowheadEnd` (`none` at both ends draws a
-    plain line), `kind: "elbow"` for right-angle routing, `bend` for a curve,
-    and `text` for a label.
+- `fill: "tint"` keeps colored boxes readable. The defaults look hand-drawn;
+  `dash: "solid"` with `font: "sans"` reads as a clean diagram, and
+  `kind: "elbow"` gives arrows right angles.
 - The `create_shapes` and `update_shapes` input schemas list every field and
   allowed value. `search` looks up the tldraw Editor API by keyword, as
   background only: this MCP does not run Editor code.

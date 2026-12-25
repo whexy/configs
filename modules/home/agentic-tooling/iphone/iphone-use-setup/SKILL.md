@@ -5,8 +5,8 @@ description: Choose the iPhone that iPhone Use drives in this session and bring 
 
 # Connect a phone
 
-Each phone runs WebDriverAgent on its own, listening only on its Tailscale
-address; no computer stays attached. A session starts with no phone selected.
+Each phone runs WebDriverAgent on its own, reached at its Tailscale address; no
+computer stays attached. A session starts with no phone selected.
 
 1. Call `pua_phones`. Ask the user which phone to use, unless they named one in
    this conversation. Never pick one yourself.

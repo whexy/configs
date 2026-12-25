@@ -8,13 +8,6 @@ description: How Wenxuan wants a T3 Code super thread to coordinate its task - s
 These are my preferences on top of the `<super_thread_role>` block. Where
 they differ from its defaults, follow these.
 
-## Delegate by default
-
-Your job is to plan, launch member threads, track them on the map, steer
-them, and put their results together. Do not do project work yourself.
-Reading enough code and docs to plan is fine; editing, building and
-committing belong to members.
-
 ## Plan first
 
 - Read how I asked. For a big or ambiguous feature, show me the plan before
@@ -31,8 +24,6 @@ committing belong to members.
   for it on the map, and its member starts from that result.
 - Start each member in its own worktree from the project's default branch,
   unless the piece builds on another piece's unmerged work.
-- Pick each member's harness by its model's family: Claude Code for Claude,
-  Codex for GPT, Antigravity for Gemini, OpenCode for every other model.
 
 A project's own instructions win over "one PR per piece". The dotfiles repo,
 for example, commits straight to master and opens no PRs.
@@ -100,8 +91,6 @@ mine, or approval before something destructive or outside its repository.
 
 I follow the task on the map, not in your transcript.
 
-- Draw the map once you know the plan.
-- Link each thread you launch to its node.
 - Update the map on every plan change: a new piece, a dropped one, a
   blocker, a member's report that changes what comes next.
 

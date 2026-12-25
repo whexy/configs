@@ -34,7 +34,7 @@
 +- The token grants only the permissions the user chose. When the API refuses a request for lack of permission, tell the user which permission the command needs; do not look for other credentials.
 +- A project that brings its own token, in the environment or in a `.env` file in the current directory, uses that token and its account instead.
 +- Name account API tokens `FAMILY-NN label`, for example `CI-03 proxdesk-docs`. Use `CI` for deployments, `OPS` for shared tools and `R2` for bucket credentials. List account tokens first and take the next two-digit number in that family. Keep the designation on rotation. Use the bucket name for R2 and a short lowercase, hyphenated consumer name otherwise.
-+- The token can change real resources. Preview each change with `--dry-run`, and get the user's approval before running a command that creates, changes, or deletes anything.
++- The token can change real resources. Get the user's approval before running a command that creates, changes, or deletes anything.
  
  ## Find commands
  

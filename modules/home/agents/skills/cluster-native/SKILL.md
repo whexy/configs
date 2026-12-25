@@ -37,21 +37,11 @@ connection, also read `docs/network-exposure.md`. Its rules are binding.
 3. **Choose where the code runs.** A Cloudflare Workers-style app, whose
    request handlers, cron jobs and queue consumers keep their state in KV,
    D1, R2 or Durable Objects, can run on a celld fleet (`docs/celld.md`, a
-   beta). A container Deployment suits everything else. A fleet runs exactly
-   one app, so a new Worker app is a new fleet, one element in
-   `gitops/argocd-apps/celld-fleets.yaml`. Its fleet:
-   - is reached only at its tailnet host,
-     `https://celld-<fleet>.at-basking.ts.net/`, and at a public route if
-     the project gets one; nothing in the cluster calls it;
-   - has egress `none`, or `internet` when the Worker fetches public sites.
-     Either way it reaches nothing private: not the database, the gateways,
-     any in-cluster address or any tailnet host;
-   - has no secret store: a secret becomes a deploy-time var, stored in the
-     bucket and readable by anyone with the fleet's keys.
+   beta). A container Deployment suits everything else. Before choosing a
+   fleet, check in that doc how it is reached, what it can reach, how it
+   takes secrets and what backs it up. A new Worker app is a new fleet.
 4. **Place every piece of state.** Say which store holds it and what backs it
-   up. A fleet keeps all its state, every cell and R2 object, in its own
-   bucket on the cluster's Ceph RGW: three Ceph copies and no backup, like
-   every bucket. When the catalog marks a store beta or without backup, say
+   up. When the catalog marks a store beta or without backup, say
    so to the user and keep only data that can be lost there.
 5. **Classify each surface** as tailnet, public or internal by its callers,
    per the network-exposure doc. A project other apps will call needs a row

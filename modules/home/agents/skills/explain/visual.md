@@ -14,7 +14,7 @@ Preserve qualifications needed for accuracy.
 
 ## Diagrams
 
-Make relationships, flow, and state visible. Label the important parts and
+Label the important parts and
 connect each diagram to the text beside it. Prefer inline SVG or HTML/CSS
 diagrams; use a raster image only when it materially helps understanding.
 

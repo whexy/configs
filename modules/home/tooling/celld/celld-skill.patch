@@ -79,7 +79,7 @@
 +  `request.url` carries that host, and the Tailscale identity headers
 +  (`Tailscale-User-Login` and the rest) reach the Worker unchanged.
 +- **Public:** only through a route in clusters-work, an HTTPRoute per fleet
-+  (`docs/celld.md`, Public route). celld rejects a Wrangler `routes` key.
++  (`docs/celld.md`, Public routes). celld rejects a Wrangler `routes` key.
 +
 +A fleet's `egress` is `none` or `internet`. With `none` the Worker's `fetch`
 +reaches nothing; with `internet` it reaches public sites. No Worker reaches

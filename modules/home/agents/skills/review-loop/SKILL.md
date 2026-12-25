@@ -53,7 +53,7 @@ checks in the brief.
 The reviewer is one strong model from a provider or model family different
 from the authoring model's — the latest flagship of another provider, at high
 reasoning effort where the harness lets you set it. If the user names a model
-or provider, use that. Do not hardcode a model ID in this skill or the brief.
+or provider, use that.
 
 In T3 Code, call `orchestrator_capabilities` to resolve the model, then start
 every round with a fresh `delegate_task` (`role: "review"`, `mode: "async"`).
