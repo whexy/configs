@@ -34,8 +34,7 @@ pkgs.stdenv.mkDerivation (finalAttrs: {
     mkdir -p $out/share/iphone-use/tooling
     cp -r assets server skills $out/share/iphone-use/
     # The server reads its skills beside it; agents read a copy.
-    mkdir -p $out/share/skills
-    cp -R skills/*/ $out/share/skills/
+    cp -R ${finalAttrs.passthru.agentSkills}/share/skills $out/share/skills
     install -m644 plugin.json $out/share/iphone-use/plugin.json
 
     # The setup worker copies these four files into its state directory and
@@ -61,7 +60,13 @@ pkgs.stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  passthru.updater = flake.lib.updater { kind = "nix-update"; };
+  passthru = {
+    agentSkills = pkgs.runCommand "iphone-use-skills-${finalAttrs.version}" { } ''
+      mkdir -p $out/share/skills
+      cp -R ${finalAttrs.src}/skills/*/ $out/share/skills/
+    '';
+    updater = flake.lib.updater { kind = "nix-update"; };
+  };
 
   meta = {
     description = "Drive an iPhone through WebDriverAgent";

@@ -99,6 +99,10 @@ A package ships its skills at `$out/share/skills/<name>/SKILL.md`.
 - **A third-party tool:** copy every skill upstream publishes into
   `share/skills`, and leave upstream's own copy where its code reads it. See
   `packages/iphone-use/default.nix`.
+- **Either, when the tool has a large closure:** build the skills as their own
+  derivation, expose it as `passthru.agentSkills` and copy the package's
+  `share/skills` from it. The skill tree takes that instead of the package, so
+  checking a skill does not fetch the tool.
 
 Then give the feature that installs the CLI a `skills.nix` beside its module:
 
