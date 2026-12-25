@@ -827,6 +827,7 @@ async function boot() {
   const running = `${vm.stats().cpus ?? cpus} CPUs · ${allocatedMemory ?? memory} MiB`;
   $("#resources").textContent = running;
 
+  let ready = false;
   let stopped = false;
   if (resumed && config.snapshot.resume) {
     void vm
@@ -861,6 +862,7 @@ async function boot() {
       if (result.exitCode !== 0)
         throw new Error(result.stderr.trim() || "Guest session check failed.");
       if (stopped) return;
+      ready = true;
       newButton.disabled = false;
       bootStep("Guest sessions ready");
       clearInterval(clock);
@@ -891,7 +893,7 @@ async function boot() {
   detachWayland && detachWayland();
   const message = `The machine stopped (${kind}, code ${code}). Reload to boot it again.`;
   hostState.textContent = "Stopped";
-  if (initStarted) say(message);
+  if (ready) say(message);
   else bootFailed(message);
 }
 
