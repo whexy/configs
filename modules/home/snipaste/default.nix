@@ -84,10 +84,14 @@ in
             done
           fi
         fi
-        run ${merge} "$snipasteConfig" ${settingsFile}
-        if [[ -n $snipasteRunning ]]; then
-          run /usr/bin/open -g -a Snipaste \
-            || warnEcho "Snipaste did not start again; open it to load its new settings"
+        if [[ -n $snipasteRunning && ! -v DRY_RUN ]] && /usr/bin/pgrep -qx Snipaste; then
+          warnEcho "Snipaste did not quit; the next activation retries its settings"
+        else
+          run ${merge} "$snipasteConfig" ${settingsFile}
+          if [[ -n $snipasteRunning ]]; then
+            run /usr/bin/open -g -a Snipaste \
+              || warnEcho "Snipaste did not start again; open it to load its new settings"
+          fi
         fi
       fi
     '';
