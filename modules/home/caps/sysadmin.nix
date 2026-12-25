@@ -15,6 +15,4 @@
     };
     t3code.enable = lib.mkDefault true;
   };
-
-  programs.nix-index-database.comma.enable = lib.mkDefault true;
 }

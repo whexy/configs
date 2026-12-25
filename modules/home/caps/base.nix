@@ -27,4 +27,6 @@ in
     shell.motd.enable = lib.mkDefault true;
     editor.neovim.enable = lib.mkDefault true;
   };
+
+  programs.nix-index-database.comma.enable = lib.mkDefault true;
 }

@@ -72,8 +72,4 @@ in
       clustersWorkKey.enable = lib.mkDefault true;
     };
   };
-
-  services.gpg-agent.enable = lib.mkDefault true;
-
-  programs.nix-index-database.comma.enable = lib.mkDefault true;
 }
