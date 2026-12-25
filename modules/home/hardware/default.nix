@@ -17,30 +17,7 @@ let
       defaultText = lib.literalExpression "osConfig.dotfiles.hardware.gpu.${name}, or ${defaultText} without osConfig";
       inherit (specs.${name}) type description;
     };
-  specs = {
-    vendor = {
-      type = lib.types.nullOr (
-        lib.types.enum [
-          "amd"
-          "apple"
-          "nvidia"
-        ]
-      );
-      description = "The vendor of the GPU that programs here draw and encode video on; null without one.";
-    };
-    videoEncoder = {
-      type = lib.types.bool;
-      description = "Whether that GPU has a hardware video encoder; NVIDIA's A100 has none.";
-    };
-    libraryPath = {
-      type = lib.types.listOf lib.types.str;
-      description = "Library directories a Nix program needs on LD_LIBRARY_PATH to reach the GPU's driver.";
-    };
-    environment = {
-      type = lib.types.attrsOf lib.types.str;
-      description = "Variables that steer a program onto that GPU.";
-    };
-  };
+  specs = import ../../../lib/gpu-options.nix { inherit lib; };
 
   # A distribution's NVIDIA driver sits among all its other libraries, and
   # a Nix program reads no ld.so.cache to find it.
