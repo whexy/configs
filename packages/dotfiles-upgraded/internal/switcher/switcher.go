@@ -17,6 +17,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"dotfiles-upgraded/internal/commit"
 )
 
 // Mode selects the rebuild command.
@@ -43,10 +45,10 @@ func ParseMode(s string) (Mode, error) {
 // status passed, not whatever the branch tip is by the time the build starts.
 // A narHash from a signed announcement pins the fetched tree as well, so a
 // forged download of that commit fails the fetch.
-func Command(mode Mode, flakeRef, configuration, sha, narHash string) []string {
-	flakeRef = flakeRef + "/" + sha
-	if narHash != "" {
-		flakeRef += "?narHash=" + url.QueryEscape(narHash)
+func Command(mode Mode, flakeRef, configuration string, target commit.Target) []string {
+	flakeRef = flakeRef + "/" + target.Sha
+	if target.NarHash != "" {
+		flakeRef += "?narHash=" + url.QueryEscape(target.NarHash)
 	}
 	switch mode {
 	case ModeNixOS:
@@ -55,7 +57,13 @@ func Command(mode Mode, flakeRef, configuration, sha, narHash string) []string {
 		// A Mac that idles to sleep mid-switch loses its network, and the
 		// downloads in flight hang. caffeinate keeps it awake until the rebuild
 		// exits, and keeps the rebuild's exit status.
-		return []string{"/usr/bin/caffeinate", "-i", "darwin-rebuild", "switch", "--refresh", "--flake", flakeRef + "#" + configuration}
+		argv := []string{"/usr/bin/caffeinate", "-i"}
+		// It builds the derivation CI evaluated, and runs the rest of the
+		// command only when it cannot.
+		if drv := target.Derivations[configuration]; drv != "" {
+			argv = append(argv, "dotfiles-switch-derivation", drv)
+		}
+		return append(argv, "darwin-rebuild", "switch", "--refresh", "--flake", flakeRef+"#"+configuration)
 	case ModeHomeManager:
 		return []string{"nh", "home", "switch", flakeRef, "--refresh", "--no-nom", "-c", configuration, "-b", "backup"}
 	default:
@@ -78,10 +86,10 @@ type Exec struct {
 	env   []string
 }
 
-// Switch builds and activates sha's configuration, from the tree narHash
-// names when it is not empty.
-func (e *Exec) Switch(ctx context.Context, sha, narHash string) error {
-	argv := Command(e.Mode, e.FlakeRef, e.Configuration, sha, narHash)
+// Switch builds and activates the target's configuration.
+func (e *Exec) Switch(ctx context.Context, target commit.Target) error {
+	sha := target.Sha
+	argv := Command(e.Mode, e.FlakeRef, e.Configuration, target)
 	if argv == nil {
 		return fmt.Errorf("no command for mode %q", e.Mode)
 	}

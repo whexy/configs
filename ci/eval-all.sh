@@ -128,14 +128,17 @@ eval_log=$(mktemp -d)
 trap 'rm -rf "$eval_log"' EXIT
 
 # evaluate ROOT SUFFIX NAME...: the derivation of ROOT.NAME.SUFFIX for each
-# NAME, in one process. Read-only, since nothing here builds them, so Nix
-# writes no .drv files.
+# NAME, in one process. Read-only unless evaluate_writes is set, so Nix writes
+# no .drv files that nothing here uses.
 evaluate() {
-  local root=$1 suffix=$2 names out name status=0
+  local root=$1 suffix=$2 names out name status=0 mode=(--read-only)
+  if [ -n "${evaluate_writes:-}" ]; then
+    mode=()
+  fi
   shift 2
   names=$(printf '"%s" ' "$@")
   out="$eval_log/$root.$1"
-  if nix eval --accept-flake-config --read-only --no-eval-cache --raw --show-trace ".#$root" --apply \
+  if nix eval --accept-flake-config "${mode[@]}" --no-eval-cache --raw --show-trace ".#$root" --apply \
     "cs: builtins.concatStringsSep \"\\n\" (map (n: \"OK   $root.\\\"\${n}\\\".$suffix \${cs.\${n}.$suffix.drvPath}\") [ $names ])" \
     >"$out.ok" 2>"$out.err"; then
     cat "$out.ok"
@@ -174,6 +177,9 @@ home_weight=1792
 darwin_weight=5632
 darwin_extra_weight=1408
 
+# The command that evaluates the Darwin systems; ci/check.sh also shares them.
+darwin_job=evaluate
+
 # add_config_jobs [KIND...]: the jobs for darwin, nixos and home
 # configurations, all three by default.
 add_config_jobs() {
@@ -187,7 +193,7 @@ add_config_jobs() {
     read -ra darwin <<<"$list"
     if [ ${#darwin[@]} -gt 0 ]; then
       add_job darwin $((darwin_weight + (${#darwin[@]} - 1) * darwin_extra_weight)) \
-        evaluate darwinConfigurations system "${darwin[@]}"
+        "$darwin_job" darwinConfigurations system "${darwin[@]}"
     fi
   fi
 

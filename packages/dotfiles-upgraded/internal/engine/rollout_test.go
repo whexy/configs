@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"dotfiles-upgraded/internal/commit"
 	"dotfiles-upgraded/internal/github"
 	"dotfiles-upgraded/internal/state"
 )
@@ -28,11 +29,15 @@ type rolloutClock struct{}
 func (rolloutClock) Now() time.Time                            { return time.Unix(100, 0) }
 func (rolloutClock) Sleep(context.Context, time.Duration) bool { return false }
 
-type rolloutSwitch struct{ shas, narHashes []string }
+type rolloutSwitch struct {
+	shas, narHashes []string
+	derivations     []map[string]string
+}
 
-func (s *rolloutSwitch) Switch(_ context.Context, sha, narHash string) error {
-	s.shas = append(s.shas, sha)
-	s.narHashes = append(s.narHashes, narHash)
+func (s *rolloutSwitch) Switch(_ context.Context, target commit.Target) error {
+	s.shas = append(s.shas, target.Sha)
+	s.narHashes = append(s.narHashes, target.NarHash)
+	s.derivations = append(s.derivations, target.Derivations)
 	return nil
 }
 

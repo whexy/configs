@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -58,7 +59,7 @@ func TestVerify(t *testing.T) {
 	msg := sign(t, key, a)
 
 	got, err := verifier(key).Verify(msg)
-	if err != nil || got != a {
+	if err != nil || !reflect.DeepEqual(got, a) {
 		t.Fatalf("Verify = %+v, %v; want %+v", got, err, a)
 	}
 	if _, err := verifier(testKey(t, 2)).Verify(msg); err == nil {
@@ -113,6 +114,8 @@ func TestSignRejectsInvalid(t *testing.T) {
 		"no ref":      {Repo: "r", Sha: sha, NarHash: narHash, Seq: 1},
 		"no nar hash": {Repo: "r", Ref: "master", Sha: sha, Seq: 1},
 		"nar hash":    {Repo: "r", Ref: "master", Sha: sha, Seq: 1, NarHash: "sha256-x&y"},
+		"derivation": {Repo: "r", Ref: "master", Sha: sha, NarHash: narHash, Seq: 1,
+			Derivations: map[string]string{"mac": "--option"}},
 	} {
 		if _, err := Sign(key, a); err == nil {
 			t.Errorf("%s: signed", name)

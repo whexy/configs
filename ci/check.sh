@@ -160,6 +160,29 @@ $caches"
   fi
 }
 
+# Evaluate the Darwin systems and upload their .drv files, so a Mac builds its
+# system without evaluating it (packages/dotfiles-upgraded/README.md). The
+# announce step reads the lines "name drv" from ci-derivations. A Mac evaluates
+# for itself what is not listed there, so a failed upload fails nothing.
+share_derivations() {
+  local evaluate_writes=1 line label drv list=() lines=()
+  evaluate "$@" || return
+  while read -r _ label drv; do
+    # label is ROOT."NAME".SUFFIX
+    line=${label#*\"}
+    lines+=("${line%%\"*} $drv")
+    list+=("$drv")
+  done < <(grep -h '^OK ' "$eval_log/$1".*.ok | sort -u)
+  if timeout 300 nix copy --quiet --derivation --to "$store" "${list[@]}"; then
+    printf '%s\n' "${lines[@]}" >"$(git rev-parse --git-dir)/ci-derivations"
+  else
+    echo "Could not upload the Darwin systems' derivations; the Macs will evaluate them"
+  fi
+}
+if [ "${CI_PIPELINE_EVENT:-}" = push ]; then
+  darwin_job=share_derivations
+fi
+
 archive=
 if has checks; then
   # nix-ci uploads only what it builds, so every Pod would otherwise fetch
@@ -174,7 +197,12 @@ if has checks; then
   add_job checks 2816 build_checks
 fi
 if [ "$docs_only" = true ]; then
-  echo "Only docs, markdown and skills changed: configurations are not evaluated"
+  # They cannot break a configuration, but a skill is part of the systems, so
+  # the Macs still get theirs evaluated.
+  echo "Only docs, markdown and skills changed: only Darwin systems are evaluated"
+  if has darwin; then
+    add_config_jobs darwin
+  fi
 else
   add_config_jobs "${parts[@]}"
 fi

@@ -17,10 +17,11 @@ Polling GitHub from every host spends GitHub's 60 unauthenticated requests an
 hour per IP, which hosts behind one NAT share. So CI tells the hosts instead:
 
 1. The `announce` step of the push pipeline on master runs after every other
-   step has passed. It signs `{repo, ref, sha, narHash, seq}` with an
+   step has passed. It signs `{repo, ref, sha, narHash, seq, derivations}` with an
    ML-DSA-87 key (the Woodpecker secret `rollout_mldsa_key`), `seq` being
    the pipeline number and `narHash`
-   the NAR hash of the commit's source tree, and publishes it with
+   the NAR hash of the commit's source tree (`derivations` is
+   [below](#evaluated-by-ci)), and publishes it with
    `dotfiles-upgraded announce` to the ntfy topic in `flake.lib.rollout`. The
    relay runs in the cluster (clusters-work, `docs/ntfy.md`); only the CI
    token, the Woodpecker secret `ntfy_rollout_token` (also sealed in
@@ -62,6 +63,28 @@ nothing for 5 minutes (a relay restart stays under that), the daemon is woken
 and polls every `--poll-interval` until an announcement or a keepalive arrives
 again. Hosts off the tailnet turn
 announcements off and poll as before.
+
+### Evaluated by CI
+
+Evaluating its system is most of what a Mac does for an ordinary commit. CI
+evaluates every Mac anyway, so it uploads the resulting `.drv` files to the CI
+cache (`ci/check.sh`), and `derivations` maps each Mac's `--configuration` to
+the `.drv` of its system. The Mac fetches the few `.drv` files it lacks, builds
+the system from them and activates it (`dotfiles-switch-derivation`,
+`modules/hosts/auto-upgrade/darwin.nix`), and does nothing when that system is
+already active.
+
+A `.drv` path is derived from the file's content and from the paths it refers
+to, so the signature on it covers the whole system. The cache is no more
+trusted for it than GitHub is for the source tree.
+
+The Mac runs the full rebuild instead when the announcement names no `.drv`
+for it (the upload failed, or a rerun found the tree already checked), when
+the commit comes through the GitHub path, or when the `.drv` files cannot be
+fetched within 20 seconds or built. That limit is reached off the tailnet,
+after more than the cache's 48 hours away, and by a nixpkgs update, which
+changes nearly every `.drv`. A system that fails to activate is a failed
+switch, not a reason for a full rebuild.
 
 ## Cycle
 
@@ -278,7 +301,7 @@ the host builds exactly what CI approved. The rebuild command per mode:
 
 ```sh
 nixos-rebuild switch --refresh --flake <flake>/<sha>#<configuration>
-/usr/bin/caffeinate -i darwin-rebuild switch --refresh --flake <flake>/<sha>#<configuration>
+/usr/bin/caffeinate -i [dotfiles-switch-derivation <drv>] darwin-rebuild switch --refresh --flake <flake>/<sha>#<configuration>
 nh home switch <flake>/<sha> --refresh --no-nom -c <configuration> -b backup
 ```
 
@@ -300,7 +323,8 @@ low CPU and I/O weight. `darwin-rebuild` and an unprivileged user go through
 builds itself; only evaluation stays with the daemon.
 
 `dotfiles-upgraded announce --url <topic URL> --sha <sha> --nar-hash <hash>
---seq <n> --mldsa-public-keys <keys>` is the CI side. It signs with the
+--seq <n> --mldsa-public-keys <keys> [--derivations-file <file>]` is the CI
+side. It signs with the
 ML-DSA-87 seed (base64, 32 bytes) in `ROLLOUT_MLDSA_KEY` and reads the relay's
 token from `NTFY_ROLLOUT_TOKEN`. It refuses to publish when the seed's key is
 not among the ones the hosts verify with, since they would reject what it

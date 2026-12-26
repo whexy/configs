@@ -198,6 +198,7 @@ func runAnnounce() error {
 	narHash := fs.String("nar-hash", "", "NAR hash of the commit's source tree, which hosts pin their fetch to (required)")
 	seq := fs.Int64("seq", 0, "CI pipeline number, which orders announcements (required)")
 	keys := fs.String("mldsa-public-keys", "", "comma-separated base64 ML-DSA-87 keys hosts verify with; ROLLOUT_MLDSA_KEY must match one (required)")
+	derivationsFile := fs.String("derivations-file", "", "file with a line per flake output: its name and the .drv CI uploaded for it; may be missing")
 	fs.Parse(os.Args[2:])
 	if *url == "" || *sha == "" || *narHash == "" || *seq <= 0 || *keys == "" {
 		return fmt.Errorf("announce needs --url, --sha, --nar-hash, --mldsa-public-keys and a positive --seq")
@@ -219,12 +220,18 @@ func runAnnounce() error {
 		return fmt.Errorf("NTFY_ROLLOUT_TOKEN is empty")
 	}
 
+	derivations, err := readDerivations(*derivationsFile)
+	if err != nil {
+		return err
+	}
+
 	message, err := announce.Sign(key, announce.Announcement{
-		Repo:    defaultRepo,
-		Ref:     defaultRef,
-		Sha:     *sha,
-		NarHash: *narHash,
-		Seq:     *seq,
+		Repo:        defaultRepo,
+		Ref:         defaultRef,
+		Sha:         *sha,
+		NarHash:     *narHash,
+		Seq:         *seq,
+		Derivations: derivations,
 	})
 	if err != nil {
 		return err
@@ -243,6 +250,30 @@ func runAnnounce() error {
 		fmt.Fprintf(os.Stderr, "publish attempt %d failed: %v\n", attempt, err)
 		time.Sleep(time.Duration(attempt) * 10 * time.Second)
 	}
+}
+
+// readDerivations reads the lines "name /nix/store/….drv" of path. A run that
+// evaluated nothing leaves no file, and its hosts evaluate for themselves.
+func readDerivations(path string) (map[string]string, error) {
+	if path == "" {
+		return nil, nil
+	}
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	derivations := map[string]string{}
+	for line := range strings.Lines(string(raw)) {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			return nil, fmt.Errorf("%s: want a name and a derivation, got %q", path, line)
+		}
+		derivations[fields[0]] = fields[1]
+	}
+	return derivations, nil
 }
 
 // runKeygen makes an ML-DSA-87 signing key. The seed goes to stdout, which must

@@ -163,8 +163,8 @@ steps:
             exit 0
             ;;
         esac
-        # ci/check.sh recorded these, so this Pod evaluates nothing; the
-        # program's check put it in the CI cache.
+        # ci/check.sh recorded these and the derivations it uploaded, so this
+        # Pod evaluates nothing; the program's check put it in the CI cache.
         read -r topic mldsa_keys upgraded <"$(git rev-parse --git-dir)/ci-rollout"
         # Hosts pin their fetch of the commit to this hash, taken from the
         # commit's own git objects rather than from GitHub.
@@ -176,7 +176,8 @@ steps:
         done
         nix shell "$upgraded" -c dotfiles-upgraded announce \
           --url "http://ntfy.ntfy.svc.cluster.local/$topic" --mldsa-public-keys "$mldsa_keys" \
-          --sha "$CI_COMMIT_SHA" --nar-hash "$nar_hash" --seq "$CI_PIPELINE_NUMBER"
+          --sha "$CI_COMMIT_SHA" --nar-hash "$nar_hash" --seq "$CI_PIPELINE_NUMBER" \
+          --derivations-file "$(git rev-parse --git-dir)/ci-derivations"
   # Report a failure on master to "Repair a failed dotfiles pipeline", a
   # webhook task on mudd's T3 Code server. It starts an agent in the Dotfiles
   # project that reruns a transient failure, or pushes a fix to master and

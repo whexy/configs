@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"dotfiles-upgraded/internal/announce"
+	"dotfiles-upgraded/internal/commit"
 	"dotfiles-upgraded/internal/github"
 	"dotfiles-upgraded/internal/state"
 )
@@ -24,10 +25,9 @@ type Clock interface {
 	Sleep(ctx context.Context, d time.Duration) bool
 }
 
-// Switcher applies a commit to this host, from the source tree narHash names
-// when it is not empty.
+// Switcher applies a commit to this host.
 type Switcher interface {
-	Switch(ctx context.Context, sha, narHash string) error
+	Switch(ctx context.Context, target commit.Target) error
 }
 
 // Notifier delivers CI's signed announcements of commits that passed.
@@ -277,7 +277,7 @@ func (e *Engine) cycle(ctx context.Context) time.Duration {
 		}
 	}
 
-	e.attemptSwitch(ctx, sha, "")
+	e.attemptSwitch(ctx, commit.Target{Sha: sha})
 	return e.nextInterval()
 }
 
@@ -345,7 +345,7 @@ func (e *Engine) applyAnnouncement(ctx context.Context, a announce.Announcement)
 		e.setPhase(e.st.IgnoreReasons[a.Sha])
 		return e.nextInterval()
 	}
-	e.attemptSwitch(ctx, a.Sha, a.NarHash)
+	e.attemptSwitch(ctx, commit.Target{Sha: a.Sha, NarHash: a.NarHash, Derivations: a.Derivations})
 	return e.nextInterval()
 }
 
@@ -353,13 +353,14 @@ func (e *Engine) applyAnnouncement(ctx context.Context, a announce.Announcement)
 // the SHA. A transient fault and a genuinely broken commit are indistinguishable
 // by exit code, so retrying first lets transients heal while the ignore keeps a
 // bad commit from blocking the next one.
-func (e *Engine) attemptSwitch(ctx context.Context, sha, narHash string) {
+func (e *Engine) attemptSwitch(ctx context.Context, target commit.Target) {
+	sha := target.Sha
 	attempts := e.Config.MaxAttempts
 	var err error
 	for attempt := 1; attempt <= attempts; attempt++ {
 		e.setPhase(state.PhaseSwitching)
 		e.writeStatusAt(e.Clock.Now(), nil)
-		err = e.Switcher.Switch(ctx, sha, narHash)
+		err = e.Switcher.Switch(ctx, target)
 		if err == nil {
 			now := e.Clock.Now()
 			e.st.LastSuccessSha = sha

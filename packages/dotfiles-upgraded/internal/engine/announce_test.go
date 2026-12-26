@@ -55,7 +55,8 @@ const (
 func TestAnnouncementSwitchesWithoutGitHub(t *testing.T) {
 	e, sw, store, notifier, calls := announcedEngine(t, shaA, state.State{LastSuccessSha: shaA, LastSeenSha: shaA, ETag: `"a"`})
 	const narHash = "sha256-Z/4DBd2hWZu4djjcUPH58qeMXGErCKcKJhR5DFQR040="
-	notifier.pending = []announce.Announcement{{Repo: "whexy/dotfiles", Ref: "master", Sha: shaB, NarHash: narHash, Seq: 12}}
+	notifier.pending = []announce.Announcement{{Repo: "whexy/dotfiles", Ref: "master", Sha: shaB, NarHash: narHash, Seq: 12,
+		Derivations: map[string]string{"mac": "/nix/store/x.drv"}}}
 
 	wait := e.RunOnce(context.Background())
 
@@ -64,6 +65,9 @@ func TestAnnouncementSwitchesWithoutGitHub(t *testing.T) {
 	}
 	if len(sw.shas) != 1 || sw.shas[0] != shaB || sw.narHashes[0] != narHash {
 		t.Fatalf("switches = %v %v, want [%s] from [%s]", sw.shas, sw.narHashes, shaB, narHash)
+	}
+	if sw.derivations[0]["mac"] != "/nix/store/x.drv" {
+		t.Fatalf("derivations = %v, want the announced one", sw.derivations[0])
 	}
 	if store.st.LastSuccessSha != shaB || store.st.AnnouncedSeq != 12 || store.st.ETag != "" {
 		t.Fatalf("state = %+v", store.st)

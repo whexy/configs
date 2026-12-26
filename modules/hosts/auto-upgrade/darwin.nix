@@ -19,12 +19,48 @@ let
     modeFlags = [ "--exit-after-switch" ];
     ageSecrets = config.age.secrets;
   };
+  # dotfiles-switch-derivation DRV COMMAND...: switch to the system CI
+  # evaluated as DRV, or run COMMAND, a full rebuild, when DRV cannot be
+  # fetched or built. The announcement signs DRV's path, which Nix derives from
+  # its content, so the cache cannot serve another system under it.
+  switchDerivation = pkgs.writeShellApplication {
+    name = "dotfiles-switch-derivation";
+    runtimeInputs = [
+      pkgs.coreutils
+      config.nix.package
+    ];
+    text = ''
+      drv=$1
+      shift
+      profile=/nix/var/nix/profiles/system
+
+      # Asks only the cache CI uploads to; every other cache would answer
+      # "missing" for each file first. An ordinary commit takes seconds. One
+      # that changes most derivations, such as a nixpkgs update, takes longer
+      # to fetch than to evaluate, so it is left to the full rebuild.
+      if ! timeout 20 nix build --no-link \
+        --option substituters ${lib.escapeShellArg (lib.head (import ../../../lib/ci-cache-settings.nix).extra-substituters)} "$drv" ||
+        ! system=$(nix build --no-link --print-out-paths "$drv^out"); then
+        echo "cannot use $drv from CI; evaluating the configuration here" >&2
+        exec "$@"
+      fi
+
+      if [ "$system" = "$(readlink -f /run/current-system)" ] &&
+        [ "$system" = "$(readlink -f "$profile")" ]; then
+        echo "$system is already active"
+        exit
+      fi
+      nix-env --profile "$profile" --set "$system"
+      exec "$system/activate"
+    '';
+  };
   service = pkgs.writeShellScriptBin "dotfiles-upgraded-service" ''
     export PATH=${
       lib.makeBinPath [
         pkgs.gitMinimal
         config.nix.package
         config.system.build.darwin-rebuild
+        switchDerivation
       ]
     }:/usr/bin:/bin:/usr/sbin:/sbin
     export HOME=/var/root

@@ -30,6 +30,10 @@ var mldsaOptions = &mldsa.Options{Context: signingContext}
 // narHashPattern is the SRI form Nix prints for a source tree's NAR hash.
 var narHashPattern = regexp.MustCompile(`^sha256-[A-Za-z0-9+/]{43}=$`)
 
+// derivationPattern is a store path of a derivation. Nix derives it from the
+// file's content, so a signed path also covers what a cache serves for it.
+var derivationPattern = regexp.MustCompile(`^/nix/store/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+\.drv$`)
+
 // Announcement says that Sha, the tip of Ref in Repo, passed CI.
 type Announcement struct {
 	Repo string `json:"repo"`
@@ -43,6 +47,10 @@ type Announcement struct {
 	// repository starts. A host takes only an announcement with a higher Seq
 	// than the last it took, so replaying an older one cannot roll it back.
 	Seq int64 `json:"seq"`
+	// Derivations maps a flake output name to the .drv CI evaluated for it and
+	// uploaded to the cache, which spares that host the evaluation. An output
+	// it does not name is evaluated by its host.
+	Derivations map[string]string `json:"derivations,omitempty"`
 }
 
 type envelope struct {
@@ -164,6 +172,11 @@ func (a Announcement) validate() error {
 		return fmt.Errorf("announcement narHash is not a sha256 SRI hash: %.64q", a.NarHash)
 	case a.Seq <= 0:
 		return fmt.Errorf("announcement seq %d is not positive", a.Seq)
+	}
+	for name, drv := range a.Derivations {
+		if !derivationPattern.MatchString(drv) {
+			return fmt.Errorf("announcement derivation of %.64q is not a .drv store path: %.128q", name, drv)
+		}
 	}
 	return nil
 }

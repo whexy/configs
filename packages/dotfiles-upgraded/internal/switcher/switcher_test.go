@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"dotfiles-upgraded/internal/commit"
 )
 
 func TestRebuildFixture(t *testing.T) {
@@ -151,7 +153,7 @@ func TestNormalOutputCollection(t *testing.T) {
 	var output bytes.Buffer
 	e, _ := fixtureExec(t, "normal", &output)
 	e.Timeout = 10 * time.Second
-	if err := e.Switch(context.Background(), "sha", ""); err != nil {
+	if err := e.Switch(context.Background(), commit.Target{Sha: "sha"}); err != nil {
 		t.Fatal(err)
 	}
 	logged := map[string]bool{}
@@ -173,7 +175,7 @@ func TestFailureCarriesOutputTail(t *testing.T) {
 	var output bytes.Buffer
 	e, _ := fixtureExec(t, "failing", &output)
 	e.Timeout = 10 * time.Second
-	err := e.Switch(context.Background(), "sha", "")
+	err := e.Switch(context.Background(), commit.Target{Sha: "sha"})
 	var failed *OutputError
 	if !errors.As(err, &failed) {
 		t.Fatalf("err = %v, want OutputError", err)
@@ -199,7 +201,7 @@ func TestTimeoutKillsProcessGroupAndReleasesLock(t *testing.T) {
 			}
 			defer func() { _ = unrelated.Process.Kill(); _ = unrelated.Wait() }()
 			started := time.Now()
-			switchErr := e.Switch(context.Background(), "sha", "")
+			switchErr := e.Switch(context.Background(), commit.Target{Sha: "sha"})
 			pid := fixturePID(t, pidFile)
 			if !errors.Is(switchErr, context.DeadlineExceeded) {
 				t.Fatalf("got %v, want deadline error", switchErr)
@@ -283,7 +285,7 @@ func TestCanceledContextDoesNotStartRebuild(t *testing.T) {
 	e, pidFile := fixtureExec(t, "stubborn", &output)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := e.Switch(ctx, "sha", ""); !errors.Is(err, context.Canceled) {
+	if err := e.Switch(ctx, commit.Target{Sha: "sha"}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v, want cancellation", err)
 	}
 	if _, err := os.Stat(pidFile); !errors.Is(err, os.ErrNotExist) {
@@ -298,7 +300,7 @@ func TestCallerCancellationKillsGroup(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- e.Switch(ctx, "sha", "") }()
+	go func() { done <- e.Switch(ctx, commit.Target{Sha: "sha"}) }()
 	readiness := time.NewTimer(10 * time.Second)
 	defer readiness.Stop()
 	var pid int
@@ -347,7 +349,7 @@ func TestExitObservationLosesChildOwnership(t *testing.T) {
 		return waitForExit(pid)
 	}
 	started := time.Now()
-	switchErr := e.Switch(context.Background(), "sha", "")
+	switchErr := e.Switch(context.Background(), commit.Target{Sha: "sha"})
 	pid := fixturePID(t, pidFile)
 	if !errors.Is(switchErr, syscall.ECHILD) {
 		t.Fatalf("got %v, want lost child ownership", switchErr)
@@ -359,4 +361,18 @@ func TestExitObservationLosesChildOwnership(t *testing.T) {
 		t.Fatal("group was signaled after losing leader ownership")
 	}
 	assertLockFree(t, e.LockPath)
+}
+
+func TestDarwinCommandUsesOnlyItsOwnDerivation(t *testing.T) {
+	const drv = "/nix/store/x-darwin-system.drv"
+	target := commit.Target{Sha: "sha", Derivations: map[string]string{"mine": drv}}
+	fallback := "darwin-rebuild switch --refresh --flake github:o/r/sha#"
+	for configuration, want := range map[string]string{
+		"mine":  "/usr/bin/caffeinate -i dotfiles-switch-derivation " + drv + " " + fallback + "mine",
+		"other": "/usr/bin/caffeinate -i " + fallback + "other",
+	} {
+		if got := strings.Join(Command(ModeDarwin, "github:o/r", configuration, target), " "); got != want {
+			t.Errorf("%s: %s, want %s", configuration, got, want)
+		}
+	}
 }
