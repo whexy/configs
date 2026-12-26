@@ -22,7 +22,8 @@ What differs here from that guide:
   `agent-browser install`, `upgrade` or `npx agent-browser`.
 - **Screenshots:** take them whenever you judge how a page looks, and Read the
   PNG. Set the size first: `agent-browser set viewport 1440 860 2` (the last
-  number is the pixel density).
+  number is the pixel density). The first `screenshot --full` after a launch can
+  come out as repeated tiles: take it again.
 - **Logins:** it holds none. Do not import them from another browser.
 
 Check a page:

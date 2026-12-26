@@ -8,6 +8,9 @@
   ...
 }:
 let
+  # On Linux the package wraps the program to force its own Chromium.
+  program = if pkgs.stdenv.hostPlatform.isLinux then ".agent-browser-wrapped" else "agent-browser";
+
   # agent-browser names its default session "default" for every caller, and
   # callers of one session navigate each other's page. One Codex process serves
   # many threads, so its thread comes before anything inherited from a parent.
@@ -21,7 +24,7 @@ let
       export AGENT_BROWSER_IDLE_TIMEOUT_MS="''${AGENT_BROWSER_IDLE_TIMEOUT_MS:-1200000}"
       # Nix pins the browser, so its release check has nothing to tell an agent.
       export AGENT_BROWSER_NO_VERSION_CHECK=1
-      exec -a agent-browser ${pkgs.llm-agents.agent-browser}/bin/.agent-browser-wrapped "$@"
+      exec -a agent-browser ${pkgs.llm-agents.agent-browser}/bin/${program} "$@"
     '';
     runtimeEnv.AGENT_BROWSER_EXECUTABLE_PATH = lib.getExe pkgs.google-chrome;
   };
