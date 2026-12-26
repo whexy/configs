@@ -237,11 +237,18 @@ in
       in
       {
         # Rex reads init.lua only at start and on `rex config reload`, which
-        # also restarts block plugins whose files changed.
+        # also restarts block plugins whose files changed. The build checks
+        # init.lua with the installed Rex, but a server that has run since an
+        # older one can reject it, so a failure names both versions.
         home.activation.rexConfigReload = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-          if ${lib.getExe cli} --autostart=false server status >/dev/null 2>&1; then
-            run ${lib.getExe cli} --autostart=false config reload >/dev/null \
-              || warnEcho "Rex did not reload init.lua; run rex config reload"
+          if rexStatus=$(${lib.getExe cli} --autostart=false server status 2>/dev/null); then
+            if ! rexReload=$(run ${lib.getExe cli} --autostart=false config reload 2>&1); then
+              warnEcho "The running Rex server did not load init.lua:"
+              warnEcho "$rexReload"
+              warnEcho "Server $(grep '^version:' <<<"$rexStatus" || true)"
+              warnEcho "Installed: $(${lib.getExe cli} version 2>/dev/null | head -n 1 || true)"
+              warnEcho "If the server is older, it needs a restart, which ends its sessions."
+            fi
           fi
         '';
         xdg.configFile = {

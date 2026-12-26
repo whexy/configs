@@ -11,7 +11,9 @@ Those homes also get `~/.config/rex/init.lua`, which declares the
 `shift+cmd+a` to it. The Mac app takes keys and actions from its own server's
 file, but each session's server creates the block, so every server declares
 the plugin. Activation runs `rex config reload` so a running server picks up
-the change.
+the change. A server older than the installed Rex can reject the file, and
+then runs without it until it restarts; the switch prints the error and both
+versions.
 
 ## Rex remote access
 
