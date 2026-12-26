@@ -17,21 +17,37 @@ bot_identity
 # Nix through access-tokens, the updater through GITHUB_TOKEN. The token
 # expires within the hour, so the check and push go without it.
 nix_config=${NIX_CONFIG:-}
-GITHUB_TOKEN="$(nix run --accept-flake-config .#github-app-token)"
+GITHUB_TOKEN="$(app_token)"
 export GITHUB_TOKEN
 export NIX_CONFIG="$nix_config
 access-tokens = github.com=$GITHUB_TOKEN"
 
+# List the package versions the new lock changes. This evaluates in the warm
+# store, which has the old inputs, and in which ci/check.sh needs the new ones.
+lock_report() {
+  local tool
+  tool=$(fetch_tool flake-lock-diff) || return 1
+  if [ -d "$warm" ]; then
+    NIX_REMOTE=$warm "$tool/bin/flake-lock-diff" --jobs 3 "$old_lock"
+  else
+    "$tool/bin/flake-lock-diff" --jobs 2 "$old_lock"
+  fi
+}
+
 message=(-m "chore: update dependencies")
 old_lock=$(mktemp)
 cp flake.lock "$old_lock"
-nix flake update
+# Locking an input unpacks it, unless Nix's cache holds that revision, so the
+# cache is kept beside the warm store. A damaged one must not stop the lane.
+if [ ! -d "$warm" ] || ! XDG_CACHE_HOME=$warm/update-cache nix flake update; then
+  nix flake update
+fi
 if git diff --quiet -- flake.lock; then
   echo "No changes to flake.lock"
 else
   git add flake.lock
   # The package report is informational; a failure must not block the update.
-  inputs="$(nix run --accept-flake-config .#flake-lock-diff -- --jobs 2 "$old_lock")" ||
+  inputs="$(lock_report)" ||
     inputs="Package report unavailable; see the CI log."
   message+=(-m "$inputs")
 fi

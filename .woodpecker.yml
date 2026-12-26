@@ -78,7 +78,7 @@ steps:
     environment: *github_app
     commands:
       # Every commit adds its .drv files to the store, every update its inputs.
-      - if [ "$(du -sm /ci-store | cut -f1)" -gt 30000 ]; then nix store gc --store /ci-store; fi
+      - if [ "$(du -sm /ci-store | cut -f1)" -gt 30000 ]; then rm -rf /ci-store/update-cache; nix store gc --store /ci-store; fi
       - bash ci/update.sh
   # The pin lane (ci/pin-t3code-fork.sh). whexy/t3code's CI starts it through
   # Woodpecker's API, as a manual run with the variable T3CODE_FORK_REV; no
