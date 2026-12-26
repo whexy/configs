@@ -19,5 +19,6 @@
     ./vscode.nix
     ./languages.nix
     ./rustup.nix
+    ./uv.nix
   ];
 }
