@@ -7,6 +7,7 @@
     caps = [
       "base"
       "dev"
+      "agent"
     ];
   };
 

@@ -1,6 +1,8 @@
 { config, lib, ... }:
 let
   cfg = config.dotfiles.power;
+  inherit (config.dotfiles) platform;
+  isGuest = platform.qemuGuest.enable || platform.incusVm.enable;
 in
 {
   config = lib.mkMerge [
@@ -21,6 +23,17 @@ in
         HandleLidSwitchExternalPower = "ignore";
         HandleLidSwitchDocked = "ignore";
       };
+
+      # T3 Code holds a sleep inhibitor while agents work. Without a seat,
+      # polkit denies it, and the server logs the failure at every retry.
+      security.polkit.extraConfig = ''
+        polkit.addRule(function (action, subject) {
+          if (action.id == "org.freedesktop.login1.inhibit-block-sleep" &&
+              subject.user == "${config.dotfiles.host.username}") {
+            return polkit.Result.YES;
+          }
+        });
+      '';
     })
 
     (lib.mkIf cfg.performance.enable {
@@ -37,6 +50,9 @@ in
       boot.kernel.sysctl = {
         "kernel.panic" = 10;
         "kernel.panic_on_oops" = 1;
+      }
+      # A guest whose hypervisor paused or starved it reports lockups too.
+      // lib.optionalAttrs (!isGuest) {
         "kernel.softlockup_panic" = 1;
         "kernel.hardlockup_panic" = 1;
       };

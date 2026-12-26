@@ -56,11 +56,29 @@ that takes gigabytes of memory or many cores:
 - Set limits explicitly, since tools default to every core they see, even
   inside a container: `--memory`, `--cpus` and `--pids-limit` for containers,
   and job counts such as `GOMAXPROCS`, `CARGO_BUILD_JOBS` or `make -j`.
-- Run test VMs and other process trees that may outlive their parent in a
-  scope: `systemd-run --user --scope -p MemoryMax=<n>G -- <command>`. Stop
-  that scope when the work ends or fails.
 - Remove the images, volumes and scratch directories you created once nothing
   needs them.
+
+**Work that must outlive your shell**
+
+T3 Code restarts several times a day without notice. That ends everything
+your shell started, including `&`, `nohup` and your harness's background jobs.
+On Linux, start long builds, test VMs and dev servers as their own unit:
+
+```sh
+systemd-run --user --collect --unit=<name> -d -E PATH \
+  -p MemoryMax=<n>G -p MemorySwapMax=1G -- <command>
+```
+
+Always set the memory limits: these units are outside the ones T3 Code puts on
+agents. Read the output with `journalctl --user -u <name>`, wait for failure as
+well as success, and run `systemctl --user stop <name>` when the work is over.
+
+**Shared services**
+
+Rebooting the machine, restarting `t3code.service` or `user@.service`, and
+switching the system or home configuration end every agent's work here. Ask me
+first, and run an agreed switch in its own unit.
 
 ### Skills
 

@@ -27,6 +27,7 @@ let
     inherit (config.home) profileDirectory homeDirectory;
     stateHome = config.xdg.stateHome;
     inherit (config.dotfiles.agents.launcher) gitConfig;
+    protected = args.osConfig.dotfiles.memory.protectServices.enable or false;
     pushTokenPath = config.age.secrets.t3-push-host-token.path;
   };
 

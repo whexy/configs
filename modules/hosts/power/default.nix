@@ -15,7 +15,7 @@
       the hardware watchdog (NixOS only): systemd pets it, so the machine
       resets itself if the kernel or PID 1 freezes, and a reboot that hangs
       on the way down is forced after 10 minutes. The kernel also reboots
-      on a panic, oops or lockup. For unattended machines with a watchdog
-      device'';
+      on a panic or oops, and on bare metal on a lockup. For unattended
+      machines with a watchdog device'';
   };
 }

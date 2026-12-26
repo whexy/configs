@@ -21,6 +21,9 @@
   # Where the wrapper's resolve keeps status.json, given to the updater too.
   stateHome,
   gitConfig,
+  # Whether the system lets this service go below the user manager's usual OOM
+  # score (dotfiles.memory.protectServices).
+  protected,
   # The t3-push host token's decrypted path, which holds a variable the shell
   # expands at start.
   pushTokenPath,
@@ -107,6 +110,19 @@ userService.units (
     ${(import ./units.nix).server} = {
       description = "T3 Code server";
       argv = [ "${serve}" ];
+      # What `t3 service install` writes. The memory settings need the system
+      # half in modules/hosts/memory.
+      serviceConfig = {
+        KillMode = "mixed";
+        # The server's helpers share its cgroup; the default stops the server
+        # when one of them is OOM-killed.
+        OOMPolicy = "continue";
+        Restart = "always";
+        CPUWeight = 1000;
+        IOWeight = 1000;
+        MemoryLow = "1536M";
+        OOMScoreAdjust = if protected then -900 else 100;
+      };
     };
     t3code-policy-update = {
       description = "Restart the T3 Code server when its policy changes";

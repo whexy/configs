@@ -24,8 +24,16 @@ that it is "open in Firefox". A preview reaches him only as a link he opens.
 ## 1. Serve over Tailscale HTTPS
 
 1. Start the server on `127.0.0.1` at a free high port (check with
-   `ss -ltnp`). Never open a browser: pass `--no-open` or equivalent. Run it in
-   the background and keep its PID.
+   `ss -ltnp`). Never open a browser: pass `--no-open` or equivalent. On Linux,
+   run it as its own unit, so it survives a T3 Code restart:
+
+   ```sh
+   systemd-run --user --collect --unit=preview-<port> -d -E PATH \
+     -p MemoryMax=4G -p RuntimeMaxSec=3d -- <server command>
+   ```
+
+   On a Mac, run it in the background and keep its PID.
+
 2. Put Tailscale Serve in front of it. The primary user may run this without
    root:
 
@@ -149,5 +157,6 @@ done.
 ## 5. Clean up
 
 When he is done or the task ends, unless he asked to keep it: stop every
-server and browser you started with `kill <PID>`, remove any serve route you
+server and browser you started (`systemctl --user stop preview-<port>`, or
+`kill <PID>`), remove any serve route you
 added, and delete scratch screenshots that aren't deliverables.

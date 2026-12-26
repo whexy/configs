@@ -24,6 +24,8 @@ let
       # { seconds; description; } runs the command periodically to
       # completion instead of keeping it alive.
       interval = null;
+      # More [Service] settings for a unit that keeps running; Linux only.
+      serviceConfig = { };
     }
     // spec;
 
@@ -55,6 +57,7 @@ let
             Restart = "on-failure";
             RestartSec = 10;
           }
+          // s.serviceConfig
       );
     }
     // lib.optionalAttrs (!periodic) { Install.WantedBy = [ "default.target" ]; };

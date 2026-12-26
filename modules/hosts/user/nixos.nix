@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   flake,
   ...
@@ -26,5 +27,19 @@ in
       ];
       openssh.authorizedKeys.keys = flake.lib.sshKeys.authorized;
     };
+
+    # systemd's soft limit of 1024 suits programs that call select(); dev
+    # servers and file watchers run out of it.
+    systemd.user.settings.Manager = lib.mkIf cfg.raiseOpenFiles.enable {
+      DefaultLimitNOFILE = "65536:524288";
+    };
+    security.pam.loginLimits = lib.mkIf cfg.raiseOpenFiles.enable [
+      {
+        domain = username;
+        type = "soft";
+        item = "nofile";
+        value = "65536";
+      }
+    ];
   };
 }

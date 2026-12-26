@@ -6,6 +6,7 @@
     caps = [
       "base"
       "dev"
+      "agent"
     ];
   };
 
@@ -20,10 +21,6 @@
   dotfiles = {
     autoUpgrade.enable = true;
     virtualization.docker.pruneImagesAfter = "336h";
-    memory = {
-      earlyoom.enable = true;
-      zramSwap.enable = true;
-    };
     platform.qemuGuest.enable = true;
     # Leaves about 17 of mudd's 48 GiB to the agents, Nix and the system.
     virtualization.docker.memoryCap = "65%";
