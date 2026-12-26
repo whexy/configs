@@ -30,7 +30,9 @@ agent holds Firefox, wait a few minutes and try again.
   seen.
 - To find one thing in a long page, use `filter` with a word from its label,
   such as `filter: "done"` for the button that closes a calendar. An open
-  calendar can add 1,000 lines.
+  calendar can add 1,000 lines. It reads one line at a time, and a site that
+  highlights what you typed splits "Seattle" into "Sea" and "ttle": filter on
+  another word of the label, such as the airport code.
 - Snapshot again after each step that changes the page, and use only uids from
   the newest one. "Stale" means the page redrew that part: snapshot, then click.
 - A calendar, menu or suggestion list can be inside its form or at the end of
@@ -43,9 +45,10 @@ agent holds Firefox, wait a few minutes and try again.
 ## Wait
 
 - Use `wait_for`, never `sleep`, and wait for something only the finished page
-  has, such as "Nonstop" in flight results. Text that the form already shows
-  matches at once.
-- Do not wait for "Loading" to go: some pages keep that word after they finish.
+  has. A word that is also in the form or the filters matches at once.
+- Then read the page. If it still says "Loading results...", wait with `gone`
+  for that exact text, once: some pages keep it after they finish, so when the
+  results are there, go on.
 - Allow 20 seconds. If the wait fails, read the page before you wait again: it
   may show an error, or the result in other words.
 - If a snapshot is almost empty, the page is still drawing. Take it again.
@@ -56,10 +59,12 @@ agent holds Firefox, wait a few minutes and try again.
   `meta+a`, then `type_text`.
 - **Suggestions:** type, `wait_for` the option, click the option. Text that was
   only typed often does not count.
-- **Dates:** click the field, `type_text` the full date, such as
-  "Tue, Mar 9, 2027", with `submitKey: "Tab"`, then check what the field holds.
-  If it was refused, use the calendar: go to the month, let its prices load,
-  snapshot, click the day, and snapshot again before the second day.
+- **Dates:** click the field, `type_text` the date with `submitKey: "Tab"`,
+  then check what the field holds. Google takes "Tue, Mar 9, 2027"; United
+  clears it without an error. If it was refused, use the calendar: go to the
+  month, let its prices load, snapshot, click the day. The calendar redraws
+  after the first day, sometimes twice: snapshot before the second one, and
+  again if its uid is stale.
 - **Before you submit:** take one snapshot and compare every field with what
   they asked for. Sites fill in their own defaults, or the last search.
 
