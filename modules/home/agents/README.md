@@ -32,7 +32,7 @@ public origin behind Cloudflare Access otherwise. Two agents differ:
 - `agy` sends no Access headers, so it is installed only where the tailnet
   origin or the relay is reachable.
 
-The programs agents drive (REA, video, iPhone Use, transcribe, …) live in
+The programs agents drive (REA, video, transcribe, …) live in
 [`agentic-tooling`](../agentic-tooling). Each adds its own skills and MCP
 servers to the options above; nothing here names one.
 
@@ -84,8 +84,7 @@ To add, change, hide or remove a skill, follow the repo's
 | `video-edit`                                     | local, video editing                          | ours; it drives Resolve and the video-edit CLI              |
 | `broll`                                          | local, video making                           | ours; it drives several tools                               |
 | `draw`                                           | local, tldraw feature                         | ours; only where the whiteboard is reachable                |
-| `reverse-engineer-anything`, `iphone-use`        | llm-agents' `rea`, `iphone-use`               | as shipped                                                  |
-| `iphone-use-setup`                               | `iphone-use`                                  | replaced by `agentic-tooling/iphone/iphone-use-setup`       |
+| `reverse-engineer-anything`                      | llm-agents' `rea`                             | as shipped                                                  |
 | `cf-cli`                                         | `cf`                                          | patched by `tooling/cloudflare/cf-cli-skill.patch`          |
 | `celld`                                          | `wxstack`                                     | patched by `tooling/celld/celld-skill.patch`                |
 | `modern-web-guidance`                            | `modern-web-guidance`                         | patched to run the offline CLI; `chrome-extensions` ignored |

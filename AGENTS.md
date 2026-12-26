@@ -81,27 +81,26 @@ is short. Leave out what the code already says.
 
 Read the matching page before working on:
 
-| Component                                              | Doc                                             |
-| ------------------------------------------------------ | ----------------------------------------------- |
-| Agent harnesses, gateway routes, shared MCP and skills | `modules/home/agents/README.md`                 |
-| Adding, changing or hiding a skill                     | the `add-agent-skill` skill                     |
-| Video editing and making, GPU labels, SimpleStudio     | `modules/home/agentic-tooling/video/README.md`  |
-| iPhone Use, `iphone-wda`, phones                       | `modules/home/agentic-tooling/iphone/README.md` |
-| T3 Code server: routes, pin, policy, push, desktop app | `modules/home/t3code/README.md`                 |
-| Rex routes and servers                                 | `modules/home/terminal/README.md`               |
-| Public tunnels and `host-tunnels`                      | `modules/home/tunnels/README.md`                |
-| Tailnet relay                                          | `modules/home/tailnet-relay/README.md`          |
-| agenix secrets, machine keys, rekeying                 | `secrets/README.md`                             |
-| `cf` and the Cloudflare tokens                         | `modules/home/tooling/cloudflare/README.md`     |
-| Package updaters and the nightly update                | `packages/update/README.md`                     |
-| `check-machine` and the line at session start          | `packages/check-machine/README.md`              |
-| Auto-upgrade, CI's `announce` step, rollout keys       | `packages/dotfiles-upgraded/README.md`          |
-| CI lanes and failure repair                            | comments in `.woodpecker.yml` and `ci/`         |
-| The tab host (unkernel)                                | `hosts/tab/README.md`                           |
-| Dictation                                              | `packages/wetype-dictate/README.md`             |
-| Neovim                                                 | `modules/home/editor/nvim/README.md`            |
-| A new Mac host                                         | the `onboard-new-mac` skill                     |
-| A new, lost or retired NixOS agent machine             | the `onboard-nixos-agent` skill                 |
+| Component                                              | Doc                                            |
+| ------------------------------------------------------ | ---------------------------------------------- |
+| Agent harnesses, gateway routes, shared MCP and skills | `modules/home/agents/README.md`                |
+| Adding, changing or hiding a skill                     | the `add-agent-skill` skill                    |
+| Video editing and making, GPU labels, SimpleStudio     | `modules/home/agentic-tooling/video/README.md` |
+| T3 Code server: routes, pin, policy, push, desktop app | `modules/home/t3code/README.md`                |
+| Rex routes and servers                                 | `modules/home/terminal/README.md`              |
+| Public tunnels and `host-tunnels`                      | `modules/home/tunnels/README.md`               |
+| Tailnet relay                                          | `modules/home/tailnet-relay/README.md`         |
+| agenix secrets, machine keys, rekeying                 | `secrets/README.md`                            |
+| `cf` and the Cloudflare tokens                         | `modules/home/tooling/cloudflare/README.md`    |
+| Package updaters and the nightly update                | `packages/update/README.md`                    |
+| `check-machine` and the line at session start          | `packages/check-machine/README.md`             |
+| Auto-upgrade, CI's `announce` step, rollout keys       | `packages/dotfiles-upgraded/README.md`         |
+| CI lanes and failure repair                            | comments in `.woodpecker.yml` and `ci/`        |
+| The tab host (unkernel)                                | `hosts/tab/README.md`                          |
+| Dictation                                              | `packages/wetype-dictate/README.md`            |
+| Neovim                                                 | `modules/home/editor/nvim/README.md`           |
+| A new Mac host                                         | the `onboard-new-mac` skill                    |
+| A new, lost or retired NixOS agent machine             | the `onboard-nixos-agent` skill                |
 
 ## Rules by area
 

@@ -20,8 +20,7 @@ For those, use a simulator. A test that simulates touch handling is not
 proof: a Jest test of responder negotiation once passed for a swipe fix that
 did nothing on the phone. A gesture that drags a finger cannot be checked on
 a simulator either ([below](#what-a-simulator-cannot-show)). Ask Wenxuan to
-try it on the phone. Drive a real iPhone (`iphone-use`) only when Wenxuan
-asks.
+try it on the phone.
 
 ## Where it runs
 

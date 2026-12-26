@@ -12,7 +12,6 @@ args@{
     ./video/editing/default.nix
     ./video/making/default.nix
     ./formal-verification/default.nix
-    ./iphone/default.nix
     ./spark/default.nix
     ./transcribe/default.nix
     ./wechat/default.nix
@@ -38,12 +37,6 @@ args@{
       '';
     };
 
-    iphoneUse.enable = lib.mkEnableOption ''
-      iPhone Use for every agent: its tools drive one of the phones in
-      iphone/phones.nix, chosen by the user per session, through the
-      WebDriverAgent each phone runs on its Tailscale address
-    '';
-
     spark.enable = lib.mkEnableOption "the Spark skill, which searches and reads mail through the `spark` CLI that Spark Desktop installs";
 
     formalVerification.enable = lib.mkEnableOption "formal verification with TLA+, and the skills that choose a verifier and keep its checks in step with the code";
@@ -64,8 +57,8 @@ args@{
       # leaves every agent with a permanently failing MCP server. Standalone
       # homes have no osConfig to say whether this machine is on the tailnet,
       # but a home with a tailnet relay reaches it through that.
-      default = args.osConfig.dotfiles.network.tailscale.enable or config.dotfiles.tailnetRelay.enable;
-      defaultText = lib.literalExpression "osConfig.dotfiles.network.tailscale.enable or config.dotfiles.tailnetRelay.enable";
+      default = config.dotfiles.tailnet.enable || config.dotfiles.tailnetRelay.enable;
+      defaultText = lib.literalExpression "config.dotfiles.tailnet.enable || config.dotfiles.tailnetRelay.enable";
       description = "Whether to give agents the tailnet tldraw whiteboard's MCP server and the draw skill.";
     };
   };
