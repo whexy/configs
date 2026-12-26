@@ -25,7 +25,12 @@ def _retire(doc: Table, key: str, old: object) -> None:
         if not current:
             del doc[key]
     elif is_list(old) and is_list(current):
-        doc[key] = [item for item in current if item not in old]
+        kept = [item for item in current if item not in old]
+        # An empty list would keep its table, such as an MCP server's, alive.
+        if kept:
+            doc[key] = kept
+        else:
+            del doc[key]
     elif current == old:
         del doc[key]
 
