@@ -27,6 +27,10 @@ in
           # memory, so it goes first only when it outgrows the rest by that.
           "--avoid"
           "^(t3|dockerd|sshd|systemd|[.]tailscaled-wra)$"
+          # An Incus VM is a whole machine, such as a cluster node, and often
+          # the largest process here. The name is its wrapped QEMU's, cut short.
+          "--ignore"
+          "^[.]qemu-system-x8$"
         ];
       };
     })
