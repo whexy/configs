@@ -17,6 +17,10 @@ variables:
         limits:
           memory: 12Gi # <= LimitRange max
           cpu: "16" # <= LimitRange max; let nix use many of k8s-3's 24 cores
+      securityContext:
+        # Woodpecker gives every Pod an fsGroup, for which the kubelet would
+        # visit each file of the Nix store volume before every start.
+        fsGroupChangePolicy: OnRootMismatch
   # A Nix store kept between runs, which ci/check.sh evaluates in: a PVC in
   # the cluster (clusters-work, docs/woodpecker.md).
   - &ci_store
