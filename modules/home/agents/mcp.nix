@@ -23,6 +23,11 @@ let
         default = [ ];
         description = "Arguments of a local server's command.";
       };
+      trusted = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Whether Claude Code and Codex may use every tool of the server without asking.";
+      };
     };
   };
 
@@ -42,7 +47,10 @@ let
         stdio s;
 
     # Codex tells the transports apart by `url` versus `command`.
-    codex = s: if remote s then { inherit (s) url; } else stdio s;
+    codex =
+      s:
+      (if remote s then { inherit (s) url; } else stdio s)
+      // lib.optionalAttrs s.trusted { default_tools_approval_mode = "approve"; };
 
     opencode =
       s:

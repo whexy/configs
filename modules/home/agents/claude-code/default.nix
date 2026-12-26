@@ -31,7 +31,13 @@
         ];
         # Also maintain these rules for standalone Home Manager installations;
         # system-managed hosts additionally enforce them through managed policy.
-        maintainedSettings = flake.lib.agentPolicy.claude;
+        maintainedSettings = lib.recursiveUpdate flake.lib.agentPolicy.claude {
+          permissions.allow =
+            flake.lib.agentPolicy.claude.permissions.allow
+            ++ map (name: "mcp__${name}") (
+              lib.attrNames (lib.filterAttrs (_: s: s.trusted) config.dotfiles.agents.mcp.servers)
+            );
+        };
         resetEnv = [
           "ANTHROPIC_AUTH_TOKEN"
           "CLAUDE_CODE_OAUTH_TOKEN"

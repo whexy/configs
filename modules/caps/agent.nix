@@ -21,6 +21,7 @@ in
     };
     # A generation that panics at boot would otherwise reboot forever.
     boot.assessment.enable = lib.mkDefault ownsKernel;
+    agentScreens.enable = lib.mkDefault true;
     user.raiseOpenFiles.enable = lib.mkDefault true;
   };
 }

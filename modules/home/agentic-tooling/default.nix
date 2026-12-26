@@ -18,6 +18,7 @@ args@{
     ./wechat/default.nix
     ./web-guidance/default.nix
     ./tldraw/default.nix
+    ./screen/default.nix
   ];
 
   options.dotfiles.agenticTooling = {
@@ -49,6 +50,13 @@ args@{
     transcribe.enable = lib.mkEnableOption "transcribe, which turns recordings into WeType or word-timed whisper-1 transcripts, with its skill";
     wechat.enable = lib.mkEnableOption "wechat, which messages the user on WeChat, with its skill";
     webGuidance.enable = lib.mkEnableOption "Modern Web Guidance, Chrome's web platform best practices that agents search offline, with its skill";
+
+    screen.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = args.osConfig.dotfiles.agentScreens.enable or false;
+      defaultText = lib.literalExpression "osConfig.dotfiles.agentScreens.enable or false";
+      description = "Whether each agent session gets a private screen, with tools to see and use it.";
+    };
 
     tldraw.enable = lib.mkOption {
       type = lib.types.bool;

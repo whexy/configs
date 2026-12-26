@@ -1,0 +1,13 @@
+[tool.ruff]
+extend = "../../lib/python-checks/pyproject.toml"
+
+[tool.basedpyright]
+extends = "../../lib/python-checks/pyproject.toml"
+include = ["src"]
+# Wire payloads are untyped JSON; they are narrowed where read.
+reportAny = false
+reportExplicitAny = false
+reportUnknownArgumentType = false
+reportUnknownMemberType = false
+reportUnknownParameterType = false
+reportUnknownVariableType = false

@@ -107,6 +107,18 @@ in
   "cf-access-dotfiles-id.age".publicKeys = toPq homes;
   "cf-access-dotfiles-secret.age".publicKeys = toPq homes;
   "kube-clusters-work.age".publicKeys = toPq (devUsers // roots);
+  # VNC password of the agents' screens, for the homes with the agent cap.
+  "agent-screen-password.age".publicKeys = toPq {
+    inherit (users)
+      "whexy@deimos"
+      "whexy@mudd"
+      "whexy@neith"
+      "whexy@phobos"
+      "whexy@seeley"
+      "whexy@wsl"
+      "whexy@zoozve"
+      ;
+  };
   "openai-api-key.age".publicKeys = toPq homes;
   "t3-push-host-token.age".publicKeys = toPq homes;
   # Bearer token for wetype-asr (clusters-work), for the transcribe CLI.
