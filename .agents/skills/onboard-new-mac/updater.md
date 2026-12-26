@@ -12,8 +12,8 @@ at a path.
 - Store paths change on every upgrade, so a binary in the store would lose its
   grant at each one.
 - The daemon's launchd plist (`modules/hosts/auto-upgrade/darwin.nix`) names no store
-  path. If activation rewrote it, launchd would unload the daemon in the
-  middle of the switch that daemon runs.
+  path, so routine upgrades leave it alone. When it does change, activation
+  installs it and reloads the daemon once the switch has finished.
 - The signing identity is a local asset, not in the flake and not in CI.
 
 The entrypoint, the daemon binary and the plist are Nix-managed and update
@@ -50,9 +50,8 @@ the Nix-managed parts. A manual step comes back only when:
   not swap the binary under a live job.
 - **Rotating the signing certificate, or after a macOS upgrade.** Check a full
   daemon-driven switch afterwards.
-- **Changing the plist or turning auto-upgrade off.** An unattended switch that
-  rewrites the plist can unload the job running it, so make the change with a
-  switch by hand.
+- **Turning auto-upgrade off.** An unattended switch that removes the plist
+  unloads the job running it, so make the change with a switch by hand.
 
 ```sh
 sudo launchctl bootout system/org.nixos.dotfiles-upgraded

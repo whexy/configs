@@ -10,7 +10,8 @@ the CI-gated updater with `--exit-after-switch`: after recording a successful
 switch, the updater exits so the launcher picks up the new system's binary and
 configuration. Failed and pending candidates retain the ordinary retry and
 polling behavior. Launchd's plist contains no Nix-store paths, preventing normal
-package upgrades from unloading the process performing activation.
+package upgrades from reloading the daemon. A change to the plist itself reloads
+it only after the switch has finished (`modules/hosts/auto-upgrade/darwin.nix`).
 
 Full Disk Access is granted to this app alone, not to Nix-store Bash or Nix
 binaries. The launcher stays alive as the responsible process, so its grant
