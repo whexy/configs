@@ -41,7 +41,10 @@ agent holds Firefox, wait a few minutes and try again.
 - Snapshot again after each step that changes the page, and use only uids from
   the newest one. "Stale" means the page redrew that part: snapshot, then click.
 - A calendar, menu or suggestion list can be inside its form or at the end of
-  the page. If a snapshot of the form lacks it, look in the whole page.
+  the page. If a snapshot of the form lacks it, look in the whole page. When a
+  snapshot is cut, open dialogs come first.
+- Keep a snapshot that is too long with `saveTo: true` and search the file.
+  Other folders are refused. Delete it when you are done.
 - To read results, use `get_page_text`: it is shorter and has the full text,
   which snapshots cut.
 - Screenshots are saved to disk with whatever they show. Take one only when
@@ -55,7 +58,10 @@ agent holds Firefox, wait a few minutes and try again.
   for that exact text, once: some pages keep it after they finish, so when the
   results are there, go on.
 - For suggestions and calendars, wait for `[role="option"]` or take a snapshot.
-  Do not guess their wording: a wrong guess costs the whole timeout.
+  Do not guess their wording: a wrong guess costs the whole timeout. The list
+  often shows recent searches first and then redraws with what you typed.
+- Do not send further calls together with a click that may fail or redraw the
+  page. Each of them can cost a full timeout.
 - Allow 20 seconds. If the wait fails, `get_page_text` before you do anything
   again: it may show an error, a check such as "I am human", or the result in
   other words.
@@ -76,6 +82,11 @@ agent holds Firefox, wait a few minutes and try again.
   month, let its prices load, snapshot, click the day. The calendar redraws
   after the first day, sometimes twice: snapshot before the second one, and
   again if its uid is stale.
+- **Filters:** set one, check that it shows as checked, then set the next. The
+  site may use another word, such as "Home" for an entire home. Results can
+  stay old for a moment after the heading changes: compare the first one.
+- **Clicks:** "covered by" means nothing was clicked. Close the popup or banner
+  it names.
 - **Before you submit:** take one snapshot and compare every field with what
   they asked for. Sites fill in their own defaults, or the last search.
 

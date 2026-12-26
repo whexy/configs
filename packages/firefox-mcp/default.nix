@@ -27,6 +27,7 @@ pkgs.buildNpmPackage (finalAttrs: {
   # takes `list_pages` and so shows the agent the user's other tabs.
   # Sites replace what they just showed, so waits, clicks and snapshots first
   # let the page come to rest, and replies name the page when it has changed.
+  # A click on an item scrolled out of its panel went to what is behind it.
   patches = [ ./snapshot.patch ];
 
   nativeBuildInputs = [ pkgs.makeWrapper ];

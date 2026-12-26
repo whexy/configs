@@ -1,5 +1,5 @@
 diff --git a/src/firefox/dom.ts b/src/firefox/dom.ts
-index 9e9adca..a9c9607 100644
+index 9e9adca..5d8bb09 100644
 --- a/src/firefox/dom.ts
 +++ b/src/firefox/dom.ts
 @@ -189,7 +189,9 @@ const PRESENCE_SCRIPT = `(selector, text) => {
@@ -50,7 +50,55 @@ index 9e9adca..a9c9607 100644
  }`;
  
  export class DomInteractions {
-@@ -306,6 +336,43 @@ export class DomInteractions {
+@@ -265,7 +295,7 @@ export class DomInteractions {
+   private async scrollAndGetInViewCenterPoint(
+     context: BrowsingContext.BrowsingContext,
+     el: Script.SharedReference
+-  ): Promise<{ x: number; y: number }> {
++  ): Promise<{ x: number; y: number; coveredBy?: string }> {
+     return await this.bidi.callFunction(
+       context,
+       `
+@@ -275,11 +305,33 @@ export class DomInteractions {
+           el.scrollIntoView({ behavior: "instant" });
+           rect = el.getBoundingClientRect();
+         }
+-        const left = Math.min(Math.max(rect.left, 0), innerWidth);
+-        const right = Math.min(Math.max(rect.right, 0), innerWidth);
+-        const top = Math.min(Math.max(rect.top, 0), innerHeight);
+-        const bottom = Math.min(Math.max(rect.bottom, 0), innerHeight);
+-        return { x: (left + right) / 2, y: (top + bottom) / 2 };
++        const center = () => {
++          const left = Math.min(Math.max(rect.left, 0), innerWidth);
++          const right = Math.min(Math.max(rect.right, 0), innerWidth);
++          const top = Math.min(Math.max(rect.top, 0), innerHeight);
++          const bottom = Math.min(Math.max(rect.bottom, 0), innerHeight);
++          return { x: (left + right) / 2, y: (top + bottom) / 2 };
++        };
++        const hitAt = ({ x, y }) => el.getRootNode().elementFromPoint(x, y);
++        let point = center();
++        let hit = hitAt(point);
++        if (hit && !el.contains(hit)) {
++          // Inside the window, but scrolled out of its own panel or under a sticky header
++          el.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
++          rect = el.getBoundingClientRect();
++          point = center();
++          hit = hitAt(point);
++        }
++        // Custom checkboxes and fields put a sibling on top of the input
++        const isInput = el.matches('input, select, textarea, [role=checkbox], [role=radio], [role=switch]');
++        const isOwn = !hit || el.contains(hit) || hit.contains(el)
++          || (isInput && el.parentElement !== el.ownerDocument.body && el.parentElement?.contains(hit))
++          || [...(el.labels ?? [])].some((label) => label.contains(hit));
++        if (isOwn) {
++          return point;
++        }
++        const name = (hit.getAttribute('aria-label') || hit.textContent || '').trim().slice(0, 40);
++        return { ...point, coveredBy: hit.localName + (name ? ' "' + name + '"' : '') };
+       }
+       `,
+       [el]
+@@ -306,6 +358,43 @@ export class DomInteractions {
      });
    }
  
@@ -94,7 +142,7 @@ index 9e9adca..a9c9607 100644
    /**
     * Wait until an element or text shows up, or with gone until it disappears. A page that
     * navigates in the meantime is searched again once its new document is there, so a failed
-@@ -318,6 +385,7 @@ export class DomInteractions {
+@@ -318,6 +407,7 @@ export class DomInteractions {
    ): Promise<number> {
      const { selector, text, gone = false, timeout = 5000 } = options;
      const started = Date.now();
@@ -102,7 +150,7 @@ index 9e9adca..a9c9607 100644
      for (;;) {
        let present: boolean | undefined;
        let failure: Error | undefined;
-@@ -336,8 +404,15 @@ export class DomInteractions {
+@@ -336,8 +426,15 @@ export class DomInteractions {
        }
        const waited = Date.now() - started;
        if (present !== undefined && present !== gone) {
@@ -119,7 +167,21 @@ index 9e9adca..a9c9607 100644
        if (waited >= timeout) {
          if (failure) {
            throw failure;
-@@ -631,7 +706,7 @@ export class DomInteractions {
+@@ -366,7 +463,12 @@ export class DomInteractions {
+   ): Promise<void> {
+     const { context: frame, element: el } = await this.resolveUid(context, uid);
+     await this.waitForVisible(frame, el);
+-    const { x, y } = await this.scrollAndGetInViewCenterPoint(frame, el);
++    const { x, y, coveredBy } = await this.scrollAndGetInViewCenterPoint(frame, el);
++    if (coveredBy) {
++      throw new Error(
++        `${uid} is covered by ${coveredBy}, which would get the click instead. Nothing was clicked. Close what covers it, or click that if you meant it.`
++      );
++    }
+     const actions: Input.PointerSourceAction[] = [
+       { type: 'pointerMove', x, y },
+       { type: 'pointerDown', button: 0 },
+@@ -631,7 +733,7 @@ export class DomInteractions {
      );
      if (!focused) {
        throw new Error(
@@ -199,10 +261,90 @@ index bd97b60..58ab48e 100644
     * Navigate back in history
     */
 diff --git a/src/firefox/snapshot/formatter.ts b/src/firefox/snapshot/formatter.ts
-index d48f33a..eefb37f 100644
+index d48f33a..b1233d9 100644
 --- a/src/firefox/snapshot/formatter.ts
 +++ b/src/firefox/snapshot/formatter.ts
-@@ -177,7 +177,9 @@ export function formatSnapshotTree(
+@@ -19,6 +19,8 @@ export interface FormatOptions {
+   maxDepth?: number;
+   /** Max attribute value length; pass Infinity to keep values untruncated (default: 30) */
+   maxAttrLength?: number;
++  /** Max length of links and image addresses (default: maxAttrLength) */
++  maxUrlLength?: number;
+ }
+ 
+ /**
+@@ -34,6 +36,7 @@ export function formatSnapshotTree(
+     includeText = true,
+     maxDepth,
+     maxAttrLength = MAX_ATTR_LENGTH,
++    maxUrlLength = maxAttrLength,
+   } = options;
+ 
+   // Check max depth
+@@ -75,12 +78,12 @@ export function formatSnapshotTree(
+ 
+   // Href
+   if (node.href) {
+-    attrs.push(`href="${truncate(node.href, maxAttrLength)}"`);
++    attrs.push(`href="${truncate(node.href, maxUrlLength)}"`);
+   }
+ 
+   // Src
+   if (node.src) {
+-    attrs.push(`src="${truncate(node.src, maxAttrLength)}"`);
++    attrs.push(`src="${truncate(node.src, maxUrlLength)}"`);
+   }
+ 
+   // Text (controlled by includeText option)
+@@ -88,23 +91,17 @@ export function formatSnapshotTree(
+     attrs.push(`text="${truncate(node.text, maxAttrLength)}"`);
+   }
+ 
+-  // ARIA attributes (controlled by includeAttributes option)
+-  if (includeAttributes && node.aria) {
+-    // Boolean states
++  // States are always shown: without them, a choice that did not take looks like one that did
++  if (node.aria) {
+     if (node.aria.disabled) {
+       attrs.push('disabled');
+     }
+-    if (node.aria.hidden) {
+-      attrs.push('hidden');
+-    }
+     if (node.aria.selected) {
+       attrs.push('selected');
+     }
+     if (node.aria.expanded !== undefined) {
+       attrs.push(node.aria.expanded ? 'expanded' : 'collapsed');
+     }
+-
+-    // Mixed states
+     if (node.aria.checked !== undefined) {
+       if (node.aria.checked === 'mixed') {
+         attrs.push('checked="mixed"');
+@@ -112,7 +109,6 @@ export function formatSnapshotTree(
+         attrs.push(node.aria.checked ? 'checked' : 'unchecked');
+       }
+     }
+-
+     if (node.aria.pressed !== undefined) {
+       if (node.aria.pressed === 'mixed') {
+         attrs.push('pressed="mixed"');
+@@ -120,6 +116,13 @@ export function formatSnapshotTree(
+         attrs.push(node.aria.pressed ? 'pressed' : 'unpressed');
+       }
+     }
++  }
++
++  // Other ARIA attributes (controlled by includeAttributes option)
++  if (includeAttributes && node.aria) {
++    if (node.aria.hidden) {
++      attrs.push('hidden');
++    }
+ 
+     // String properties
+     if (node.aria.autocomplete) {
+@@ -177,7 +180,9 @@ export function formatSnapshotTree(
  /**
   * Truncate string to max length
   */
@@ -213,6 +355,22 @@ index d48f33a..eefb37f 100644
    if (str.length <= maxLen) {
      return str;
    }
+diff --git a/src/firefox/snapshot/injected/attributeCollector.ts b/src/firefox/snapshot/injected/attributeCollector.ts
+index 89556f4..a7eddf7 100644
+--- a/src/firefox/snapshot/injected/attributeCollector.ts
++++ b/src/firefox/snapshot/injected/attributeCollector.ts
+@@ -103,6 +103,11 @@ export function getAriaAttributes(el: Element): AriaAttributes | undefined {
+     }
+   }
+ 
++  if (el.matches(':disabled')) {
++    aria.disabled = true;
++    hasAny = true;
++  }
++
+   // Mixed states (true/false/mixed)
+   const mixedAttrs: Array<'checked' | 'pressed'> = ['checked', 'pressed'];
+   for (const attr of mixedAttrs) {
 diff --git a/src/firefox/snapshot/injected/elementCollector.ts b/src/firefox/snapshot/injected/elementCollector.ts
 index 4592d12..933e969 100644
 --- a/src/firefox/snapshot/injected/elementCollector.ts
@@ -284,6 +442,40 @@ index 4592d12..933e969 100644
  }
  
  /**
+diff --git a/src/firefox/snapshot/injected/snapshot.injected.ts b/src/firefox/snapshot/injected/snapshot.injected.ts
+index ab5f5da..757c614 100644
+--- a/src/firefox/snapshot/injected/snapshot.injected.ts
++++ b/src/firefox/snapshot/injected/snapshot.injected.ts
+@@ -6,6 +6,7 @@
+ import { walkTree, type TreeWalkerOptions } from './treeWalker.js';
+ import type { TreeWalkerResult } from './treeWalker.js';
+ import { clearRegistry, lookupElement, registerUids } from './uidRegistry.js';
++import { isVisible } from './elementCollector.js';
+ import { generateCssSelector } from './selectorGenerator.js';
+ 
+ /**
+@@ -22,6 +23,10 @@ export interface CreateSnapshotResult extends Omit<TreeWalkerResult, 'newUids'>
+   selectorError?: string;
+ }
+ 
++function isShown(el: Element): boolean {
++  return isVisible(el) && el.getClientRects().length > 0;
++}
++
+ /**
+  * Create snapshot of current page
+  * This function is called from executeScript
+@@ -36,7 +41,9 @@ export function createSnapshot(
+ 
+     if (options?.selector) {
+       try {
+-        const selected = document.querySelector(options.selector);
++        // Sites keep hidden copies of dialogs and menus, often before the one that is open
++        const matches = [...document.querySelectorAll(options.selector)];
++        const selected = matches.find(isShown) ?? matches[0];
+         if (!selected) {
+           return {
+             tree: null,
 diff --git a/src/firefox/snapshot/injected/treeWalker.ts b/src/firefox/snapshot/injected/treeWalker.ts
 index c291268..1c066a8 100644
 --- a/src/firefox/snapshot/injected/treeWalker.ts
@@ -468,7 +660,7 @@ index ae0992f..bd4d5f6 100644
  
      const target = selectedIdx === null ? 'privileged context' : `[${selectedIdx}]`;
 diff --git a/src/tools/snapshot.ts b/src/tools/snapshot.ts
-index b09cd7d..21cb81f 100644
+index b09cd7d..3c1b54f 100644
 --- a/src/tools/snapshot.ts
 +++ b/src/tools/snapshot.ts
 @@ -5,6 +5,7 @@
@@ -500,12 +692,43 @@ index b09cd7d..21cb81f 100644
        saveTo: {
          type: ['boolean', 'string'],
          description:
-@@ -125,6 +131,34 @@ export const clearSnapshotTool = {
+@@ -125,6 +131,65 @@ export const clearSnapshotTool = {
    },
  } as const satisfies ToolDefinition;
  
 +/**
-+ * Lines that contain the text, each below its parent if that has a label: the text of a control is
++ * Move open dialogs to the top: they are what the page is about now, but often sit at its end,
++ * where a cut snapshot would lack them.
++ */
++function dialogsFirst(lines: string[]): string[] {
++  const indentOf = (line: string) => line.length - line.trimStart().length;
++  const dialogs: string[] = [];
++  const rest: string[] = [];
++  for (let i = 0; i < lines.length; ) {
++    let end = i + 1;
++    if (i > 0 && /^\s*uid=\S+ (alert)?dialog\b/.test(lines[i]!)) {
++      const indent = indentOf(lines[i]!);
++      while (end < lines.length && indentOf(lines[end]!) > indent) {
++        end++;
++      }
++      // One without content is a hidden or empty shell
++      if (end - i > 1) {
++        dialogs.push(...lines.slice(i, end).map((line) => line.slice(indent)));
++        i = end;
++        continue;
++      }
++    }
++    rest.push(lines[i]!);
++    i = end;
++  }
++  return dialogs.length > 0 ? ['Open dialogs:', ...dialogs, 'Rest of the page:', ...rest] : lines;
++}
++
++const PARENT_WORTH_SHOWING =
++  /^\s*uid=\S+ ([^=]*"|(a|button|link|option|gridcell|checkbox|radio|switch|tab|menuitem\w*|li)\b)/;
++
++/**
++ * Lines that contain the text, each below its parent if that has a label or can be clicked: the text of a control is
 + * often in a child, and the same word can be in several places.
 + */
 +function filterLines(lines: string[], text: string): string[] {
@@ -521,13 +744,13 @@ index b09cd7d..21cb81f 100644
 +    while (parent >= 0 && indentOf(lines[parent]!) >= indentOf(line)) {
 +      parent--;
 +    }
-+    const isLabelled = parent >= 0 && /^\s*uid=\S+ [^=]*"/.test(lines[parent]!);
-+    if (isLabelled && !kept.has(parent)) {
++    const isShown = parent >= 0 && PARENT_WORTH_SHOWING.test(lines[parent]!);
++    if (isShown && !kept.has(parent)) {
 +      kept.add(parent);
 +      result.push(lines[parent]!.trim());
 +    }
 +    kept.add(i);
-+    result.push((isLabelled ? '  ' : '') + line.trim());
++    result.push((isShown ? '  ' : '') + line.trim());
 +  });
 +  return result;
 +}
@@ -535,7 +758,7 @@ index b09cd7d..21cb81f 100644
  // Handlers
  export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
    async function handleTakeSnapshot(args): Promise<McpToolResponse> {
-@@ -136,6 +170,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+@@ -136,6 +201,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
          maxDepth,
          includeAll = false,
          selector,
@@ -543,7 +766,7 @@ index b09cd7d..21cb81f 100644
          saveTo,
          preview,
        } = args ?? {};
-@@ -158,6 +193,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+@@ -158,6 +224,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
        if (selector) {
          snapshotOptions.selector = selector;
        }
@@ -551,7 +774,7 @@ index b09cd7d..21cb81f 100644
        const snapshot = await firefox.takeSnapshot(
          Object.keys(snapshotOptions).length > 0 ? snapshotOptions : undefined
        );
-@@ -171,11 +207,17 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+@@ -171,11 +238,20 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
        if (maxDepth !== undefined) {
          options.maxDepth = maxDepth;
        }
@@ -560,19 +783,34 @@ index b09cd7d..21cb81f 100644
 +      // A saved snapshot is the complete tree, and a filter has to see all text, so keep attribute values untruncated.
 +      if (saveTo || filter) {
          options.maxAttrLength = Infinity;
-       }
--      const formattedText = formatSnapshotTree(snapshot.json.root, 0, options);
++        if (!saveTo) {
++          options.maxUrlLength = 100;
++        }
++      }
 +      let formattedText = formatSnapshotTree(snapshot.json.root, 0, options);
 +      if (filter) {
 +        formattedText = filterLines(formattedText.split('\n'), filter).join('\n');
 +        if (!formattedText) {
 +          return successResponse(`No line of the snapshot contains "${filter}".${note}`);
 +        }
-+      }
+       }
+-      const formattedText = formatSnapshotTree(snapshot.json.root, 0, options);
  
        if (saveTo) {
          const saved = await saveOutput(
-@@ -206,6 +248,9 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+@@ -196,7 +272,10 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+       }
+ 
+       // Get snapshot text (truncated if needed)
+-      const lines = formattedText.split('\n');
++      let lines = formattedText.split('\n');
++      if (lines.length > maxLines && !filter) {
++        lines = dialogsFirst(lines);
++      }
+ 
+       const truncated = lines.length > maxLines;
+       const displayLines = truncated ? lines.slice(0, maxLines) : lines;
+@@ -206,6 +285,9 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
        if (selector) {
          output += ` [selector: ${selector}]`;
        }
@@ -582,7 +820,7 @@ index b09cd7d..21cb81f 100644
        if (includeAll) {
          output += ' [includeAll: true]';
        }
-@@ -215,7 +260,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+@@ -215,7 +297,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
        if (snapshot.json.truncated) {
          output += ' [DOM truncated]';
        }
@@ -591,7 +829,7 @@ index b09cd7d..21cb81f 100644
  
        // Add snapshot tree
        output += displayLines.join('\n');
-@@ -225,6 +270,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+@@ -225,6 +307,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
            '\n\n' +
            truncationFooter(lines.length - maxLines, 'lines', [
              'maxLines to show more',
@@ -599,7 +837,7 @@ index b09cd7d..21cb81f 100644
              'selector to scope',
              'saveTo to dump the full tree to a file',
            ]);
-@@ -283,12 +329,17 @@ export const handleWaitFor = defineToolHandler<typeof waitForTool>(
+@@ -283,12 +366,17 @@ export const handleWaitFor = defineToolHandler<typeof waitForTool>(
      const { getFirefox } = await import('../index.js');
      const firefox = await getFirefox();
  
