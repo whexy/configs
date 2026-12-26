@@ -181,19 +181,36 @@ Use the first applicable level.
 - `warning` for local commits awaiting push.
 - `important` for pushed changes awaiting integration. Link the PR or
   state that the branch has no open PR.
+- `important` for anything else that keeps the thread open: a running or
+  scheduled task, a question or decision left for me, a step I must take, a
+  failure, or a result you could not check.
+- `note`, titled "Almost safe to settle", when settling now loses and breaks
+  nothing, but you recommend a further task. The body names that task and what
+  I miss by skipping it.
+- `tip`, titled "Safe to settle", when nothing is left. The body says in one
+  sentence what came of the thread.
+
+I settle threads on the last two titles alone, without reading the thread. End
+every turn with a tip, also in a thread that only answered a question. Before
+you use either title, check the actual state of Git, background tasks,
+delegates and your open questions to me; do not go by memory. If you are not
+sure, use neither: title the tip with what is unsettled or what you could not
+confirm. Do not invent a recommendation to avoid "Safe to settle".
 
 The tip must stay true at every moment, not only at handoff. As soon as a
 request or your own action makes an item outdated, update or clear it before
-continuing with the work. An item I have just asked you to resolve is already
-outdated. If that work fails or stops partway, put the item back with what
-failed and the state it left.
+continuing with the work. A new request for work outdates both settle titles.
+An item I have just asked you to resolve is already outdated. If that work
+fails or stops partway, put the item back with what failed and the state it
+left.
 
 I read the tip at a glance, when I have not been following the chat. Write it
 like one person telling another where things stand:
 
 - The title says the single most important thing: what I must not do right
   now, else what I need to do or decide next, else where things stand. For
-  example, "Don't restart the NAS yet".
+  example, "Don't restart the NAS yet". The two settle titles are fixed: use
+  them word for word.
 - The body is one to three short, plain sentences: what the work is, in terms
   of what it does for me, and what is left before settling. Name the repo and
   branch only when there is Git work still to commit, push or merge. Give
@@ -211,4 +228,5 @@ Commits, pushes, PRs and merges require separate authorization.
 Read the tip first with `{"action":"read"}`. Preserve unrelated items and
 remove resolved ones. Update the tip only when its content changes.
 `{"action":"set","tip":{"level":…,"title":…,"body":…}}` replaces the whole
-tip. Use `{"action":"clear"}` when the last item is resolved.
+tip. When the last item is resolved, set a settle tip; use
+`{"action":"clear"}` only while you work and no item is left to show.
