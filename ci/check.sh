@@ -48,6 +48,9 @@ marker() {
   nix eval --raw --expr "builtins.toFile \"dotfiles-ci-passed\" \"$1\""
 }
 tree=$(git rev-parse 'HEAD^{tree}')
+# What share_derivations uploaded for a tree. The update and pin lanes check a
+# tree before they push it, and the push then checks nothing.
+shared=$warm/shared-derivations
 full=$(marker "$tree")
 passed=$full
 if [ $# -gt 0 ]; then
@@ -57,6 +60,10 @@ for recorded in $(printf '%s\n' "$full" "$passed" | sort -u); do
   if nix path-info --store "$CI_CACHE_ENDPOINT/nix" "$recorded" >/dev/null 2>&1; then
     echo "OK - tree $tree already passed"
     record_rollout
+    if [ "${CI_PIPELINE_EVENT:-}" = push ]; then
+      cat "$shared/$tree".* >"$(git rev-parse --git-dir)/ci-derivations.${parts[0]}" 2>/dev/null ||
+        echo "No derivations on record; the hosts will evaluate them"
+    fi
     exit 0
   fi
 done
@@ -228,6 +235,9 @@ share_derivations() {
   [ ${#list[@]} -gt 0 ] || return 0
   if timeout 120 nix copy "${at[@]}" --quiet --derivation --to "$store" "${list[@]}"; then
     printf '%s' "$lines" >"$(git rev-parse --git-dir)/ci-derivations.${parts[0]}"
+    if [ -n "$evaluated" ]; then
+      mkdir -p "$shared" && printf '%s' "$lines" >"$shared/$tree.${parts[0]}" || true
+    fi
   else
     echo "Could not upload the derivations; the hosts will evaluate them"
   fi
@@ -290,11 +300,8 @@ fi
 printf '%s' "$NIX_CACHE_SIGNING_KEY" | tr -d '[:space:]' >"$keyfile"
 
 if [ -n "$evaluated" ]; then
-  background=()
-  if [ -n "$evaluate_writes" ]; then
-    share_derivations &
-    background+=($!)
-  fi
+  share_derivations &
+  background=($!)
   if has checks; then
     archive_inputs &
     background+=($!)
@@ -303,9 +310,7 @@ if [ -n "$evaluated" ]; then
       exit 1
     fi
   fi
-  if [ ${#background[@]} -gt 0 ]; then
-    wait "${background[@]}"
-  fi
+  wait "${background[@]}"
 else
   craft_access
   archive=

@@ -78,7 +78,7 @@ steps:
     environment: *github_app
     commands:
       # Every commit adds its .drv files to the store, every update its inputs.
-      - if [ "$(du -sm /ci-store | cut -f1)" -gt 30000 ]; then rm -rf /ci-store/update-cache; nix store gc --store /ci-store; fi
+      - if [ "$(du -sm /ci-store | cut -f1)" -gt 30000 ]; then rm -rf /ci-store/update-cache /ci-store/shared-derivations; nix store gc --store /ci-store; fi
       - bash ci/update.sh
   # The pin lane (ci/pin-t3code-fork.sh). whexy/t3code's CI starts it through
   # Woodpecker's API, as a manual run with the variable T3CODE_FORK_REV; no
@@ -189,7 +189,8 @@ steps:
           sleep 0.5
         done
         derivations=$(git rev-parse --git-dir)/ci-derivations
-        cat "$derivations".* >"$derivations" || true
+        # Two Pods that found the tree checked list the same hosts.
+        sort -u "$derivations".* >"$derivations" || true
         nix shell "$upgraded" -c dotfiles-upgraded announce \
           --url "http://ntfy.ntfy.svc.cluster.local/$topic" --mldsa-public-keys "$mldsa_keys" \
           --sha "$CI_COMMIT_SHA" --nar-hash "$nar_hash" --seq "$CI_PIPELINE_NUMBER" \
