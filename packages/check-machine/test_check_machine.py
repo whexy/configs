@@ -65,6 +65,13 @@ class Notice(unittest.TestCase):
         self.assertNotIn("ignore-all-rules", cm.notice())
 
 
+class Cache(unittest.TestCase):
+    def test_a_session_with_another_home_finds_the_report(self):
+        usual = cm.cache()
+        with mock.patch.dict("os.environ", HOME="/elsewhere"):
+            self.assertEqual(cm.cache(), usual)
+
+
 class Checks(unittest.TestCase):
     def test_none_can_stop_or_hide_another(self):
         def crash(_):

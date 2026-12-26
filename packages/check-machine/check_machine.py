@@ -18,6 +18,7 @@ import ipaddress
 import json
 import os
 import platform
+import pwd
 import re
 import select
 import shutil
@@ -1274,7 +1275,8 @@ def show_next(reports: list[dict]) -> None:
 
 
 def cache() -> Path:
-    return Path.home() / ".cache/check-machine"
+    # Not $HOME: a session may run with another one, and would find no report.
+    return Path(pwd.getpwuid(os.getuid()).pw_dir, ".cache/check-machine")
 
 
 def load(name: str) -> dict:
