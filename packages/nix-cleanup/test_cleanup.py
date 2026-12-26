@@ -1,3 +1,4 @@
+import json
 import subprocess
 import tempfile
 import unittest
@@ -203,6 +204,35 @@ class RetentionTest(unittest.TestCase):
             self.assertEqual(cleanup.main(), 1)
             self.assertEqual(listing_call.call_count, 2)
             run.assert_called_once_with(["nix-collect-garbage"], check=True)
+
+    def test_roots_only_present_flake_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            here, gone = root / "here-source", root / "gone-source"
+            here.mkdir()
+            lock = root / "flake.lock"
+            nodes = {
+                "root": {},
+                "a": {"locked": {"narHash": "sha256-AAAA"}},
+                "b": {"locked": {"narHash": "sha256-BBBB"}},
+            }
+            lock.write_text(json.dumps({"nodes": nodes}))
+            roots = root / "roots"
+            roots.mkdir()
+            (roots / "old-source").symlink_to("/nix/store/missing")
+            with (
+                patch.object(
+                    cleanup.subprocess, "check_output", side_effect=[f"{here}\n", f"{gone}\n"]
+                ),
+                patch.object(cleanup.subprocess, "run") as run,
+            ):
+                cleanup.root_sources(lock, roots)
+            self.assertEqual(list(roots.iterdir()), [])
+            run.assert_called_once()
+            self.assertEqual(
+                run.call_args.args[0],
+                ["nix-store", "--realise", str(here), "--add-root", str(roots / here.name)],
+            )
 
     def test_system_mode_requires_root(self):
         with (

@@ -60,7 +60,7 @@ in
       ];
       launchd.daemons.nix-gc.command = lib.mkForce "${pkgs.writeShellScript "nix-gc" ''
         sleep $((RANDOM % 7200))
-        exec ${lib.getExe cleanup} --system
+        exec ${lib.getExe cleanup} --system --flake-lock ${../../../flake.lock}
       ''}";
     })
   ];

@@ -95,8 +95,13 @@ in
         randomizedDelaySec = "2h";
       };
 
-      systemd.user.services.nix-gc.Service.ExecStart = lib.mkForce cleanup;
-      launchd.agents.nix-gc.config.ProgramArguments = lib.mkForce [ cleanup ];
+      systemd.user.services.nix-gc.Service.ExecStart =
+        lib.mkForce "${cleanup} --flake-lock ${../../../flake.lock}";
+      launchd.agents.nix-gc.config.ProgramArguments = lib.mkForce [
+        cleanup
+        "--flake-lock"
+        "${../../../flake.lock}"
+      ];
     })
     (lib.mkIf cfg.ghTokenFlakes.enable {
       nix.extraOptions = ''

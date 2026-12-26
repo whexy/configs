@@ -10,7 +10,7 @@ let
 in
 {
   config = lib.mkIf cfg.gc.enable {
-    systemd.services.nix-gc.script = lib.mkForce "exec ${lib.getExe cleanup} --system";
+    systemd.services.nix-gc.script = lib.mkForce "exec ${lib.getExe cleanup} --system --flake-lock ${../../../flake.lock}";
     nix.gc = {
       dates = "daily";
       randomizedDelaySec = "2h";

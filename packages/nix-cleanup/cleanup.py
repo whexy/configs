@@ -1,6 +1,8 @@
 """Thin Nix profile history before collecting unreferenced store paths."""
 
 import argparse
+import base64
+import json
 import os
 import pwd
 import re
@@ -148,10 +150,51 @@ def prune(profile, dry_run):
         )
 
 
+def locked_sources(lock):
+    """Store paths of every input a flake.lock names."""
+    hashes = {
+        node["locked"]["narHash"]
+        for node in json.loads(lock.read_text())["nodes"].values()
+        if "narHash" in node.get("locked", {})
+    }
+    return {
+        subprocess.check_output(
+            [
+                "nix-store",
+                "--print-fixed-path",
+                "--recursive",
+                "sha256",
+                base64.b64decode(sri.removeprefix("sha256-")).hex(),
+                "source",
+            ],
+            text=True,
+        ).strip()
+        for sri in hashes
+    }
+
+
+def root_sources(lock, roots):
+    """Keep the inputs the next evaluation needs, which no profile refers to."""
+    present = {Path(p).name: p for p in locked_sources(lock) if Path(p).exists()}
+    roots.mkdir(parents=True, exist_ok=True)
+    for link in roots.iterdir():
+        if link.is_symlink() and link.name not in present:
+            link.unlink()
+    for name, path in sorted(present.items()):
+        # Only paths already here are rooted, so this never downloads.
+        subprocess.run(
+            ["nix-store", "--realise", path, "--add-root", str(roots / name)],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+    print(f"{roots}: keep {len(present)} flake inputs", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--system", action="store_true", help="also prune global profiles")
     parser.add_argument("--dry-run", action="store_true", help="only print deletions and GC")
+    parser.add_argument("--flake-lock", type=Path, help="keep the inputs this flake.lock names")
     args = parser.parse_args()
     if args.system and os.geteuid() != 0:
         parser.error("--system requires root")
@@ -167,6 +210,13 @@ def main():
             prune(profile, args.dry_run)
         except (OSError, ValueError, subprocess.CalledProcessError) as error:
             report_failure(profile, error)
+    if args.flake_lock and not args.dry_run:
+        state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
+        roots = Path("/nix/var/nix/gcroots") if args.system else state / "nix"
+        try:
+            root_sources(args.flake_lock, roots / "dotfiles-flake-inputs")
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            report_failure(args.flake_lock, error)
     print(
         "Would run nix-collect-garbage" if args.dry_run else "Running nix-collect-garbage",
         flush=True,
