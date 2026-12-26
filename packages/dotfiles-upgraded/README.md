@@ -81,10 +81,10 @@ more trusted for it than GitHub is for the source tree.
 The host runs the full rebuild instead when the announcement names no `.drv`
 for it (the upload failed, or the push pipeline found the tree already
 checked, as after the update lane), when the commit comes through the GitHub
-path, or when the `.drv` files cannot be fetched within 20 seconds or built.
-That limit is reached where the CI cache cannot be, after more than the
-cache's 48 hours away, and by a nixpkgs update, which changes nearly every
-`.drv`. A configuration that fails to activate is a failed switch, not a
+path, or when the `.drv` files cannot be fetched or built, as where the CI
+cache cannot be reached or after more than the cache's 48 hours away. It also
+does so when more than 1000 are missing: a nixpkgs update changes nearly every
+`.drv`, and evaluating is then faster than fetching them. A configuration that fails to activate is a failed switch, not a
 reason for a full rebuild.
 
 ## Cycle
