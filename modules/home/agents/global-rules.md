@@ -59,10 +59,15 @@ The task decides the browser. This overrides what a tool says about itself.
 | See or debug a page you wrote                                    | `agent-browser`, headless                         |
 | A browser task of your own, on sites that need none of my logins | `agent-browser`; add `--headed` if I should watch |
 | I ask to look at a page together with you in T3 Code             | T3 Code's `preview_*` tools                       |
+| An errand in my accounts, such as booking a flight               | my own Firefox, the `my-firefox` tools            |
 | A desktop app, not a web page                                    | the `desktop` tools                               |
 
 - Read the `agent-browser` skill before its first use. The storage servers lack
   it: check from another machine.
+- My own Firefox is only for an errand I asked for, never for testing or
+  viewing your work. Only agents on my Mac have it; elsewhere, tell me so.
+  Before you pay, book, send or delete, show me the details and wait for my
+  yes.
 - To read a public page, fetch it; that needs no browser. A project's own
   browser tests keep their own browser.
 

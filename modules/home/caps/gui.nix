@@ -4,6 +4,7 @@ let
 in
 {
   dotfiles = {
+    browser.firefox.agentAccess.enable = lib.mkDefault isDarwin;
     terminal.ghostty.enable = lib.mkDefault true;
     terminal.rex.enable = lib.mkDefault isDarwin;
     ssh.windowMultiplexing.enable = lib.mkDefault true;
