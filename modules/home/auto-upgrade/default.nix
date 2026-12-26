@@ -77,6 +77,7 @@ let
     # content Nix checks against their signed path.
     // lib.optionalAttrs (cfg.notify.enable && relay.enable) {
       cache = "${relay.forwards.ci-cache.url}/nix";
+      daemonReachesCache = false;
     }
   );
 in
