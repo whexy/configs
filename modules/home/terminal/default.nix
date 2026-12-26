@@ -61,6 +61,12 @@ in
             policy lets reach it on 443 gets a shell as this user.
           '';
         };
+        tailscaleServe.enable = lib.mkEnableOption ''
+          the machine's own Tailscale Serve route to the server, at
+          `https://<MagicDNS name>:7297`. Rex admits only the login that owns
+          the machine's node, as this user. tailscaled serves a Unix socket
+          only for root, so the home must be root's
+        '';
       };
       local = lib.mkOption {
         type = lib.types.bool;

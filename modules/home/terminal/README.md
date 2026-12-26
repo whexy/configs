@@ -29,6 +29,7 @@ depends on the server behind the route:
 | Mac (`gui` cap)   | the Rex app's server, behind Tailscale Serve on its Unix socket     | every device the tailnet ACL lets reach the Mac on 7297                              |
 | NixOS (`dev` cap) | Rex's login server                                                  | only the `whexy@github` login                                                        |
 | WSL               | the personal server on `127.0.0.1:7297`, served by the Windows node | every device the ACL lets reach `whexygamemaster` on 7297, and every Windows process |
+| nas               | root's personal server, behind Tailscale Serve                      | only the `whexy@github` login, as root                                               |
 | mars, venus       | the personal server on its own tsnet node, `<host>-rex`, port 443   | every caller the tailnet policy lets reach `tag:tailnet-relay` on 443                |
 
 On mars and venus clients add `https://<host>-rex.at-basking.ts.net`. That

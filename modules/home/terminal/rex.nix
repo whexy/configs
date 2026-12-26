@@ -50,6 +50,9 @@ let
     fi
     exec ${lib.getExe rex} "''${args[@]}"
   '';
+  # Rex accepts only the local tailscaled on this socket, and takes the
+  # caller's login from it. %t is systemd's runtime directory.
+  serveSocket = "%t/rex/serve.sock";
   app = "/Applications/Rex.app";
   # Copied from the rex input: its package would bring Rex's closure along.
   # ncurses files an entry under its first letter on Linux, and under that
@@ -283,6 +286,10 @@ in
           assertion = tailnetNode -> relay.enable;
           message = "dotfiles.terminal.rex.server.hostName joins the tailnet with the tailnet relay's OAuth client, so it needs dotfiles.tailnetRelay.";
         }
+        {
+          assertion = cfg.rex.server.tailscaleServe.enable -> config.home.username == "root" && !tailnetNode;
+          message = "dotfiles.terminal.rex.server.tailscaleServe needs root's home, since tailscaled serves a Unix socket only for root, and a server without its own tailnet node.";
+        }
       ];
 
       home.packages = [ rex ];
@@ -317,7 +324,8 @@ in
               "${lib.getExe rex} server run"
               + lib.optionalString (
                 wslRoute != null
-              ) " --extra-listen http://${wslRoute.target} --allow-anonymous";
+              ) " --extra-listen http://${wslRoute.target} --allow-anonymous"
+              + lib.optionalString cfg.rex.server.tailscaleServe.enable " --extra-listen tailnet-serve://${serveSocket}";
           Environment = [
             # The trailing empty element keeps the system terminfo directories.
             "TERMINFO_DIRS=${rex}/share/terminfo:"
@@ -333,6 +341,30 @@ in
         };
         Install.WantedBy = [ "default.target" ];
       };
+    })
+
+    (lib.mkIf (cfg.rex.server.enable && cfg.rex.server.tailscaleServe.enable) {
+      systemd.user.services.rex-tailscale-serve =
+        let
+          tailscale = lib.getExe' pkgs.tailscale "tailscale";
+          port = toString flake.lib.rexPort;
+        in
+        {
+          Unit = {
+            Description = "Rex Tailscale Serve route";
+            After = [ "rex.service" ];
+          };
+          Service = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStartPre = "${tailscale} wait";
+            ExecStart = "${tailscale} serve --bg --https=${port} unix:${serveSocket}";
+            ExecStop = "${tailscale} serve --https=${port} off";
+            Restart = "on-failure";
+            RestartSec = 5;
+          };
+          Install.WantedBy = [ "default.target" ];
+        };
     })
   ];
 }

@@ -16,6 +16,8 @@
     # The Macs reach root's personal Rex server over ssh, as the ssh
     # config's nas alias.
     terminal.rex.route = "ssh://nas";
+    # Rex for iOS cannot use that alias.
+    terminal.rex.server.tailscaleServe.enable = true;
   };
 
   home.homeDirectory = "/root";
