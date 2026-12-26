@@ -48,7 +48,25 @@ in
       systemd.tmpfiles.rules = [ "L+ /bin/bash - - - - ${lib.getExe pkgs.bash}" ];
     })
 
+    (lib.mkIf cfg.appimage.enable {
+      programs.appimage = {
+        enable = true;
+        binfmt = true;
+      };
+    })
+
+    (lib.mkIf cfg.fhsPaths.enable {
+      systemd.tmpfiles.rules = [
+        "L+ /usr/share/zoneinfo - - - - /etc/zoneinfo"
+        "d /usr/local/bin 0755 root root -"
+      ];
+    })
+
     (lib.mkIf cfg.nix-ld.enable { programs.nix-ld.enable = true; })
+
+    (lib.mkIf (cfg.nix-ld.enable && cfg.nix-ld.wheels.enable) {
+      programs.nix-ld = { inherit (cfg.nix-ld.wheels) libraries; };
+    })
 
     (lib.mkIf (cfg.nix-ld.enable && cfg.nix-ld.browser.enable) {
       programs.nix-ld = { inherit (cfg.nix-ld.browser) libraries; };

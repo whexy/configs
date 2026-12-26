@@ -35,7 +35,10 @@
 
   dotfiles = {
     autoUpgrade.enable = true;
-    storage.diskHealth.enable = true;
+    storage = {
+      diskHealth.enable = true;
+      homeSnapshots.enable = true;
+    };
     # Nobody can reach the desk to recover a frozen kernel or a bad boot.
     power.hardwareWatchdog.enable = true;
     boot.assessment.enable = true;
@@ -45,9 +48,6 @@
       alwaysOn.enable = true;
       performance.enable = true;
     };
-    # Published container ports would otherwise be open on the public
-    # campus address.
-    virtualization.docker.publishAddress = "127.0.0.1";
     # A wedged NIC is reset first, then the host reboots, backing off while
     # the outage lasts.
     network.internetWatchdog = {
@@ -57,14 +57,7 @@
         interface = "enp0s31f6";
       };
     };
-    network.tailscale.watchdog = {
-      enable = true;
-      peers = [
-        "k8s-3"
-        "vps-01"
-        "vps-02"
-      ];
-    };
+    network.tailscale.watchdog.reboot = true;
   };
 
   system.stateVersion = "26.05";

@@ -48,6 +48,9 @@ files are rekeyed.
 
 ## Remove a machine
 
+The `onboard-nixos-agent` skill's `retire.md` lists everything a machine's
+removal touches. For its secrets:
+
 Dropping a recipient does not revoke what that machine already decrypted, and
 the classic copies of every file in git history stay open to a quantum
 attacker. Rotate the secret too.

@@ -25,6 +25,7 @@ let
 in
 {
   imports = [
+    ./backup.nix
     ./mesh.nix
     ./policy.nix
     ./server.nix

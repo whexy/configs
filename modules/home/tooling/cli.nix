@@ -53,11 +53,18 @@ in
       ]
       # macOS ships caffeinate.
       ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+        ccusage
         pciutils
         perSystem.self.caffeinate
         psmisc
+        tokei
         usbutils
         xvfb-run
+        yt-dlp
+      ]
+      ++ lib.optionals (pkgs.stdenv.hostPlatform.isLinux && config.dotfiles.hardware.gpu.vendor != null) [
+        mesa-demos
+        vulkan-tools
       ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
         container

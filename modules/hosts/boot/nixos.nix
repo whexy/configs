@@ -42,6 +42,7 @@ in
               name = "boot-health";
               runtimeInputs = [
                 pkgs.coreutils
+                pkgs.curl
                 pkgs.iputils
                 pkgs.jq
               ]

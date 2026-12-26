@@ -37,6 +37,22 @@ let
     done
   '';
 
+  inherit (config.users.users.${config.dotfiles.host.username}) home;
+
+  # Where each browser's sandboxed binary lies, as AppArmor sees it after
+  # symlinks. The folders under the home are the user's to write, so whatever
+  # is put at such a path gets user namespaces too.
+  browsers = {
+    t3-chrome-headless-shell = "/nix/store/*-t3code-chrome-headless-shell-*/chrome-headless-shell";
+    nix-chromium = "/nix/store/*-chromium-unwrapped-*/libexec/chromium/chromium";
+    nix-google-chrome = "/nix/store/*-google-chrome-*/share/google/chrome/chrome";
+    nix-electron = "/nix/store/*-electron-*/libexec/electron/electron";
+    nix-playwright = "/nix/store/*-playwright-chromium*/chrome*-linux*/{chrome,chrome-headless-shell,headless_shell}";
+    playwright = "${home}/.cache/ms-playwright/chromium*/chrome*-linux*/{chrome,chrome-headless-shell,headless_shell}";
+    npm-electron = "${home}/**/node_modules/electron/dist/electron";
+    electron-cache = "${home}/.cache/electron/**/electron";
+  };
+
   wheelLibraries = with pkgs; [
     fontconfig
     freetype
@@ -49,7 +65,7 @@ let
     libxrender
   ];
 
-  # nix-ld's libraries without the browser's: on LD_LIBRARY_PATH they would
+  # nix-ld's libraries without the browser's and wheels': on LD_LIBRARY_PATH they would
   # replace those of every Nix-built program.
   wheelLibraryPath = pkgs.buildEnv {
     name = "wheel-library-path";
@@ -57,7 +73,9 @@ let
     extraPrefix = "/share/wheel-libraries";
     paths = map lib.getLib (
       wheelLibraries
-      ++ lib.subtractLists config.dotfiles.compat.nix-ld.browser.libraries config.programs.nix-ld.libraries
+      ++ lib.subtractLists (
+        config.dotfiles.compat.nix-ld.browser.libraries ++ config.dotfiles.compat.nix-ld.wheels.libraries
+      ) config.programs.nix-ld.libraries
     );
     ignoreCollisions = true;
   };
@@ -104,20 +122,21 @@ in
         dotfiles.compat.binfmt.enable = false;
 
         # The Incus hosts' Ubuntu kernels let only AppArmor-profiled programs
-        # create the user namespace Chrome's sandbox runs in, so T3's browser
-        # fails to start without this profile. `t3 browser setup` cannot add
-        # it: its profile matches T3's own download path, not the store path
-        # of the packaged browser. The container loads it into its own
-        # AppArmor namespace; NixOS always adds apparmor-profiles, which
-        # provides `abi/4.0`.
+        # create the user namespace a browser's sandbox runs in. `t3 browser
+        # setup` cannot add T3's: its profile matches T3's own download path,
+        # not the store path of the packaged browser. The container loads
+        # these into its own AppArmor namespace; NixOS always adds
+        # apparmor-profiles, which provides `abi/4.0`.
         security.apparmor = {
           enable = true;
-          policies.t3-chrome-headless-shell.profile = ''
-            abi <abi/4.0>,
-            profile t3-chrome-headless-shell /nix/store/*-t3code-chrome-headless-shell-*/chrome-headless-shell flags=(unconfined) {
-              userns,
-            }
-          '';
+          policies = lib.mapAttrs (name: path: {
+            profile = ''
+              abi <abi/4.0>,
+              profile ${name} ${path} flags=(unconfined) {
+                userns,
+              }
+            '';
+          }) browsers;
         };
       }
 

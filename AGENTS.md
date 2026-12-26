@@ -101,6 +101,7 @@ Read the matching page before working on:
 | Dictation                                              | `packages/wetype-dictate/README.md`             |
 | Neovim                                                 | `modules/home/editor/nvim/README.md`            |
 | A new Mac host                                         | the `onboard-new-mac` skill                     |
+| A new, lost or retired NixOS agent machine             | the `onboard-nixos-agent` skill                 |
 
 ## Rules by area
 

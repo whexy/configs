@@ -48,17 +48,6 @@
         '';
       };
 
-      publishAddress = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        example = "127.0.0.1";
-        description = ''
-          The host address `docker run -p` binds when it names none. Docker's
-          port forwarding bypasses the NixOS firewall, so a host on a public
-          network sets this to keep published ports off it.
-        '';
-      };
-
       manyNetworks = lib.mkEnableOption ''
         room for 4096 Docker networks instead of about 30. Harbor gives every
         trial a network of its own, so the default pools cap how many trials
@@ -67,6 +56,21 @@
     };
 
     podman.enable = lib.mkEnableOption "Podman";
+
+    containerFirewall = {
+      hostPorts.enable = lib.mkEnableOption ''
+        Docker and Podman containers reaching this host's ports from 1024 up,
+        such as a development server or database that an agent runs beside
+        them, through the NixOS firewall'';
+
+      publishedPorts.enable = lib.mkEnableOption ''
+        the NixOS firewall for ports that containers publish, which would
+        otherwise be open to everyone: only this host, the tailnet and local
+        containers and Incus guests reach them. A port opened in the NixOS
+        firewall is open for containers too, by the number it is published
+        under. Refused connections are answered and counted in
+        `nft list chain inet nixos-fw published-ports`'';
+    };
 
     incus.enable = lib.mkEnableOption ''
       Incus system containers and VMs. incusd starts on first use of its

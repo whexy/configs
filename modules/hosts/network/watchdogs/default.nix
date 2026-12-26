@@ -16,7 +16,8 @@
           "9.9.9.9"
         ];
         description = ''
-          Addresses pinged each minute; any one answering counts as online.
+          Addresses pinged each minute, and asked over HTTPS when no ping
+          comes back; any one answering counts as online.
           IP literals, so a broken resolver alone does not trigger a reboot.
         '';
       };
@@ -42,10 +43,17 @@
     };
     tailscale.watchdog = {
       enable = lib.mkEnableOption ''
-        restarting tailscaled every 5 minutes, and rebooting after 30, while
-        the internet answers but the tailnet does not (NixOS): this node is
-        offline to the control plane and no listed peer answers a
-        `tailscale ping`
+        restarting tailscaled, first after 5 minutes and then ever less often,
+        while the internet answers but the tailnet does not (NixOS): this node
+        is offline to the control plane and no listed peer answers a
+        `tailscale ping`. A node that is stopped, logged out, unapproved or
+        whose key expired is left alone, because only a person can bring it
+        back
+      '';
+      reboot = lib.mkEnableOption ''
+        rebooting when restarts have not brought the tailnet back within 30
+        minutes. From the second reboot in a row that did not help the wait
+        doubles, up to 4 hours. For machines nobody can reach another way
       '';
       peers = lib.mkOption {
         type = lib.types.listOf lib.types.str;

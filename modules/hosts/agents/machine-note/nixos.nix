@@ -36,17 +36,26 @@ let
         + lib.optionalString autoUpgrade.enable " This machine switches to each push to its master by itself, which can restart T3 Code."
       )
     ]
-    ++ lib.optional tailnetOnly "A port you open is reachable from the tailnet, not from other networks or from containers here. Ask me before you open one wider."
+    ++ lib.optional tailnetOnly (
+      "A port you open is reachable from the tailnet, not from other networks. "
+      + (
+        if virtualization.containerFirewall.hostPorts.enable then
+          "Containers here reach it from 1024 up, unless it listens on 127.0.0.1 alone. "
+        else
+          "Containers here do not reach it. "
+      )
+      + "Ask me before you open one wider."
+    )
     ++ lib.optional virtualization.docker.enable (
-      if virtualization.docker.publishAddress == null then
-        "`docker run -p` goes past the firewall, to every network of this machine. Write `-p 127.0.0.1:<port>:<port>`."
+      if virtualization.containerFirewall.publishedPorts.enable then
+        "A port published with `docker run -p` is reachable from this machine and the tailnet, not from other networks."
       else
-        "`docker run -p` publishes on ${virtualization.docker.publishAddress}. Do not name another address: that goes past the firewall."
+        "`docker run -p` goes past the firewall, to every network of this machine. Write `-p 127.0.0.1:<port>:<port>`."
     )
     ++ [
       (
         if container then
-          "The server blocks user namespaces here, so of all browsers only T3 Code's has a working sandbox. Check pages with it; use `--no-sandbox` elsewhere only for pages you wrote."
+          "The server blocks user namespaces here, except for the browsers in T3 Code, nixpkgs, `~/.cache/ms-playwright` and `node_modules/electron`. Their sandboxes work, so do not add `--no-sandbox`; a browser anywhere else fails to start."
         else
           "Browser and Electron sandboxes work. Do not add `--no-sandbox`."
       )
@@ -56,7 +65,8 @@ let
       )
     ]
     ++ lib.optional power.hardwareWatchdog.enable "After a crash or a freeze the machine restarts by itself. What you had running does not."
-    ++ lib.optional (!hasBackup) "This machine makes no backup of anything. Push what must survive."
+    ++ lib.optional storage.homeSnapshots.enable "`/home/.snapshots` holds `/home` as it was at each hour of the last day. Copy a lost file back from there."
+    ++ lib.optional (!hasBackup) "No backup leaves this machine. Push what must survive."
     ++ cfg.extraLines
     ++ lib.optional monitoring.checkMachine.enable "If the machine itself misbehaves, or a command dies with exit code 137 or 143, run `check-machine` and read `/etc/${monitoring.checkMachine.knownProblems}` before you debug it. `~/.knowledge/github.com/whexy/dotfiles/overview.md` lists more."
     ++ [

@@ -506,7 +506,8 @@ def check_userns(machine: Machine) -> dict:
         return result(OK, "browser and bwrap sandboxes can start")
     if machine.container:
         return result(
-            SKIP, "the server blocks them in this container; only T3 Code's browser is let through"
+            SKIP,
+            "the server blocks them in this container; only known browser paths are let through",
         )
     return result(
         FAIL,
@@ -958,7 +959,11 @@ def check_ports(machine: Machine) -> dict:
     declared = machine.config.get("tcpPorts")
     if declared is not None:
         added |= tcp - {str(port) for port in declared}
-    published = docker_ports()
+    # With this chain, the firewall covers what containers publish too.
+    guarded, _, _ = run(
+        ["sudo", "-n", "nft", "list", "chain", "inet", "nixos-fw", "published-ports"]
+    )
+    published = [] if guarded == 0 else docker_ports()
     addresses = json.loads("\n".join(lines_of(["ip", "-j", "addr"])))
     public = any(
         ipaddress.ip_address(address["local"]).is_global

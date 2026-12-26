@@ -7,6 +7,12 @@
       default = true;
       description = "Use nftables as the firewall backend (required by Incus).";
     };
+    answerRefused.enable = lib.mkEnableOption ''
+      an error for connections the firewall refuses, which otherwise hang
+      until they time out (NixOS). `nft list chain inet nixos-fw input-allow`
+      ends in a counter of them'';
+    consoleAddress.enable = lib.mkEnableOption "the machine's addresses on its console login screen, for when the network is what broke (NixOS)";
+    preferIpv4.enable = lib.mkEnableOption "IPv4 addresses first in name lookups, with IPv6 as the fallback (NixOS)";
     networkmanager.enable = lib.mkEnableOption "NetworkManager";
     tailscale = {
       enable = lib.mkEnableOption ''

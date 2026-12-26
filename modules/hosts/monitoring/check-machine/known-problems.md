@@ -45,16 +45,19 @@ same four parts.
 
 ### A container cannot reach a port on its host
 
-- Check: the same address answers from the host itself, and times out from the
-  container. The firewall drops it.
-- Fix: run both in one Docker network, or start the container with
-  `--network host`.
+- Check: `ss -ltn` on the host. The firewall lets containers through from port
+  1024 up, but nothing outside the host reaches a listener on `127.0.0.1`.
+- Fix: listen on `0.0.0.0` and a port from 1024 up, and use
+  `host.docker.internal` with `--add-host host.docker.internal:host-gateway`,
+  or start the container with `--network host`.
 
-### Others can reach a container's port although the firewall is on
+### A published container port answers here but not from another network
 
-- Check: `docker ps --format '{{.Names}} {{.Ports}}'` shows `0.0.0.0:`. Docker
-  forwards past the firewall.
-- Fix: publish it as `-p 127.0.0.1:<port>:<port>`.
+- Check: the `refused` counter in
+  `sudo nft list chain inet nixos-fw published-ports` rises with each attempt.
+  Only this machine and the tailnet are let through.
+- Fix: connect over the tailnet. Opening the port wider is the owner's
+  decision.
 
 ## Browser
 
@@ -62,7 +65,7 @@ same four parts.
 
 - Check: `unshare -Ur true` fails with "Permission denied", and
   `systemd-detect-virt` prints `lxc`. The server allows user namespaces only to
-  programs with an AppArmor profile.
-- Fix: use T3 Code's browser, which has one.
-- Still open: Playwright's and Electron's own Chromium have no working sandbox
-  there.
+  programs with an AppArmor profile, which go by the browser's path:
+  `ls /etc/apparmor.d`.
+- Fix: use T3 Code's browser, one from nixpkgs, or one that Playwright or npm
+  put in its usual folder.

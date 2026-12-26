@@ -8,6 +8,42 @@ let
   cfg = config.dotfiles.network;
   inherit (config.dotfiles.platform) wsl;
   online = import ../../../../lib/online-probe.nix lib cfg.internetWatchdog.targets;
+
+  # Shell that defines `reboot_host` and `recovered` and sets `reboots` and
+  # `limit`, the seconds of an outage before a reboot. Reboots in a row that
+  # ended no outage double the wait from the second on, up to 4 hours, so a
+  # lasting one is retried less often but never given up on. The count of
+  # seconds starts with the service, so each boot gets the full wait.
+  rebootBackoff = base: ''
+    base=${toString base}
+    max=14400
+    count_file=$STATE_DIRECTORY/offline-reboots
+    reboots=$(cat "$count_file" 2>/dev/null || echo 0)
+    [[ $reboots =~ ^[0-9]+$ ]] || reboots=0
+    limit=$base
+    for (( i = 1; i < reboots && limit < max; i++ )); do
+      limit=$(( limit * 2 ))
+    done
+    if (( limit > max )); then
+      limit=$max
+    fi
+    echo "started after $reboots reboot(s) that did not help; the next comes $(( limit / 60 )) minutes into an outage"
+
+    recovered() {
+      if (( reboots > 0 )); then
+        echo 0 >"$count_file"
+        reboots=0
+        limit=$base
+      fi
+    }
+
+    reboot_host() {
+      echo $(( reboots + 1 )) >"$count_file"
+      sync "$count_file"
+      systemctl reboot --check-inhibitors=no
+      exit 0
+    }
+  '';
 in
 {
   config = lib.mkMerge [
@@ -23,51 +59,26 @@ in
               name = "internet-watchdog";
               runtimeInputs = [
                 pkgs.coreutils
+                pkgs.curl
                 pkgs.iputils
                 pkgs.systemd
               ];
               text = ''
-                # Seconds offline before a reboot. The count starts with this
-                # service, so each boot gets the full wait.
-                base=1200
-                max=14400
-
                 ${online}
-                # Reboots in a row that never got back online. Each one doubles
-                # the wait from the second on, up to `max`, so a lasting
-                # upstream outage is retried less often but never given up on.
-                state=$STATE_DIRECTORY/offline-reboots
-                reboots=$(cat "$state" 2>/dev/null || echo 0)
-                [[ $reboots =~ ^[0-9]+$ ]] || reboots=0
-                limit=$base
-                for (( i = 1; i < reboots && limit < max; i++ )); do
-                  limit=$(( limit * 2 ))
-                done
-                if (( limit > max )); then
-                  limit=$max
-                fi
-                echo "started after $reboots offline reboot(s); rebooting after $(( limit / 60 )) minutes offline"
-
+                ${rebootBackoff 1200}
                 last_ok=$SECONDS
                 while true; do
                   if online; then
                     if (( SECONDS - last_ok > 120 )); then
                       echo "internet back after $(( (SECONDS - last_ok) / 60 )) minutes"
                     fi
-                    if (( reboots > 0 )); then
-                      echo 0 >"$state"
-                      reboots=0
-                      limit=$base
-                    fi
+                    recovered
                     last_ok=$SECONDS
                   fi
                   down=$(( SECONDS - last_ok ))
                   if (( down >= limit )); then
                     echo "no internet for $(( down / 60 )) minutes; rebooting"
-                    echo $(( reboots + 1 )) >"$state"
-                    sync "$state"
-                    systemctl reboot --check-inhibitors=no
-                    exit 0
+                    reboot_host
                   elif (( down >= 120 )); then
                     echo "no internet for $(( down / 60 )) minutes"
                   fi
@@ -100,6 +111,7 @@ in
               name = "internet-link-reset";
               runtimeInputs = [
                 pkgs.coreutils
+                pkgs.curl
                 pkgs.iproute2
                 pkgs.iputils
               ];
@@ -192,7 +204,7 @@ in
 
     (lib.mkIf (cfg.tailscale.enable && cfg.tailscale.watchdog.enable && !wsl.enable) {
       systemd.services.tailscale-watchdog = {
-        description = "Restart tailscaled, then reboot, while the internet works but the tailnet does not";
+        description = "Repair tailscaled while the internet works but the tailnet does not";
         wantedBy = [ "multi-user.target" ];
         after = [ "tailscaled.service" ];
         serviceConfig = {
@@ -202,62 +214,90 @@ in
               runtimeInputs = [
                 config.services.tailscale.package
                 pkgs.coreutils
+                pkgs.curl
                 pkgs.iputils
                 pkgs.jq
                 pkgs.systemd
               ];
               text = ''
                 peers=(${lib.escapeShellArgs cfg.tailscale.watchdog.peers})
-                # Seconds without the tailnet while the internet is up.
+                # Seconds without the tailnet, while the internet is up, before
+                # the first restart. Each restart doubles the wait for the next.
                 restart_after=300
-                reboot_after=1800
+                restart_max=3600
 
                 ${online}
-                # Healthy while the control plane sees this node or any peer
+                ${lib.optionalString cfg.tailscale.watchdog.reboot (rebootBackoff 1800)}
+                # Prints `up`, `down`, or why only a person can bring the node
+                # back. `up` while the control plane sees this node or any peer
                 # answers, so neither a coordination-server outage nor the
-                # peers being down alone counts against it.
+                # peers being down alone counts as down.
                 tailnet() {
-                  local peer
-                  if tailscale status --json 2>/dev/null |
-                    jq -e '.BackendState == "Running" and .Self.Online == true' >/dev/null; then
-                    return 0
+                  local peer state
+                  state=$(tailscale status --json 2>/dev/null | jq -r '
+                    (.Self.KeyExpiry // "" | sub("\\.[0-9]+"; "")) as $expiry
+                    | if .BackendState | IN("Stopped", "NeedsLogin", "NeedsMachineAuth") then .BackendState
+                      elif ($expiry | try fromdateiso8601 catch infinite) < now then "key expired"
+                      elif .BackendState == "Running" and .Self.Online == true then "up"
+                      else "down" end') || state=down
+                  if [[ ''${state:=down} == down ]]; then
+                    for peer in "''${peers[@]}"; do
+                      if tailscale ping -c 1 --timeout 5s "$peer" >/dev/null 2>&1; then
+                        state=up
+                        break
+                      fi
+                    done
                   fi
-                  for peer in "''${peers[@]}"; do
-                    if tailscale ping -c 1 --timeout 5s "$peer" >/dev/null 2>&1; then
-                      return 0
-                    fi
-                  done
-                  return 1
+                  echo "$state"
                 }
 
                 last_ok=$SECONDS
-                restarted=0
+                next_restart=$restart_after
+                wait=$restart_after
+                held=""
                 while true; do
                   # Without internet the tailnet cannot work; that outage is
                   # the internet watchdog's.
-                  if ! online || tailnet; then
-                    if (( SECONDS - last_ok > 120 )); then
-                      echo "tailnet back after $(( (SECONDS - last_ok) / 60 )) minutes"
-                    fi
-                    last_ok=$SECONDS
-                    restarted=0
+                  if online; then
+                    state=$(tailnet)
                   else
+                    state=offline
+                  fi
+                  if [[ $state == down ]]; then
                     down=$(( SECONDS - last_ok ))
-                    if (( down >= reboot_after )); then
-                      echo "tailnet down for $(( down / 60 )) minutes with internet up; rebooting"
-                      systemctl reboot --check-inhibitors=no
-                      exit 0
-                    elif (( down >= restart_after && SECONDS - restarted >= restart_after )); then
+                    ${lib.optionalString cfg.tailscale.watchdog.reboot ''
+                      if (( down >= limit )); then
+                        echo "tailnet down for $(( down / 60 )) minutes with internet up; rebooting"
+                        reboot_host
+                      fi
+                    ''}
+                    if (( down >= next_restart )); then
                       echo "tailnet down for $(( down / 60 )) minutes with internet up; restarting tailscaled"
                       systemctl restart tailscaled.service || true
-                      restarted=$SECONDS
+                      wait=$(( wait * 2 > restart_max ? restart_max : wait * 2 ))
+                      next_restart=$(( down + wait ))
                     fi
+                  else
+                    if [[ $state == up ]]; then
+                      if (( SECONDS - last_ok > 120 )); then
+                        echo "tailnet back after $(( (SECONDS - last_ok) / 60 )) minutes"
+                      fi
+                      ${lib.optionalString cfg.tailscale.watchdog.reboot "recovered"}
+                      held=""
+                    elif [[ $state != offline && $state != "$held" ]]; then
+                      echo "leaving tailscaled alone: $state"
+                      held=$state
+                    fi
+                    last_ok=$SECONDS
+                    next_restart=$restart_after
+                    wait=$restart_after
                   fi
                   sleep 60
                 done
               '';
             }
           );
+          StateDirectory = "tailscale-watchdog";
           Restart = "always";
           RestartSec = 10;
         };

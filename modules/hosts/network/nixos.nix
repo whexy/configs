@@ -15,6 +15,31 @@ in
   config = lib.mkMerge [
     { networking.nftables.enable = cfg.nftables.enable; }
 
+    (lib.mkIf cfg.answerRefused.enable {
+      networking.firewall = {
+        rejectPackets = true;
+        # What passes every rule before it is refused.
+        extraInputRules = lib.mkOrder 2000 ''
+          counter comment "refused"
+        '';
+      };
+    })
+
+    (lib.mkIf cfg.consoleAddress.enable {
+      services.getty.helpLine = "IPv4: \\4  IPv6: \\6";
+    })
+
+    # Setting one entry drops glibc's defaults, so the rest repeats them.
+    (lib.mkIf cfg.preferIpv4.enable {
+      networking.getaddrinfo.precedence = {
+        "::1/128" = 50;
+        "::/0" = 40;
+        "2002::/16" = 30;
+        "::/96" = 20;
+        "::ffff:0:0/96" = 100;
+      };
+    })
+
     (lib.mkIf cfg.networkmanager.enable { networking.networkmanager.enable = true; })
 
     (lib.mkIf (cfg.tailscale.enable && !wsl) {

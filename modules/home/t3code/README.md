@@ -59,6 +59,28 @@ differently from GitHub's tarball (it lacks the directories of `.repos`'
 submodule links), so a home that evaluated a checkout locks a hash CI
 rejects.
 
+## Restore the database
+
+On the agent machines `t3code-backup.timer` copies `statev2.sqlite` once a day
+to `~/.local/state/t3code-backups` and keeps the last three. The copy lies on
+the same disk. When it fails, such as for lack of disk space, the older ones
+stay; `journalctl --user -u t3code-backup` says why. To take one now, run
+`systemctl --user start t3code-backup`.
+
+Restoring loses everything since the backup and stops every agent on the
+machine, so run it from a terminal outside T3 Code:
+
+```sh
+systemctl --user stop t3code
+cd ~/.t3/userdata
+mkdir before-restore && mv statev2.sqlite* before-restore/
+zstd -d ~/.local/state/t3code-backups/<backup>.sqlite.zst -o statev2.sqlite
+systemctl --user start t3code
+```
+
+The `-wal` and `-shm` files must move along with the database: SQLite would
+apply an old one to the restored file.
+
 ## Managed policy
 
 No policy lives in this repository. Each server follows

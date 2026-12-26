@@ -18,6 +18,33 @@ let
     ln -s ${pkgs.gcc}/bin/gcc ${pkgs.gcc}/bin/g++ "$out/bin/"
   '';
 
+  # Finds the libraries that builds outside a devshell most often ask for.
+  # Set here and not in the session, where a devshell's own pkg-config would
+  # find them too.
+  pkgConfig = pkgs.writeShellScriptBin "pkg-config" ''
+    export PKG_CONFIG_PATH="''${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}${
+      lib.concatMapStringsSep ":"
+        (pkg: "${lib.getDev pkg}/lib/pkgconfig:${lib.getDev pkg}/share/pkgconfig")
+        (
+          with pkgs;
+          [
+            bzip2
+            libffi
+            libusb1
+            libxml2
+            ncurses
+            openssl
+            readline
+            sqlite
+            xz
+            zlib
+            zstd
+          ]
+        )
+    }"
+    exec ${lib.getExe pkgs.pkg-config-unwrapped} "$@"
+  '';
+
   languages = with pkgs; {
     c = {
       description = "C/C++";
@@ -33,6 +60,7 @@ let
       ++ lib.optionals stdenv.hostPlatform.isLinux [
         gccCommands
         gdb
+        pkgConfig
         perSystem.pwndbg.pwndbg
       ];
       tools = [ clang-tools ];
@@ -97,6 +125,9 @@ let
         # most often import without declaring them.
         (python3.withPackages (p: [
           p.pillow
+          # Installing into this Python stays refused, with an error that
+          # points to a venv.
+          p.pip
           p.pyyaml
         ]))
         uv
@@ -140,13 +171,21 @@ in
     enable = lib.mkEnableOption "${language.description} editing support";
   }) languages;
 
-  config.home.packages = lib.concatLists (
-    lib.mapAttrsToList (
-      name: language:
-      lib.optionals cfg.${name}.enable (
-        language.packages or [ ]
-        ++ lib.optionals (cfg.neovim.enable && cfg.neovim.dev) (language.tools or [ ])
-      )
-    ) languages
-  );
+  config.home = {
+    packages = lib.concatLists (
+      lib.mapAttrsToList (
+        name: language:
+        lib.optionals cfg.${name}.enable (
+          language.packages or [ ]
+          ++ lib.optionals (cfg.neovim.enable && cfg.neovim.dev) (language.tools or [ ])
+        )
+      ) languages
+    );
+
+    # `npm install -g` would otherwise write to the store. The folder's bin is
+    # last on PATH (dotfiles.shell.userBinPath).
+    sessionVariables = lib.mkIf (cfg.javascript.enable && pkgs.stdenv.hostPlatform.isLinux) {
+      NPM_CONFIG_PREFIX = "$HOME/.local";
+    };
+  };
 }

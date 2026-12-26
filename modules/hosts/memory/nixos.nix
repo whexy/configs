@@ -1,6 +1,14 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  utils,
+  ...
+}:
 let
   cfg = config.dotfiles.memory;
+  swapFile = "/var/lib/swapfile";
+  swapUnit = "${utils.escapeSystemdPath swapFile}.swap";
 in
 {
   config = lib.mkMerge [
@@ -26,6 +34,49 @@ in
     # Without swap, memory pressure evicts page cache until the machine
     # thrashes; zram gives cold anonymous pages somewhere to go first.
     (lib.mkIf cfg.zramSwap.enable { zramSwap.enable = true; })
+
+    (lib.mkIf (cfg.diskSwap.size != null) {
+      # Without `size`, which would have NixOS write the whole file with dd and
+      # stall whatever shares the disk; fallocate only reserves the blocks.
+      swapDevices = [
+        {
+          device = swapFile;
+          # Below zram's 5.
+          priority = 1;
+          options = [ "nofail" ];
+        }
+      ];
+      systemd.services.make-swapfile = {
+        description = "Create ${swapFile}";
+        wantedBy = [ swapUnit ];
+        before = [
+          swapUnit
+          "shutdown.target"
+        ];
+        conflicts = [ "shutdown.target" ];
+        unitConfig = {
+          DefaultDependencies = false;
+          RequiresMountsFor = [ (dirOf swapFile) ];
+        };
+        path = [ pkgs.util-linux ];
+        serviceConfig = {
+          Type = "oneshot";
+          UMask = "0177";
+        };
+        script = ''
+          size=$(( ${toString cfg.diskSwap.size} * 1024 ** 3 ))
+          if [[ $(stat -c %s ${swapFile} 2>/dev/null) != "$size" ]]; then
+            rm -f ${swapFile}
+            fallocate -l "$size" ${swapFile}.new
+            mkswap ${swapFile}.new
+            mv ${swapFile}.new ${swapFile}
+          fi
+        '';
+      };
+      # Disk swap is slow and shares its disk, so earlyoom must not wait until
+      # it is nearly full, as its default of 10% would.
+      services.earlyoom.freeSwapThreshold = 20;
+    })
 
     # What `t3 service protect` sets up, which cannot write to /etc here. The
     # server's own half is in its unit (modules/home/t3code/services.nix).

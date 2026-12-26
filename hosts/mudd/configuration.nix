@@ -23,6 +23,7 @@
     virtualization.docker.pruneImagesAfter = "336h";
     agents.machineNote.repositories = "~/personal";
     platform.qemuGuest.enable = true;
+    memory.diskSwap.size = 16;
     # Leaves about 17 of mudd's 48 GiB to the agents, Nix and the system.
     virtualization.docker.memoryCap = "65%";
   };

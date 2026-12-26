@@ -15,7 +15,7 @@
       watchexec
       xh
       yazi
-      yq
+      (if stdenv.hostPlatform.isLinux then yq-go else yq)
     ];
   };
 }
