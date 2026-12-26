@@ -39,6 +39,7 @@ BY_KEY = RUNTIME / "by-key"
 PASSWORD = RUNTIME / "vnc-password"
 PROFILES = Path.home() / ".cache/agent-screens"
 X_SOCKETS = Path("/tmp/.X11-unix")
+SUDO = "/run/wrappers/bin/sudo"
 MAX = 40
 IDLE_SECONDS = 15
 
@@ -75,14 +76,33 @@ def answers(path: Path) -> bool:
     return True
 
 
-def tailscale_serve(*args: str) -> str:
-    # A screen works without anyone watching, so Tailscale must not hold it up.
+def served_ports() -> set[int]:
+    """The ports of screens that the tailnet reaches."""
     try:
-        return subprocess.run(
-            ["tailscale", "serve", *args], capture_output=True, text=True, timeout=5
+        status = subprocess.run(
+            ["tailscale", "serve", "status", "--json"], capture_output=True, text=True, timeout=5
         ).stdout
     except (FileNotFoundError, subprocess.TimeoutExpired):
-        return ""
+        return set()
+    ports = map(int, json.loads(status or "{}").get("TCP", {}))
+    return {p for p in ports if port(1) <= p <= port(MAX)}
+
+
+def tailscale_serve(*args: str) -> str:
+    """Changes what the tailnet reaches, and returns the error if it could not."""
+    # A screen works without anyone watching, so Tailscale must not hold it up.
+    # While any entry on the machine serves a Unix socket, as Rex's does,
+    # tailscaled takes changes from root alone.
+    try:
+        done = subprocess.run(
+            [SUDO, "-n", program("tailscale"), "serve", *args],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        return str(error)
+    return done.stderr.strip() if done.returncode else ""
 
 
 def start_unit(
@@ -143,13 +163,19 @@ def ancestors(pid: int) -> set[int]:
     return found
 
 
-def on_display(n: int, key: str, spare: set[int]) -> dict[int, str]:
+def ticks() -> int:
+    """Now, on the clock of the start times in /proc."""
+    return int(time.clock_gettime(time.CLOCK_BOOTTIME) * os.sysconf("SC_CLK_TCK"))
+
+
+def on_display(n: int, key: str, spare: set[int], since: int) -> dict[int, str]:
     """This user's processes on screen n that its slice does not hold, which are
     those the agent started from its own shell: pid -> start time.
 
     A shell loop that keeps restarting such a program is included too, found as
     a parent that carries the session's key. `spare` is the agent and what
-    started it."""
+    started it. What is older than `since`, when the screen was made, belongs to
+    an agent that lost an earlier screen of this number."""
     want = {f"DISPLAY={display(n)}".encode(), f"DISPLAY={display(n)}.0".encode()}
     mark = {f"AGENT_SCREEN_KEY={key}".encode(), f"CODEX_THREAD_ID={key}".encode()} if key else set()
     environments: dict[int, set[bytes]] = {}
@@ -166,7 +192,10 @@ def on_display(n: int, key: str, spare: set[int]) -> dict[int, str]:
         with contextlib.suppress(OSError):
             if f"/agent-screen-{n}.slice/" in Path(f"/proc/{pid}/cgroup").read_text():
                 continue
-            parent, found[pid] = process_stat(pid)
+            parent, started = process_stat(pid)
+            if int(started) < since:
+                continue
+            found[pid] = started
             while parent not in spare and not mark.isdisjoint(environments.get(parent, set())):
                 grandparent, found[parent] = process_stat(parent)
                 parent = grandparent
@@ -185,30 +214,30 @@ def signal_if_same(pid: int, started: str, sig: int) -> None:
             os.close(fd)
 
 
-def sweep(n: int, key: str, spare: set[int]) -> None:
+def sweep(n: int, key: str, spare: set[int], since: int) -> None:
     """Stops what the agent's shell started on screen n, before its number can
     go to another session. Asks for 3 seconds, then kills."""
     deadline = time.monotonic() + 3
     asked: dict[int, str] = {}
-    while running := on_display(n, key, spare):
+    while running := on_display(n, key, spare, since):
         for pid, started in running.items():
             if asked.get(pid) != started:
                 signal_if_same(pid, started, signal.SIGTERM)
         asked |= running
         if time.monotonic() > deadline:
             for _ in range(2):
-                for pid, started in on_display(n, key, spare).items():
+                for pid, started in on_display(n, key, spare, since).items():
                     signal_if_same(pid, started, signal.SIGKILL)
                 time.sleep(0.1)
             return
         time.sleep(0.1)
 
 
-def clean(n: int, key: str = "", spare: set[int] | None = None) -> None:
-    """Removes everything of screen n."""
-    sweep(n, key, spare or set())
+def clean(n: int) -> None:
+    """Removes everything of screen n but what the agent's shell started."""
     subprocess.run(["systemctl", "--user", "stop", f"agent-screen-{n}.slice"], capture_output=True)
-    tailscale_serve(f"--tcp={port(n)}", "off")
+    if port(n) in served_ports():
+        tailscale_serve(f"--tcp={port(n)}", "off")
     shutil.rmtree(PROFILES / str(n), ignore_errors=True)
     x_socket(n).unlink(missing_ok=True)
 
@@ -218,6 +247,7 @@ class Screens:
     def __init__(self) -> None:
         self.live: dict[int, str] = {}  # n -> label
         self.keys: dict[int, str] = {}  # n -> session key
+        self.since: dict[int, int] = {}  # n -> when it was made
         self.lock = threading.Lock()
 
     def create(self, label: str, key: str, spare: set[int]) -> int:
@@ -229,6 +259,7 @@ class Screens:
             if n is None:
                 raise RuntimeError(f"all {MAX} screens are in use")
             self.live[n] = label
+            self.since[n] = ticks()
         try:
             self.start(n, label, key)
         except BaseException:
@@ -265,7 +296,8 @@ class Screens:
         openbox = [program("openbox"), "--config-file", f"{look}/openbox.xml"]
         start_unit(n, openbox, path=path, restart=True)
         start_unit(n, [f"{look}/panel"], path=path, restart=True)
-        tailscale_serve("--bg", f"--tcp={port(n)}", f"tcp://localhost:{port(n)}")
+        if error := tailscale_serve("--bg", f"--tcp={port(n)}", f"tcp://localhost:{port(n)}"):
+            print(f"nobody can watch screen {n}: {error}", file=sys.stderr, flush=True)
         if re.fullmatch(r"[A-Za-z0-9-]{8,64}", key):
             self.keys[n] = key
             BY_KEY.mkdir(mode=0o700, exist_ok=True)
@@ -278,7 +310,8 @@ class Screens:
         # A newer screen of the same session keeps the file.
         if key and key not in self.keys.values():
             (BY_KEY / key).unlink(missing_ok=True)
-        clean(n, key, spare)
+        sweep(n, key, spare, self.since[n])
+        clean(n)
         with self.lock:
             self.live.pop(n, None)
 
@@ -379,24 +412,24 @@ def write_password() -> None:
 
 
 def remove_leftovers() -> None:
-    """Clears the screens of a service that was killed: nobody holds them."""
-    keys: dict[int, str] = {}
+    """Clears the screens of a service that was killed: nobody holds them.
+
+    Their agents may live on, so nothing that their shells started is stopped.
+    A program that was on such a screen ends with its X server."""
+    left: set[int] = set()
     for path in BY_KEY.glob("*"):
         if found := re.fullmatch(r":2(\d\d)", path.read_text().strip()):
-            keys[int(found[1])] = path.name
+            left.add(int(found[1]))
         path.unlink()
     units = subprocess.run(
         ["systemctl", "--user", "list-units", "--plain", "--no-legend", "agent-screen-*.slice"],
         capture_output=True,
         text=True,
     ).stdout
-    left = {int(n) for n in re.findall(r"agent-screen-(\d+)\.slice", units)} | set(keys)
-    served = tailscale_serve("status", "--json")
-    if served:
-        ports = map(int, json.loads(served).get("TCP", {}))
-        left |= {p - port(0) for p in ports if port(1) <= p <= port(MAX)}
+    left |= {int(n) for n in re.findall(r"agent-screen-(\d+)\.slice", units)}
+    left |= {p - port(0) for p in served_ports()}
     for n in left:
-        clean(n, keys.get(n, ""))
+        clean(n)
 
 
 def serve() -> None:
@@ -457,15 +490,24 @@ def menu() -> str:
 
 
 def check() -> dict[str, str]:
+    watchable = False
     try:
         with connect() as connection:
             connection.settimeout(30)
             reply = request(connection, {"op": "create", "label": "health check"})
+            watchable = reply.get("port") in served_ports()
         problem = reply.get("error", "")
     except (OSError, ValueError) as error:
         problem = f"the service does not answer ({error})"
+    if not problem and not watchable:
+        return {
+            "status": "WARN",
+            "detail": "a new screen opened, but its port is not open to the tailnet",
+            "effect": "The owner cannot watch or take over an agent's screen.",
+            "fix": "Read `journalctl --user -u agent-screens -n 50` and `tailscale serve status`.",
+        }
     if not problem:
-        return {"status": "ok", "detail": "a new screen opened"}
+        return {"status": "ok", "detail": "a new screen opened, and the tailnet reaches it"}
     return {
         "status": "FAIL",
         "detail": problem,
