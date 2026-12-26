@@ -144,13 +144,13 @@ evaluate_warm() {
 }
 
 # Building needs a check's .drv closure in the Pod's own store, thousands of
-# files that hardly differ between commits. So the closure of what the last run
-# built is copied beside the evaluation, and build_checks adds the difference.
-last_built=$warm/last-built-checks
+# files that hardly differ between commits. So what the last run copied is
+# copied beside the evaluation, and build_checks adds the difference.
+last_copied=$warm/last-copied-checks
 seeding=
 seed_derivations() {
   local drvs
-  mapfile -t drvs <"$last_built" || return 0
+  mapfile -t drvs <"$last_copied" || return 0
   [ ${#drvs[@]} -gt 0 ] || return 0
   nix copy --quiet --derivation --no-check-sigs --from "$warm" "${drvs[@]}" ||
     echo "Could not copy the last run's derivations"
@@ -194,6 +194,7 @@ $caches"
     if [ -n "$check_lines" ]; then
       [ -z "$seeding" ] || wait "$seeding" || true
       nix copy --derivation --no-check-sigs --from "$warm" "${rest[@]%^*}" || return 1
+      printf '%s\n' "${rest[@]%^*}" >"$last_copied" || true
     fi
     while read -r path; do
       cached[$path]=1
@@ -204,9 +205,6 @@ $caches"
   done <<<"$lines"
   echo "Checks: $(wc -l <<<"$lines") in total, ${#build[@]} to build"
   if [ ${#build[@]} -gt 0 ]; then
-    if [ -n "$check_lines" ]; then
-      printf '%s\n' "${build[@]%^*}" >"$last_built" || true
-    fi
     # The update lane builds packages before it checks, so what builds here
     # is mostly linters and wrappers; four cores keep a larger build near the
     # job's weight, which nothing caps.
@@ -270,7 +268,7 @@ narinfo-cache-negative-ttl = 0"
   for part in "${parts[@]}"; do
     [ "$part" = nixos ] || others+=("$part")
   done
-  if has checks && [ -s "$last_built" ]; then
+  if has checks && [ -s "$last_copied" ]; then
     seed_derivations &
     seeding=$!
   fi
