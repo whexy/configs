@@ -3,7 +3,7 @@
 # for agents agent-settings manages, the model picker and the activation that
 # reconciles their native settings. Each agent's own module only declares
 # its entry.
-{
+args@{
   config,
   lib,
   pkgs,
@@ -13,6 +13,7 @@
 let
   cfg = config.dotfiles.agents;
   agentSettings = lib.getExe perSystem.self.agent-settings;
+  machineNote = args.osConfig.dotfiles.agents.machineNote.text or "";
 
   harness = lib.types.submodule (
     { name, ... }:
@@ -157,10 +158,18 @@ in
       file = lib.mapAttrs' (
         _: h:
         lib.nameValuePair h.rules.file (
-          if h.rules.extraText == "" then
+          if machineNote == "" && h.rules.extraText == "" then
             { source = ./global-rules.md; }
           else
-            { text = builtins.readFile ./global-rules.md + "\n" + h.rules.extraText; }
+            {
+              text = lib.concatStringsSep "\n" (
+                [ (builtins.readFile ./global-rules.md) ]
+                ++ lib.filter (text: text != "") [
+                  machineNote
+                  h.rules.extraText
+                ]
+              );
+            }
         )
       ) cfg.harnesses;
 

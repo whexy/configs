@@ -8,8 +8,11 @@ alike, with the same rules, skills and MCP servers.
 Each agent's module declares one entry in `dotfiles.agents.harnesses`: its
 package, instructions file, skill root, and the model picker agent-settings
 runs for it. [`harnesses.nix`](harnesses.nix) renders every entry the same
-way. Every agent reads [`global-rules.md`](global-rules.md), with its own
-`rules.extraText` after it.
+way. Every agent reads [`global-rules.md`](global-rules.md), then the note about
+its machine where the system has one (`dotfiles.agents.machineNote`, written
+from the host's configuration in
+[`machine-note`](../../hosts/agents/machine-note/nixos.nix)), then its own
+`rules.extraText`.
 
 Agents never read each other's config. What they share comes from options:
 

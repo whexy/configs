@@ -52,6 +52,8 @@ The body:
 - State what the code does, not how you found out. No narrative of the
   investigation, no rejected hypotheses unless a reader would otherwise
   repeat the mistake; then say it in one line as a gotcha.
+- For a problem with a machine, write what you see, a command that confirms it,
+  the fix, and what is still open.
 - When updating, rewrite stale claims in place and refresh the frontmatter.
   Do not append a changelog; git history keeps it.
 

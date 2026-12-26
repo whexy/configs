@@ -10,7 +10,7 @@
 # that has no alias there fails with `model_not_found`. That mode sends no
 # headers of our own, so it cannot pass Cloudflare Access: agy takes the
 # gateway's tailnet origin, or the relay where the home has one.
-{
+args@{
   config,
   lib,
   pkgs,
@@ -18,6 +18,7 @@
   ...
 }:
 let
+  sessionStart = args.osConfig.dotfiles.agents.sessionStartCommand or null;
   cfg = config.dotfiles.agents;
   gateways = config.dotfiles.llmGateways;
   relay = config.dotfiles.tailnetRelay;
@@ -70,6 +71,23 @@ in
       # A store file, so `agy mcp add` cannot write to it.
       file.".gemini/config/mcp_config.json".text = builtins.toJSON {
         mcpServers = cfg.mcp.rendered.agy;
+      };
+      # agy takes a hook's output as JSON only.
+      file.".gemini/config/hooks.json" = lib.mkIf (sessionStart != null) {
+        text = builtins.toJSON {
+          session-start.SessionStart = [
+            {
+              type = "command";
+              command = "${pkgs.writeShellScript "agy-session-start" ''
+                ${sessionStart} </dev/null | ${lib.getExe pkgs.jq} -Rs '
+                  if . == "" then {} else
+                    {injectSteps: [{systemMessage: {systemMessage: .}}]}
+                  end'
+              ''}";
+              timeout = 5;
+            }
+          ];
+        };
       };
       activation.agySettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         run ${lib.getExe geminiProvider}

@@ -1,4 +1,4 @@
-{
+args@{
   config,
   lib,
   pkgs,
@@ -14,6 +14,7 @@ let
     access = config.dotfiles.cloudflareAccess.serviceToken;
     policy = flake.lib.agentPolicy;
     mcpServers = cfg.mcp.rendered.opencode;
+    sessionStart = args.osConfig.dotfiles.agents.sessionStartCommand or null;
   };
 in
 {

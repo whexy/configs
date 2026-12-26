@@ -94,6 +94,7 @@ Read the matching page before working on:
 | agenix secrets, machine keys, rekeying                 | `secrets/README.md`                             |
 | `cf` and the Cloudflare tokens                         | `modules/home/tooling/cloudflare/README.md`     |
 | Package updaters and the nightly update                | `packages/update/README.md`                     |
+| `check-machine` and the line at session start          | `packages/check-machine/README.md`              |
 | Auto-upgrade, CI's `announce` step, rollout keys       | `packages/dotfiles-upgraded/README.md`          |
 | CI lanes and failure repair                            | comments in `.woodpecker.yml` and `ci/`         |
 | The tab host (unkernel)                                | `hosts/tab/README.md`                           |

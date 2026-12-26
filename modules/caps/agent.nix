@@ -23,5 +23,7 @@ in
     boot.assessment.enable = lib.mkDefault ownsKernel;
     agentScreens.enable = lib.mkDefault true;
     user.raiseOpenFiles.enable = lib.mkDefault true;
+    agents.machineNote.enable = lib.mkDefault true;
+    monitoring.checkMachine.enable = lib.mkDefault true;
   };
 }

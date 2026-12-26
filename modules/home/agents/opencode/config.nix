@@ -6,6 +6,8 @@
   access,
   policy,
   mcpServers,
+  # The session-start command, or null for none.
+  sessionStart,
 }:
 {
   "$schema" = "https://opencode.ai/v2/config.json";
@@ -45,7 +47,11 @@
         searchUrl = "https://search.clusters.work";
       };
     }
-  ];
+  ]
+  ++ lib.optional (sessionStart != null) {
+    package = "${./plugins/session-start}";
+    options.command = sessionStart;
+  };
   # Registered by the plugin above; models with hosted search do not see it.
   websearch.provider = "searxng";
   mcp.servers = mcpServers;

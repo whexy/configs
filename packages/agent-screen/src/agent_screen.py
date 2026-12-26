@@ -4,6 +4,7 @@ pointer, keyboard, window manager and browser profile.
   agent-screen list       the live screens: address, display and owner
   agent-screen password   the VNC password, on a terminal only
   agent-screen hold       create a screen and keep it until Enter
+  agent-screen check      open and close a screen, for check-machine
   agent-screen menu       the desktop's menu, for openbox
   agent-screen serve      the service; systemd starts it when it is needed
 
@@ -455,6 +456,24 @@ def menu() -> str:
     )
 
 
+def check() -> dict[str, str]:
+    try:
+        with connect() as connection:
+            connection.settimeout(30)
+            reply = request(connection, {"op": "create", "label": "health check"})
+        problem = reply.get("error", "")
+    except (OSError, ValueError) as error:
+        problem = f"the service does not answer ({error})"
+    if not problem:
+        return {"status": "ok", "detail": "a new screen opened"}
+    return {
+        "status": "FAIL",
+        "detail": problem,
+        "effect": "Agents cannot see or use graphical programs.",
+        "fix": "Read `journalctl --user -u agent-screens -n 50`, and tell the owner.",
+    }
+
+
 def main() -> None:
     match sys.argv[1:]:
         case ["serve"]:
@@ -470,6 +489,8 @@ def main() -> None:
             with connect() as connection:
                 print(request(connection, {"op": "create", "label": "manual"}))
                 input("Press Enter to close the screen. ")
+        case ["check"]:
+            print(json.dumps(check()))
         case ["menu"]:
             print(menu())
         case _:
