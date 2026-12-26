@@ -1,5 +1,5 @@
 diff --git a/src/firefox/dom.ts b/src/firefox/dom.ts
-index 9e9adca..5d8bb09 100644
+index 9e9adca..37c987e 100644
 --- a/src/firefox/dom.ts
 +++ b/src/firefox/dom.ts
 @@ -189,7 +189,9 @@ const PRESENCE_SCRIPT = `(selector, text) => {
@@ -13,7 +13,17 @@ index 9e9adca..5d8bb09 100644
      );
    }
    // An element with display: contents, like a slot, has no box for checkVisibility() to find, so
-@@ -221,7 +223,35 @@ const PRESENCE_SCRIPT = `(selector, text) => {
+@@ -207,7 +209,8 @@ const PRESENCE_SCRIPT = `(selector, text) => {
+       return '';
+     }
+     if (node.checkVisibility()) {
+-      return node.innerText;
++      // SVG elements have no innerText
++      return node.innerText ?? node.textContent ?? '';
+     }
+     if (!isContents(node)) {
+       return '';
+@@ -221,7 +224,35 @@ const PRESENCE_SCRIPT = `(selector, text) => {
      }
      return isShown(root.host) ? [...root.childNodes].map(textOf).join('\\n') : '';
    };
@@ -50,7 +60,20 @@ index 9e9adca..5d8bb09 100644
  }`;
  
  export class DomInteractions {
-@@ -265,7 +295,7 @@ export class DomInteractions {
+@@ -248,7 +279,11 @@ export class DomInteractions {
+       try {
+         const isVisible = await this.bidi.callFunction(
+           context,
+-          'el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })',
++          // Transparent checkboxes and radio buttons stay so: their label is drawn instead
++          `el => el.checkVisibility({
++            opacityProperty: !el.matches('input[type=checkbox], input[type=radio]'),
++            visibilityProperty: true,
++          })`,
+           [el]
+         );
+         if (isVisible) {
+@@ -265,7 +300,7 @@ export class DomInteractions {
    private async scrollAndGetInViewCenterPoint(
      context: BrowsingContext.BrowsingContext,
      el: Script.SharedReference
@@ -59,7 +82,7 @@ index 9e9adca..5d8bb09 100644
      return await this.bidi.callFunction(
        context,
        `
-@@ -275,11 +305,33 @@ export class DomInteractions {
+@@ -275,11 +310,57 @@ export class DomInteractions {
            el.scrollIntoView({ behavior: "instant" });
            rect = el.getBoundingClientRect();
          }
@@ -75,22 +98,46 @@ index 9e9adca..5d8bb09 100644
 +          const bottom = Math.min(Math.max(rect.bottom, 0), innerHeight);
 +          return { x: (left + right) / 2, y: (top + bottom) / 2 };
 +        };
-+        const hitAt = ({ x, y }) => el.getRootNode().elementFromPoint(x, y);
++        const doc = el.ownerDocument;
++        // What is really on top, looking into open shadow roots
++        const hitAt = ({ x, y }) => {
++          let hit = doc.elementFromPoint(x, y);
++          for (let i = 0; hit?.shadowRoot && i < 20; i++) {
++            const inner = hit.shadowRoot.elementFromPoint(x, y);
++            if (!inner || inner === hit) {
++              break;
++            }
++            hit = inner;
++          }
++          return hit;
++        };
++        // In the tree that is rendered: a link in a shadow root can wrap a text that is slotted in
++        const isInside = (node, ancestor) => {
++          for (let n = node; n; n = n.assignedSlot ?? n.parentElement ?? n.getRootNode().host) {
++            if (n === ancestor) {
++              return true;
++            }
++          }
++          return false;
++        };
++        const isInput = el.matches('input, select, textarea, [role=checkbox], [role=radio], [role=switch]');
++        const isOwn = (hit) => !hit || isInside(hit, el) || isInside(el, hit)
++          // Custom checkboxes and fields put a sibling on top of the input
++          || (isInput && el.parentElement !== doc.body && el.parentElement?.contains(hit))
++          || [...(el.labels ?? [])].some((label) => label.contains(hit));
 +        let point = center();
 +        let hit = hitAt(point);
-+        if (hit && !el.contains(hit)) {
-+          // Inside the window, but scrolled out of its own panel or under a sticky header
-+          el.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
-+          rect = el.getBoundingClientRect();
-+          point = center();
-+          hit = hitAt(point);
++        // Inside the window, but scrolled out of its own panel, or else under a sticky header.
++        // No further than needed, because scrolling closes some menus.
++        for (const block of ["nearest", "center"]) {
++          if (hit && !isInside(hit, el) && !(isOwn(hit) && isInput)) {
++            el.scrollIntoView({ behavior: "instant", block, inline: "nearest" });
++            rect = el.getBoundingClientRect();
++            point = center();
++            hit = hitAt(point);
++          }
 +        }
-+        // Custom checkboxes and fields put a sibling on top of the input
-+        const isInput = el.matches('input, select, textarea, [role=checkbox], [role=radio], [role=switch]');
-+        const isOwn = !hit || el.contains(hit) || hit.contains(el)
-+          || (isInput && el.parentElement !== el.ownerDocument.body && el.parentElement?.contains(hit))
-+          || [...(el.labels ?? [])].some((label) => label.contains(hit));
-+        if (isOwn) {
++        if (isOwn(hit)) {
 +          return point;
 +        }
 +        const name = (hit.getAttribute('aria-label') || hit.textContent || '').trim().slice(0, 40);
@@ -98,7 +145,7 @@ index 9e9adca..5d8bb09 100644
        }
        `,
        [el]
-@@ -306,6 +358,43 @@ export class DomInteractions {
+@@ -306,6 +387,43 @@ export class DomInteractions {
      });
    }
  
@@ -142,7 +189,7 @@ index 9e9adca..5d8bb09 100644
    /**
     * Wait until an element or text shows up, or with gone until it disappears. A page that
     * navigates in the meantime is searched again once its new document is there, so a failed
-@@ -318,6 +407,7 @@ export class DomInteractions {
+@@ -318,6 +436,7 @@ export class DomInteractions {
    ): Promise<number> {
      const { selector, text, gone = false, timeout = 5000 } = options;
      const started = Date.now();
@@ -150,7 +197,7 @@ index 9e9adca..5d8bb09 100644
      for (;;) {
        let present: boolean | undefined;
        let failure: Error | undefined;
-@@ -336,8 +426,15 @@ export class DomInteractions {
+@@ -336,8 +455,15 @@ export class DomInteractions {
        }
        const waited = Date.now() - started;
        if (present !== undefined && present !== gone) {
@@ -167,12 +214,15 @@ index 9e9adca..5d8bb09 100644
        if (waited >= timeout) {
          if (failure) {
            throw failure;
-@@ -366,7 +463,12 @@ export class DomInteractions {
+@@ -366,7 +492,15 @@ export class DomInteractions {
    ): Promise<void> {
      const { context: frame, element: el } = await this.resolveUid(context, uid);
      await this.waitForVisible(frame, el);
 -    const { x, y } = await this.scrollAndGetInViewCenterPoint(frame, el);
 +    const { x, y, coveredBy } = await this.scrollAndGetInViewCenterPoint(frame, el);
++    if (await this.bidi.callFunction<boolean>(frame, "(el) => el.matches(':disabled')", [el])) {
++      throw new Error(`${uid} is disabled. Nothing was clicked. An earlier choice may be missing.`);
++    }
 +    if (coveredBy) {
 +      throw new Error(
 +        `${uid} is covered by ${coveredBy}, which would get the click instead. Nothing was clicked. Close what covers it, or click that if you meant it.`
@@ -181,7 +231,7 @@ index 9e9adca..5d8bb09 100644
      const actions: Input.PointerSourceAction[] = [
        { type: 'pointerMove', x, y },
        { type: 'pointerDown', button: 0 },
-@@ -631,7 +733,7 @@ export class DomInteractions {
+@@ -631,7 +765,7 @@ export class DomInteractions {
      );
      if (!focused) {
        throw new Error(
@@ -372,7 +422,7 @@ index 89556f4..a7eddf7 100644
    const mixedAttrs: Array<'checked' | 'pressed'> = ['checked', 'pressed'];
    for (const attr of mixedAttrs) {
 diff --git a/src/firefox/snapshot/injected/elementCollector.ts b/src/firefox/snapshot/injected/elementCollector.ts
-index 4592d12..933e969 100644
+index 4592d12..7e863a1 100644
 --- a/src/firefox/snapshot/injected/elementCollector.ts
 +++ b/src/firefox/snapshot/injected/elementCollector.ts
 @@ -22,11 +22,6 @@ const INTERACTIVE_TAGS = [
@@ -387,27 +437,45 @@ index 4592d12..933e969 100644
  /**
   * Max direct text content length for containers
   */
-@@ -115,19 +110,6 @@ function getDirectTextContent(el: Element): string {
-   return text.trim();
+@@ -116,16 +111,20 @@ function getDirectTextContent(el: Element): string {
  }
  
--/**
+ /**
 - * Check if element has interactive descendants
-- */
++ * Check if element is a checkbox or radio button that is transparent because its label is drawn
++ * instead. It alone knows whether the choice is taken.
+  */
 -function hasInteractiveDescendant(el: Element): boolean {
 -  for (const child of getFlatTreeChildren(el)) {
 -    const tag = child.tagName.toLowerCase();
 -    if (INTERACTIVE_TAGS.indexOf(tag) !== -1 || child.hasAttribute('role')) {
 -      return true;
 -    }
--  }
++function isStyledToggle(el: Element): boolean {
++  if (!el.matches('input[type=checkbox], input[type=radio]')) {
++    return false;
+   }
 -  return false;
--}
--
++  const style = window.getComputedStyle(el);
++  return (
++    style.display !== 'none' &&
++    style.visibility !== 'hidden' &&
++    el.parentElement !== null &&
++    isVisible(el.parentElement)
++  );
+ }
+ 
  /**
-  * Check if element is relevant for snapshot
-  * Filters out hidden/irrelevant elements
-@@ -169,24 +151,18 @@ export function isRelevant(el: Element): boolean {
+@@ -139,7 +138,7 @@ export function isRelevant(el: Element): boolean {
+ 
+   // Check visibility
+   if (!isVisible(el)) {
+-    return false;
++    return isStyledToggle(el);
+   }
+ 
+   const tag = el.tagName.toLowerCase();
+@@ -169,24 +168,18 @@ export function isRelevant(el: Element): boolean {
      return true;
    }
  

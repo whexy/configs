@@ -46,7 +46,8 @@ agent holds Firefox, wait a few minutes and try again.
 - Keep a snapshot that is too long with `saveTo: true` and search the file.
   Other folders are refused. Delete it when you are done.
 - To read results, use `get_page_text`: it is shorter and has the full text,
-  which snapshots cut.
+  which snapshots cut. It lacks some dates, such as the ages on GitHub: take
+  those from a snapshot.
 - Screenshots are saved to disk with whatever they show. Take one only when
   the layout matters, and prefer `screenshot_by_uid`.
 
@@ -82,11 +83,15 @@ agent holds Firefox, wait a few minutes and try again.
   month, let its prices load, snapshot, click the day. The calendar redraws
   after the first day, sometimes twice: snapshot before the second one, and
   again if its uid is stale.
-- **Filters:** set one, check that it shows as checked, then set the next. The
+- **Filters and options:** set one, check that it shows as checked, then set the
+  next. Later steps are often `disabled` until the earlier ones are done. The
   site may use another word, such as "Home" for an entire home. Results can
   stay old for a moment after the heading changes: compare the first one.
 - **Clicks:** "covered by" means nothing was clicked. Close the popup or banner
-  it names.
+  it names. If nothing is in the way, `press_key` Enter with the uid of the
+  link or button.
+- **Menus:** some load their options on the first click and show nothing.
+  Snapshot, then click once more.
 - **Before you submit:** take one snapshot and compare every field with what
   they asked for. Sites fill in their own defaults, or the last search.
 
