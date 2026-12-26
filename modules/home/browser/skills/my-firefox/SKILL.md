@@ -25,14 +25,19 @@ agent holds Firefox, wait a few minutes and try again.
 
 ## See the page
 
-- Start with one `take_snapshot` with `maxLines: 400` and no selector. It lists
-  every field, button and text. Do not guess selectors for what you have not
-  seen.
+- Start on a new page with one `take_snapshot` with `maxLines: 400` and no
+  selector. It lists every field, button and text. Do not guess selectors for
+  what you have not seen.
+- After that, look only at the part you work on: `selector` with the form or
+  panel, or `filter`. A whole snapshot after each click costs up to 20,000
+  characters, and hides what changed.
 - To find one thing in a long page, use `filter` with a word from its label,
   such as `filter: "done"` for the button that closes a calendar. An open
   calendar can add 1,000 lines. It reads one line at a time, and a site that
   highlights what you typed splits "Seattle" into "Sea" and "ttle": filter on
   another word of the label, such as the airport code.
+- Replies end with `Page:` when the address has changed. If it is not where you
+  meant to go, stop and read that page.
 - Snapshot again after each step that changes the page, and use only uids from
   the newest one. "Stale" means the page redrew that part: snapshot, then click.
 - A calendar, menu or suggestion list can be inside its form or at the end of
@@ -49,14 +54,20 @@ agent holds Firefox, wait a few minutes and try again.
 - Then read the page. If it still says "Loading results...", wait with `gone`
   for that exact text, once: some pages keep it after they finish, so when the
   results are there, go on.
-- Allow 20 seconds. If the wait fails, read the page before you wait again: it
-  may show an error, or the result in other words.
+- For suggestions and calendars, wait for `[role="option"]` or take a snapshot.
+  Do not guess their wording: a wrong guess costs the whole timeout.
+- Allow 20 seconds. If the wait fails, `get_page_text` before you do anything
+  again: it may show an error, a check such as "I am human", or the result in
+  other words.
 - If a snapshot is almost empty, the page is still drawing. Take it again.
 
 ## Fill in a form
 
+- **Popups first:** a field that "cannot receive keyboard focus" is often behind
+  one. Close it, then snapshot again.
 - **Text:** `fill_by_uid`. If the page ignores it, click the field, press
-  `meta+a`, then `type_text`.
+  `meta+a`, then `type_text`. A page that redraws can drop letters or the whole
+  text, most often in the field after the one you just filled: check it.
 - **Suggestions:** type, `wait_for` the option, click the option. Text that was
   only typed often does not count.
 - **Dates:** click the field, `type_text` the date with `submitKey: "Tab"`,
@@ -75,6 +86,9 @@ error, such as "Something went wrong", instead of a CAPTCHA. Reload once:
 `navigate_page` without a `url`. If the error stays, stop: leave the tab open
 with the form filled in, and ask them to press the button themselves. Never try
 to get around a CAPTCHA or a block.
+
+Some sites give no error, and send every search to a general page instead, such
+as Booking.com. Search once more at most, then hand over in the same way.
 
 ## Ask first
 

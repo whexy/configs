@@ -25,6 +25,8 @@ pkgs.buildNpmPackage (finalAttrs: {
   # `saveTo: true` arrives as a string and names a file. The patch also adds
   # `filter` to snapshots, and a reload to `navigate_page`, which otherwise
   # takes `list_pages` and so shows the agent the user's other tabs.
+  # Sites replace what they just showed, so waits, clicks and snapshots first
+  # let the page come to rest, and replies name the page when it has changed.
   patches = [ ./snapshot.patch ];
 
   nativeBuildInputs = [ pkgs.makeWrapper ];

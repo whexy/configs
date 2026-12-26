@@ -1,5 +1,5 @@
 diff --git a/src/firefox/dom.ts b/src/firefox/dom.ts
-index 9e9adca..91a64b5 100644
+index 9e9adca..a9c9607 100644
 --- a/src/firefox/dom.ts
 +++ b/src/firefox/dom.ts
 @@ -189,7 +189,9 @@ const PRESENCE_SCRIPT = `(selector, text) => {
@@ -13,7 +13,7 @@ index 9e9adca..91a64b5 100644
      );
    }
    // An element with display: contents, like a slot, has no box for checkVisibility() to find, so
-@@ -221,7 +223,16 @@ const PRESENCE_SCRIPT = `(selector, text) => {
+@@ -221,7 +223,35 @@ const PRESENCE_SCRIPT = `(selector, text) => {
      }
      return isShown(root.host) ? [...root.childNodes].map(textOf).join('\\n') : '';
    };
@@ -28,14 +28,141 @@ index 9e9adca..91a64b5 100644
 +    return inner.length > 0 ? inner.some(showsText) : isOpaque(el.host ?? el);
 +  };
 +  return roots.some((root) => rootText(root).includes(text) && showsText(root.body ?? root));
++}`;
++
++const SETTLE_QUIET_MS = 250;
++const SETTLE_MAX_MS = 2000;
++
++// Attributes are left out: carousels and spinners change them for as long as the page is open.
++// Short calls, because a call that is pending when the page navigates is never answered.
++const SETTLE_SCRIPT = `(quiet) => {
++  const state = (globalThis.settleState ??= { changed: performance.now() });
++  state.observer ??= new MutationObserver(() => {
++    state.changed = performance.now();
++  });
++  state.observer.observe(document, { childList: true, characterData: true, subtree: true });
++  const isQuiet = performance.now() - state.changed >= quiet;
++  if (isQuiet) {
++    state.observer.disconnect();
++    delete globalThis.settleState;
++  }
++  return { isQuiet, url: location.href };
  }`;
  
  export class DomInteractions {
+@@ -306,6 +336,43 @@ export class DomInteractions {
+     });
+   }
+ 
++  /**
++   * Wait until the page has stopped changing for a moment. Sites replace what they just showed,
++   * and a UID taken before that is stale. Best-effort: a page that never rests, or that an open
++   * dialog blocks, only costs the maximum.
++   * @returns URL of the page, if it could be read
++   */
++  async settle(context: BrowsingContext.BrowsingContext): Promise<string | undefined> {
++    const deadline = Date.now() + SETTLE_MAX_MS;
++    let url: string | undefined;
++    while (Date.now() < deadline) {
++      let timer: NodeJS.Timeout | undefined;
++      try {
++        const state = await Promise.race([
++          this.bidi.callFunction<{ isQuiet: boolean; url: string }>(
++            context,
++            SETTLE_SCRIPT,
++            [nativeToLocalValue(SETTLE_QUIET_MS)],
++            'wait_for'
++          ),
++          new Promise<undefined>((resolve) => {
++            timer = setTimeout(() => resolve(undefined), 500);
++          }),
++        ]);
++        url = state?.url ?? url;
++        if (state?.isQuiet) {
++          return url;
++        }
++      } catch {
++        // The page is navigating
++      } finally {
++        clearTimeout(timer);
++      }
++      await new Promise((r) => setTimeout(r, 50));
++    }
++    return url;
++  }
++
+   /**
+    * Wait until an element or text shows up, or with gone until it disappears. A page that
+    * navigates in the meantime is searched again once its new document is there, so a failed
+@@ -318,6 +385,7 @@ export class DomInteractions {
+   ): Promise<number> {
+     const { selector, text, gone = false, timeout = 5000 } = options;
+     const started = Date.now();
++    let settled = false;
+     for (;;) {
+       let present: boolean | undefined;
+       let failure: Error | undefined;
+@@ -336,8 +404,15 @@ export class DomInteractions {
+       }
+       const waited = Date.now() - started;
+       if (present !== undefined && present !== gone) {
+-        return waited;
++        if (settled) {
++          return waited;
++        }
++        // The page may be about to replace what matched, so it has to match again after that
++        await this.settle(context);
++        settled = true;
++        continue;
+       }
++      settled = false;
+       if (waited >= timeout) {
+         if (failure) {
+           throw failure;
+@@ -631,7 +706,7 @@ export class DomInteractions {
+     );
+     if (!focused) {
+       throw new Error(
+-        `uid ${uid} cannot receive keyboard focus. Target a focusable element, or omit uid to send keys to the currently focused element.`
++        `uid ${uid} cannot receive keyboard focus. Target a focusable element, or omit uid to send keys to the currently focused element. An open popup can also block it: look for one with take_snapshot and filter "dialog".`
+       );
+     }
+   }
 diff --git a/src/firefox/index.ts b/src/firefox/index.ts
-index 43e1614..b9b4cf3 100644
+index 43e1614..a9e474f 100644
 --- a/src/firefox/index.ts
 +++ b/src/firefox/index.ts
-@@ -256,6 +256,13 @@ export class FirefoxClient {
+@@ -66,6 +66,8 @@ export class FirefoxClient {
+     return this.snapshot;
+   }
+ 
++  #lastUrls = new Map<string, string>();
++
+   private getContext(): BrowsingContext.BrowsingContext {
+     const context = this.getCurrentContextId();
+     if (!context) {
+@@ -208,6 +210,20 @@ export class FirefoxClient {
+     return await this.getDom().waitFor(this.getContext(), options);
+   }
+ 
++  /**
++   * Wait until the page has stopped changing
++   * @returns URL of the page if it is not the one returned last, so that replies mention it once
++   */
++  async settle(): Promise<string | undefined> {
++    const context = this.getContext();
++    const url = await this.getDom().settle(context);
++    if (url === undefined || this.#lastUrls.get(context) === url) {
++      return undefined;
++    }
++    this.#lastUrls.set(context, url);
++    return url;
++  }
++
+   async pressKey(key: string, uid?: string): Promise<void> {
+     return await this.getDom().pressKey(this.getContext(), key, uid);
+   }
+@@ -256,6 +272,13 @@ export class FirefoxClient {
      await this.pages.navigate(url, wait);
    }
  
@@ -87,7 +214,7 @@ index d48f33a..eefb37f 100644
      return str;
    }
 diff --git a/src/firefox/snapshot/injected/elementCollector.ts b/src/firefox/snapshot/injected/elementCollector.ts
-index 4592d12..49b7c96 100644
+index 4592d12..933e969 100644
 --- a/src/firefox/snapshot/injected/elementCollector.ts
 +++ b/src/firefox/snapshot/injected/elementCollector.ts
 @@ -22,11 +22,6 @@ const INTERACTIVE_TAGS = [
@@ -122,7 +249,7 @@ index 4592d12..49b7c96 100644
  /**
   * Check if element is relevant for snapshot
   * Filters out hidden/irrelevant elements
-@@ -169,24 +151,14 @@ export function isRelevant(el: Element): boolean {
+@@ -169,24 +151,18 @@ export function isRelevant(el: Element): boolean {
      return true;
    }
  
@@ -141,8 +268,12 @@ index 4592d12..49b7c96 100644
 -    if (hasInteractiveDescendant(el)) {
 -      return true;
 -    }
-+  // Anything that can be clicked or focused without saying so in its tag
-+  if (el.hasAttribute('onclick') || el.hasAttribute('tabindex')) {
++  // Anything that can be clicked, focused or typed in without saying so in its tag
++  if (
++    el.hasAttribute('onclick') ||
++    el.hasAttribute('tabindex') ||
++    el.hasAttribute('contenteditable')
++  ) {
 +    return true;
    }
  
@@ -218,6 +349,71 @@ index 5e6726e..0cde90f 100644
    }
  }
  
+diff --git a/src/tools/input.ts b/src/tools/input.ts
+index 848f8f9..b79b990 100644
+--- a/src/tools/input.ts
++++ b/src/tools/input.ts
+@@ -3,7 +3,12 @@
+  * Require valid UIDs from take_snapshot
+  */
+ 
+-import { successResponse, truncateText, TOKEN_LIMITS } from '../utils/response-helpers.js';
++import {
++  pageNote,
++  successResponse,
++  truncateText,
++  TOKEN_LIMITS,
++} from '../utils/response-helpers.js';
+ import { handleUidError } from '../utils/uid-helpers.js';
+ import { defineModule, defineToolHandler, type ToolDefinition } from './module.js';
+ import type { McpToolResponse } from '../types/common.js';
+@@ -215,7 +220,9 @@ export const handleClickByUid = defineToolHandler<typeof clickByUidTool>(
+ 
+     try {
+       await firefox.clickByUid(uid, dblClick);
+-      return successResponse(`${dblClick ? 'dblclick' : 'click'} ${uid}`);
++      return successResponse(
++        `${dblClick ? 'dblclick' : 'click'} ${uid}${pageNote(await firefox.settle())}`
++      );
+     } catch (error) {
+       throw handleUidError(error as Error, uid);
+     }
+@@ -259,7 +266,7 @@ export const handleFillByUid = defineToolHandler<typeof fillByUidTool>(
+ 
+     try {
+       await firefox.fillByUid(uid, value);
+-      return successResponse(`fill ${uid}`);
++      return successResponse(`fill ${uid}${pageNote(await firefox.settle())}`);
+     } catch (error) {
+       throw handleUidError(error as Error, uid);
+     }
+@@ -386,7 +393,8 @@ export const handlePressKey = defineToolHandler<typeof pressKeyTool>(
+ 
+     try {
+       await firefox.pressKey(key, uid);
+-      return successResponse(uid ? `press_key ${key} on ${uid}` : `press_key ${key}`);
++      const note = pageNote(await firefox.settle());
++      return successResponse(`press_key ${key}${uid ? ` on ${uid}` : ''}${note}`);
+     } catch (error) {
+       if (uid) {
+         throw handleUidError(error as Error, uid);
+@@ -417,6 +425,7 @@ export const handleTypeText = defineToolHandler<typeof typeTextTool>(
+ 
+     try {
+       await firefox.typeText(text, { uid, submitKey });
++      const note = pageNote(await firefox.settle());
+       const focused = await firefox.getFocusedElement();
+       const target = uid ? ` on ${uid}` : '';
+       const suffix = submitKey ? `, then ${submitKey}` : '';
+@@ -425,7 +434,7 @@ export const handleTypeText = defineToolHandler<typeof typeTextTool>(
+           ? ''
+           : `, value: ${JSON.stringify(truncateText(focused.value, TOKEN_LIMITS.MAX_FOCUSED_VALUE_CHARS, '...[truncated]'))}`;
+       return successResponse(
+-        `type_text ${text.length} chars${target}${suffix}\nFocused: ${focused.tag}${value}`
++        `type_text ${text.length} chars${target}${suffix}\nFocused: ${focused.tag}${value}${note}`
+       );
+     } catch (error) {
+       if (uid) {
 diff --git a/src/tools/pages.ts b/src/tools/pages.ts
 index ae0992f..bd4d5f6 100644
 --- a/src/tools/pages.ts
@@ -272,10 +468,18 @@ index ae0992f..bd4d5f6 100644
  
      const target = selectedIdx === null ? 'privileged context' : `[${selectedIdx}]`;
 diff --git a/src/tools/snapshot.ts b/src/tools/snapshot.ts
-index b09cd7d..11bf4b9 100644
+index b09cd7d..21cb81f 100644
 --- a/src/tools/snapshot.ts
 +++ b/src/tools/snapshot.ts
-@@ -19,7 +19,7 @@ const DEFAULT_SNAPSHOT_LINES = 100;
+@@ -5,6 +5,7 @@
+ import {
+   successResponse,
+   TOKEN_LIMITS,
++  pageNote,
+   previewExcerpt,
+   truncationFooter,
+ } from '../utils/response-helpers.js';
+@@ -19,7 +20,7 @@ const DEFAULT_SNAPSHOT_LINES = 100;
  export const takeSnapshotTool = {
    name: 'take_snapshot',
    description:
@@ -284,19 +488,54 @@ index b09cd7d..11bf4b9 100644
    annotations: {
      readOnlyHint: true,
    },
-@@ -51,6 +51,11 @@ export const takeSnapshotTool = {
+@@ -51,6 +52,11 @@ export const takeSnapshotTool = {
          type: 'string',
          description: 'CSS selector to scope snapshot to specific element (e.g., "#app")',
        },
 +      filter: {
 +        type: 'string',
 +        description:
-+          'Return only the lines that contain this text, ignoring case (e.g., "done" or "button"). Finds one element in a page of any size.',
++          'Return only the lines that contain this text, ignoring case (e.g., "done" or "button"), with their labelled parents. Finds one element in a page of any size.',
 +      },
        saveTo: {
          type: ['boolean', 'string'],
          description:
-@@ -136,6 +141,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+@@ -125,6 +131,34 @@ export const clearSnapshotTool = {
+   },
+ } as const satisfies ToolDefinition;
+ 
++/**
++ * Lines that contain the text, each below its parent if that has a label: the text of a control is
++ * often in a child, and the same word can be in several places.
++ */
++function filterLines(lines: string[], text: string): string[] {
++  const wanted = text.toLowerCase();
++  const indentOf = (line: string) => line.length - line.trimStart().length;
++  const kept = new Set<number>();
++  const result: string[] = [];
++  lines.forEach((line, i) => {
++    if (!line.toLowerCase().includes(wanted)) {
++      return;
++    }
++    let parent = i - 1;
++    while (parent >= 0 && indentOf(lines[parent]!) >= indentOf(line)) {
++      parent--;
++    }
++    const isLabelled = parent >= 0 && /^\s*uid=\S+ [^=]*"/.test(lines[parent]!);
++    if (isLabelled && !kept.has(parent)) {
++      kept.add(parent);
++      result.push(lines[parent]!.trim());
++    }
++    kept.add(i);
++    result.push((isLabelled ? '  ' : '') + line.trim());
++  });
++  return result;
++}
++
+ // Handlers
+ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+   async function handleTakeSnapshot(args): Promise<McpToolResponse> {
+@@ -136,6 +170,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
          maxDepth,
          includeAll = false,
          selector,
@@ -304,7 +543,15 @@ index b09cd7d..11bf4b9 100644
          saveTo,
          preview,
        } = args ?? {};
-@@ -171,11 +177,22 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+@@ -158,6 +193,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+       if (selector) {
+         snapshotOptions.selector = selector;
+       }
++      const note = pageNote(await firefox.settle());
+       const snapshot = await firefox.takeSnapshot(
+         Object.keys(snapshotOptions).length > 0 ? snapshotOptions : undefined
+       );
+@@ -171,11 +207,17 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
        if (maxDepth !== undefined) {
          options.maxDepth = maxDepth;
        }
@@ -317,20 +564,15 @@ index b09cd7d..11bf4b9 100644
 -      const formattedText = formatSnapshotTree(snapshot.json.root, 0, options);
 +      let formattedText = formatSnapshotTree(snapshot.json.root, 0, options);
 +      if (filter) {
-+        const wanted = filter.toLowerCase();
-+        formattedText = formattedText
-+          .split('\n')
-+          .filter((line) => line.toLowerCase().includes(wanted))
-+          .map((line) => line.trim())
-+          .join('\n');
++        formattedText = filterLines(formattedText.split('\n'), filter).join('\n');
 +        if (!formattedText) {
-+          return successResponse(`No line of the snapshot contains "${filter}".`);
++          return successResponse(`No line of the snapshot contains "${filter}".${note}`);
 +        }
 +      }
  
        if (saveTo) {
          const saved = await saveOutput(
-@@ -206,6 +223,9 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+@@ -206,6 +248,9 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
        if (selector) {
          output += ` [selector: ${selector}]`;
        }
@@ -340,7 +582,16 @@ index b09cd7d..11bf4b9 100644
        if (includeAll) {
          output += ' [includeAll: true]';
        }
-@@ -225,6 +245,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+@@ -215,7 +260,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+       if (snapshot.json.truncated) {
+         output += ' [DOM truncated]';
+       }
+-      output += '\n\n';
++      output += note + '\n\n';
+ 
+       // Add snapshot tree
+       output += displayLines.join('\n');
+@@ -225,6 +270,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
            '\n\n' +
            truncationFooter(lines.length - maxLines, 'lines', [
              'maxLines to show more',
@@ -348,6 +599,50 @@ index b09cd7d..11bf4b9 100644
              'selector to scope',
              'saveTo to dump the full tree to a file',
            ]);
+@@ -283,12 +329,17 @@ export const handleWaitFor = defineToolHandler<typeof waitForTool>(
+     const { getFirefox } = await import('../index.js');
+     const firefox = await getFirefox();
+ 
+-    const waited = await firefox.waitFor({
+-      text,
+-      selector,
+-      gone,
+-      timeout: Math.min(Math.max(0, timeout), MAX_WAIT_TIMEOUT),
+-    });
++    let waited: number;
++    try {
++      waited = await firefox.waitFor({
++        text,
++        selector,
++        gone,
++        timeout: Math.min(Math.max(0, timeout), MAX_WAIT_TIMEOUT),
++      });
++    } catch (error) {
++      throw new Error(`${(error as Error).message}${pageNote(await firefox.settle())}`);
++    }
+     const target = selector ?? `"${text}"`;
+     return successResponse(`${target} ${gone ? 'disappeared' : 'appeared'} after ${waited} ms`);
+   }
+diff --git a/src/utils/response-helpers.ts b/src/utils/response-helpers.ts
+index 2779bc6..f6614bb 100644
+--- a/src/utils/response-helpers.ts
++++ b/src/utils/response-helpers.ts
+@@ -148,3 +148,15 @@ export function jsonResponse(data: unknown): McpToolResponse {
+     ],
+   };
+ }
++
++const MAX_NOTE_URL_CHARS = 200;
++
++/**
++ * Line that tells which page a reply is about, for when the URL has changed
++ */
++export function pageNote(url: string | undefined): string {
++  if (!url) {
++    return '';
++  }
++  return `\nPage: ${url.length > MAX_NOTE_URL_CHARS ? url.slice(0, MAX_NOTE_URL_CHARS) + '…' : url}`;
++}
 diff --git a/src/utils/save-output.ts b/src/utils/save-output.ts
 index 0c303dd..1fb2fd4 100644
 --- a/src/utils/save-output.ts
