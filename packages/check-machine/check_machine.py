@@ -477,8 +477,8 @@ def check_tailscale(machine: Machine) -> dict:
         FAIL if left < 7 else WARN,
         detail,
         "After that day " + lost[0].lower() + lost[1:],
-        "The owner turns off key expiry for this machine in Tailscale's admin console, "
-        "or runs `sudo tailscale up --force-reauth` on it.",
+        "Ask the owner for a time to renew it. `sudo tailscale up --force-reauth` prints the "
+        "command that keeps this machine's settings; run that, and give them the login URL.",
         [f"{expires:%Y-%m-%d}"],
     )
 

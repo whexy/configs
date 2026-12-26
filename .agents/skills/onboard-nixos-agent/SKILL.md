@@ -150,9 +150,17 @@ sudo systemctl restart tailscaled-set.service
 If the network is not up yet, `tailscale up` waits; retry it every 30 seconds,
 but stop on `invalid key`. Delete the file as soon as it has worked.
 
-**Turn off key expiry** for the machine in the Tailscale admin console
-(Machines → the machine → Disable key expiry). Otherwise it drops off the
-tailnet after six months, and Tailscale SSH and its T3 server with it.
+**Leave key expiry on.** The owner wants every machine to log in again now and
+then. On the day the key expires the machine drops off the tailnet, and
+Tailscale SSH and its T3 server with it, so `check-machine` warns 60 days
+ahead. To renew the key:
+
+```sh
+sudo tailscale up --force-reauth
+```
+
+It refuses and prints the full command, which keeps the settings NixOS applied.
+Run that one, and give the owner the login URL it prints.
 
 ## 6. New: log in to GitHub
 
@@ -205,7 +213,7 @@ Every line must hold before you hand the machine over:
 | ------------------- | ---------------------------------------------------------------- | ----------------------------------- |
 | No failed units     | `systemctl --failed; systemctl --user --failed`                  | none                                |
 | Tailscale settings  | `tailscale debug prefs`                                          | `RunSSH` true, `OperatorUser` whexy |
-| No key expiry       | `tailscale status --json \| jq .Self.KeyExpiry`                  | `null`                              |
+| Key expiry          | `tailscale status --json \| jq .Self.KeyExpiry`                  | a date months away                  |
 | GitHub              | `gh auth status`                                                 | the four scopes of step 6           |
 | Git without SSH     | `git ls-remote https://github.com/whexy/dotfiles HEAD`           | a commit                            |
 | Claude Code answers | `claude -p 'Reply with the host name' </dev/null`                | its name                            |
