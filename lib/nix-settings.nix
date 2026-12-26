@@ -13,6 +13,10 @@
   # Locked flake inputs are content-addressed and unaffected.
   tarball-ttl = 0;
 
+  # Nix waits 300 s by default before it retries a download that has stopped
+  # moving, and a switch waits with it.
+  stalled-download-timeout = 30;
+
   # Nix loads the global registry for every indirect reference, even one the
   # user or system registry resolves, so under tarball-ttl = 0 a URL here
   # costs a download per call and a multi-second stall offline. A store copy
