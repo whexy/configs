@@ -21,7 +21,7 @@ opening the TLS themselves. A feature adds its own wherever the relay is on:
 A SOCKS5 proxy (`proxy`, `127.0.0.1:47300`) reaches any tailnet address the
 tag reaches, TCP only. kubectl uses it through each cluster's `proxy-url`,
 and ssh through the `tailnet-relay-connect` `ProxyCommand` for the flake
-hosts (but mars and venus) and any `*.at-basking.ts.net` host.
+hosts and any `*.at-basking.ts.net` host.
 
 Serves (`serves`) relay the other way, from a port of the node's tailnet
 addresses to a loopback service: the user's own sshd

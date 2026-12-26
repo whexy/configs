@@ -13,23 +13,6 @@ let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
   isWsl = osConfig != null && osConfig.dotfiles.platform.wsl.enable;
 
-  # Flake hosts off the tailnet, the shared servers, reached through their
-  # tailnet relays, which relay ssh to them (dotfiles.tailnetRelay.serves).
-  offTailnetHosts = lib.genAttrs [ "mars" "venus" ] (host: {
-    HostName = flake.lib.tailnetHost "${host}-relay";
-    User = "wenxuan";
-  });
-
-  # Both run dotfiles.ssh.userServer, on a loopback port of a server with other
-  # users, so clients accept its pinned key alone.
-  userServerKnownHosts = pkgs.writeText "user-server-known-hosts" (
-    lib.concatLines (
-      lib.mapAttrsToList (
-        host: block: "${block.HostName} ${flake.lib.sshKeys.userServerHosts.${host}}"
-      ) offTailnetHosts
-    )
-  );
-
   # The WM owning the terminal-spawn keybinding owns window identity too.
   wmBackend =
     if isDarwin then
@@ -39,45 +22,65 @@ let
     else
       "auto";
 
-  # Each host by its bare name and its tailnet name.
-  withTailnetNames = lib.concatMap (host: [
-    host
-    (flake.lib.tailnetHost (flake.lib.tailnetNode host))
-  ]);
+  rexTerminfoHosts = "~/.config/rex/terminfo-hosts";
 
-  # Every home in this flake installs xterm-rex (base cap), so Rex terminals
-  # keep it for these destinations. Other hosts get xterm-256color, unless
-  # `rex terminfo host` recorded them, the same rule as Rex's own guard.
-  flakeHosts =
-    withTailnetNames hostNames ++ lib.mapAttrsToList (_: block: block.HostName) offTailnetHosts;
-
-  # Flake hosts on a node of another name (wsl, on its Windows host's), by
-  # their flake names.
-  sharedNodeHosts =
-    lib.genAttrs (lib.filter (host: flake.lib.tailnetNode host != host) hostNames)
-      (host: {
-        HostName = flake.lib.tailnetHost (flake.lib.tailnetNode host);
-      });
-  rexTerminfoHosts = "${config.xdg.configHome}/rex/terminfo-hosts";
-
-  # The hosts that authorize the owner's login keys (modules/hosts/user).
-  loginHosts =
-    file:
-    withTailnetNames (lib.filter (host: builtins.pathExists ../../../hosts/${host}/${file}) hostNames);
-  nixosHosts = loginHosts "configuration.nix";
-  darwinHosts = loginHosts "darwin-configuration.nix";
-  # Apple's sshd names mldsa44 differently and cannot read the key, so the
-  # Macs always take the RSA key.
-  rsaHosts = darwinHosts ++ lib.optionals (!cfg.mldsa44Identity.enable) nixosHosts;
   # The private key stays in 1Password; this names it to the agent.
   rsaPublicKeyFile = ".ssh/1password-rsa.pub";
+  pinnedHostsFile = ".ssh/known_hosts.pinned";
 
   relay = config.dotfiles.tailnetRelay;
-  # The flake hosts by their bare names, which only MagicDNS resolves, apart
-  # from offTailnetHosts.
-  tailnetHosts = lib.subtractLists (lib.attrNames offTailnetHosts) hostNames ++ [
-    (flake.lib.tailnetHost "*")
-  ];
+
+  # The hosts that authorize the owner's login keys (modules/hosts/user).
+  # Apple's sshd names mldsa44 differently and cannot read the key, so the
+  # Macs always take the RSA key.
+  takesRsaKey =
+    host:
+    let
+      has = file: builtins.pathExists ../../../hosts/${host}/${file};
+    in
+    has "darwin-configuration.nix" || (has "configuration.nix" && !cfg.mldsa44Identity.enable);
+
+  # The shared servers, off the tailnet, are reached through their relays,
+  # which lead to dotfiles.ssh.userServer. Any user there can take a loopback
+  # port, so clients accept the pinned key alone.
+  sharedServers = flake.lib.sshKeys.userServerHosts;
+  relayNode = host: flake.lib.tailnetHost "${host}-relay";
+
+  # One block for each host of this flake, by its bare name and its tailnet
+  # name. The tag stands for all of them in the rules after these blocks.
+  machine =
+    host:
+    let
+      shared = sharedServers ? ${host};
+      node = if shared then relayNode host else flake.lib.tailnetHost (flake.lib.tailnetNode host);
+    in
+    {
+      header = "Host ${host} ${node}";
+      Tag = "my-machines";
+    }
+    // lib.optionalAttrs (node != flake.lib.tailnetHost host) { HostName = node; }
+    // lib.optionalAttrs shared {
+      User = "wenxuan";
+      StrictHostKeyChecking = "yes";
+      UserKnownHostsFile = "~/${pinnedHostsFile}";
+    }
+    # nas has only a root home, which the Macs' Rex reaches by this name.
+    // lib.optionalAttrs (host == "nas") { User = "root"; }
+    # Ahead of the agent's other keys, which stay as the fallback.
+    // lib.optionalAttrs (takesRsaKey host) { IdentityFile = "~/${rsaPublicKeyFile}"; };
+
+  # The text of a rule's header, with a comment for whoever reads the file.
+  rule = comment: match: "# ${comment}\n${match}";
+  machines = lib.imap0 (
+    i: host:
+    let
+      block = machine host;
+    in
+    block
+    // lib.optionalAttrs (i == 0) {
+      header = rule "My machines. The tag selects them all in the rules below." block.header;
+    }
+  ) hostNames;
 in
 {
   imports = [
@@ -138,6 +141,9 @@ in
         home.file.${rsaPublicKeyFile} = lib.mkIf (!isWsl) {
           text = flake.lib.sshKeys.rsa + "\n";
         };
+        home.file.${pinnedHostsFile} = lib.mkIf (!isWsl) {
+          text = lib.concatLines (lib.mapAttrsToList (host: key: "${relayNode host} ${key}") sharedServers);
+        };
 
         # Under WSL the ssh on PATH is Windows' ssh.exe (openssh-wsl), which
         # reads the Windows config.
@@ -145,13 +151,55 @@ in
           enable = !isWsl;
           enableDefaultConfig = false;
 
+          # ssh keeps the first value it reads for most options, and a `Match`
+          # sees only the tags and host names set before it, so the machines
+          # come first and every rule has its place.
           settings =
-            offTailnetHosts
-            // sharedNodeHosts
+            let
+              inherit (lib.hm.dag) entriesBefore entryBefore entryAfter;
+              inRex = "/bin/sh -c 'test x$TERM = xxterm-rex'";
+            in
+            entriesBefore "machine" [ "github.com" ] machines
             // {
-              # nas has only a root home, which the Macs' Rex reaches
-              # through this alias.
-              nas.User = "root";
+              "github.com" = entryBefore [ "forward-agent" ] {
+                IdentityFile = "~/${rsaPublicKeyFile}";
+                IdentitiesOnly = true;
+              };
+
+              # Root on a host the agent is forwarded to can sign with it. Git
+              # signing on the flake hosts, mars and venus included, needs it.
+              forward-agent = entryAfter [ "github.com" ] {
+                header = rule "Only my own machines may use my SSH agent." "Match tagged my-machines";
+                ForwardAgent = true;
+              };
+
+              # MagicDNS resolves the bare names only in the relay.
+              relay-machines = lib.mkIf relay.enable (
+                entryAfter [ "forward-agent" ] {
+                  header = rule "This server is off the tailnet, and reaches it through its relay." "Match tagged my-machines";
+                  ProxyCommand = "${relay.connect} %h %p";
+                }
+              );
+              relay-tailnet = lib.mkIf relay.enable (
+                entryAfter [ "relay-machines" ] {
+                  header = "Host ${flake.lib.tailnetHost "*"}";
+                  ProxyCommand = "${relay.connect} %h %p";
+                }
+              );
+
+              # Every home in this flake installs xterm-rex (base cap). Hosts
+              # that run Rex's login server also have its guard in
+              # /etc/ssh/ssh_config, which would downgrade these hosts too, so
+              # this sets the type even where it is unchanged.
+              rex-terminfo-machines = entryAfter [ "forward-agent" "relay-tailnet" ] {
+                header = rule "Rex terminals: my machines know xterm-rex." "Match tagged my-machines exec \"${inRex}\"";
+                SetEnv.TERM = "xterm-rex";
+              };
+              # The same rule as Rex's own guard.
+              rex-terminfo = entryAfter [ "rex-terminfo-machines" ] {
+                header = rule "Others do once `rex terminfo host` recorded them." "Match exec \"/bin/sh -c 'test x$TERM = xxterm-rex && ! grep -sqxF -- %h ${rexTerminfoHosts}'\"";
+                SetEnv.TERM = "xterm-256color";
+              };
 
               "*" = {
                 IdentityAgent = identityAgent;
@@ -159,52 +207,6 @@ in
                 # only where no agent key is accepted, or no agent is reachable.
                 IdentityFile = lib.mkIf cfg.mldsa44Identity.enable "~/.ssh/id_mldsa44_ed25519";
                 ServerAliveInterval = 25;
-              };
-
-              # Naming the RSA key puts it ahead of the agent's other keys,
-              # which stay as the fallback.
-              rsa-login = {
-                header = "Match host ${lib.concatStringsSep "," rsaHosts}";
-                IdentityFile = "~/${rsaPublicKeyFile}";
-              };
-
-              "github.com" = {
-                IdentityFile = "~/${rsaPublicKeyFile}";
-                IdentitiesOnly = true;
-              };
-
-              # Root on a host the agent is forwarded to can sign with it. Git
-              # signing on the flake hosts, mars and venus included, needs it.
-              forward-agent = {
-                header = "Match host ${lib.concatStringsSep "," flakeHosts}";
-                ForwardAgent = true;
-              };
-
-              user-server = {
-                header = "Match host ${
-                  lib.concatStringsSep "," (lib.mapAttrsToList (_: block: block.HostName) offTailnetHosts)
-                }";
-                UserKnownHostsFile = "${userServerKnownHosts}";
-                StrictHostKeyChecking = "yes";
-              };
-
-              rex-terminfo = {
-                header = "Match !host ${lib.concatStringsSep "," flakeHosts} exec \"/bin/sh -c '[ x$TERM = xxterm-rex ] && ! grep -qxF -- %h ${rexTerminfoHosts} 2>/dev/null'\"";
-                SetEnv.TERM = "xterm-256color";
-              };
-
-              # A home with a tailnet relay reaches tailnet hosts through it.
-              tailnet-relay = lib.mkIf relay.enable {
-                header = "Match host ${lib.concatStringsSep "," tailnetHosts}";
-                ProxyCommand = "${relay.connect} %h %p";
-              };
-
-              # Hosts that run Rex's login server also have its guard in
-              # /etc/ssh/ssh_config, which would downgrade the flake hosts too.
-              # ssh keeps the first SetEnv it reads, and this file comes first.
-              rex-terminfo-flake = {
-                header = "Match host ${lib.concatStringsSep "," flakeHosts} exec \"/bin/sh -c '[ x$TERM = xxterm-rex ]'\"";
-                SetEnv.TERM = "xterm-rex";
               };
             };
         };

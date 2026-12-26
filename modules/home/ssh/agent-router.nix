@@ -15,8 +15,10 @@ in
     # SSH_AUTH_SOCK wins when present; local desktop shells retain the
     # platform-specific 1Password IdentityAgent fallback in the default block.
     programs = {
-      ssh.settings.forwarded-agent = {
-        header = ''Match exec "${package}/libexec/ssh-agent-router/has-agent"'';
+      ssh.settings.forwarded-agent = lib.hm.dag.entryAfter [ "rex-terminfo" ] {
+        header = ''
+          # In an SSH session, sign with the agent forwarded into it.
+          Match exec "${package}/libexec/ssh-agent-router/has-agent"'';
         IdentityAgent = "SSH_AUTH_SOCK";
       };
 
