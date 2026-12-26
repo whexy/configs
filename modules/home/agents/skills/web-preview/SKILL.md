@@ -12,10 +12,9 @@ desktop and mobile apps carry the connection to this host's loopback. So
 `http://localhost:<port>` link.** This works on every host that runs T3 Code,
 with or without Tailscale.
 
-**Your browser is not his.** The firefox-devtools and Playwright browsers run
-headless on this host. He cannot see them. Use them only to check pages
-yourself. Never write that you opened, showed, or displayed a page for him, or
-that it is "open in Firefox". A preview reaches him only as a link he opens.
+**Your browser is not his.** `agent-browser` runs headless on this host, where
+he cannot see it. Never write that you opened, showed, or displayed a page for
+him. A preview reaches him only as a link he opens.
 
 ## 1. Serve on localhost
 
@@ -56,56 +55,12 @@ curl -sS -o /dev/null -w '%{http_code}\n' "http://localhost:<port>/"
 ```
 
 A 200 is not enough when the page renders through JavaScript or a WebSocket:
-load it in a browser.
-
-### Pick the browser tool
-
-| Need                                                        | Tool                                       |
-| ----------------------------------------------------------- | ------------------------------------------ |
-| Load a page, click, read the DOM, console, network          | firefox-devtools MCP tools (work headless) |
-| Scripted or high-resolution captures, many states, cropping | Playwright with a Nix-built Chromium       |
-
-The T3 Code `preview_*` tools drive the T3 server's own headless browser. When
-`preview_open` fails with "No preview automation host is available", the
-browser may still be starting: call `preview_status`, then `preview_open` once
-more, and fall back to firefox-devtools.
-
-**firefox-devtools:**
-
-- If every call fails with "Process ... unexpectedly closed with status 0",
-  call `close_firefox_session`, then retry.
-- `screenshot_page` returns the image inline. To save a file, `saveTo` must
-  be `true` (writes to `~/.firefox-devtools-mcp/output/`), an absolute path
-  inside that directory, or a path relative to the server's working directory.
-- `take_snapshot` filters by relevance and can return an almost empty tree.
-  Use `includeAll: true`, or read what you need with `evaluate_script`.
-- Set the viewport with `set_viewport_size` before judging layout.
-
-**Playwright:** on NixOS hosts, the browser a project's own Playwright downloads
-(`npx playwright install chromium`) runs as it is, so its tests need no
-`executablePath`. Skip `install-deps`, which needs apt. For a capture outside such
-a project, use Chromium from nixpkgs with `playwright-core`:
-
-```sh
-export CHROMIUM=$(nix build nixpkgs#chromium --no-link --print-out-paths)/bin/chromium
-```
-
-```js
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
-const page = await browser.newPage({
-  viewport: { width: 1440, height: 860 },
-  deviceScaleFactor: 2,
-});
-```
-
-Make locators specific (role or text plus context): a generic text locator
-often matches several elements and fails strict mode.
+load it with `agent-browser` (read its skill first).
 
 ### Check properly
 
-- **Blank is not success.** Check console errors (`list_console_messages`
-  with `level: "error"`) and failed requests (`list_network_requests`),
-  especially WebSockets.
+- **Blank is not success.** Check `agent-browser errors`, `console` and
+  `network requests`, especially WebSockets.
 - **Cover the states the change touches:** narrow and wide viewports, light
   and dark if the app has both, empty and long content.
 - **Look at your own screenshot** (Read the PNG) before reporting. Report
@@ -134,5 +89,5 @@ the desktop and mobile apps do.
 ## 5. Clean up
 
 When he is done or the task ends, unless he asked to keep it: stop every
-server and browser you started (`systemctl --user stop preview-<port>`, or
-`kill <PID>`), and delete scratch screenshots that aren't deliverables.
+server you started (`systemctl --user stop preview-<port>`, or `kill <PID>`),
+run `agent-browser close`, and delete scratch screenshots that aren't deliverables.

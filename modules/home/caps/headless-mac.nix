@@ -7,6 +7,7 @@
   dotfiles = {
     agents.enable = lib.mkDefault true;
     agenticTooling = {
+      browser.enable = lib.mkDefault true;
       transcribe.enable = lib.mkDefault true;
       wechat.enable = lib.mkDefault true;
       webGuidance.enable = lib.mkDefault true;

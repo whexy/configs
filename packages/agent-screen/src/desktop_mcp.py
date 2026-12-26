@@ -30,9 +30,10 @@ RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") 
 BUTTONS = {"left": "1", "middle": "2", "right": "3"}
 SCROLL = {"up": "4", "down": "5", "left": "6", "right": "7"}
 
-INSTRUCTIONS = """You have a private screen (1440x900) for programs that need one: a visible
-browser, an Electron app, any GUI. Headless work does not need it. The first of these tools
-you call creates it, and it closes with everything on it when your session ends.
+INSTRUCTIONS = """You have a private screen (1440x900) for programs that need one: an Electron
+app, a browser your user should see, any GUI. Drive web pages with agent-browser, which needs
+the screen only for `--headed`. The first of these tools you call creates it, and it closes with
+everything on it when your session ends.
 
 - Before you start a GUI program from the shell, call screen_info and wait for its reply. The
   next shell command has DISPLAY set; if not, set it to the value in the reply. For a program
@@ -303,8 +304,9 @@ def windows() -> str:
 
 @tool
 def open_url(url: str) -> str:
-    """Open a URL in a visible Google Chrome on your screen, in a profile that
-    is new for this session."""
+    """Open a URL in a plain Google Chrome on your screen, in a profile that is
+    new for this session. Only for a site that refuses `agent-browser --headed`,
+    which is otherwise the browser to use."""
     spawn(["agent-screen-browser", url])
     return told("Opening. Wait for the page, then take a screenshot.")
 

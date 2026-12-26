@@ -10,6 +10,7 @@ in
   dotfiles = {
     agents.enable = lib.mkDefault true;
     agenticTooling = {
+      browser.enable = lib.mkDefault true;
       transcribe.enable = lib.mkDefault true;
       wechat.enable = lib.mkDefault true;
       webGuidance.enable = lib.mkDefault true;
@@ -30,13 +31,6 @@ in
       nushell.enable = lib.mkIf (osConfig == null) (lib.mkDefault true);
       nushell.devExtras = lib.mkDefault true;
       userBinPath.enable = lib.mkIf (osConfig == null) (lib.mkDefault true);
-    };
-    # Agents drive Firefox headlessly, so a dev machine needs the browser
-    # whether or not it has a display.
-    browser.firefox.automation = {
-      # Integrated homes follow the system dev cap.
-      enable = lib.mkIf (osConfig == null) (lib.mkDefault true);
-      mcp.enable = lib.mkDefault true;
     };
     terminal.adopt.enable = lib.mkDefault true;
     editor = {

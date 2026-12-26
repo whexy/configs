@@ -53,9 +53,6 @@ in
     # Keeps user services such as the T3 Code server up on headless hosts.
     user.linger = lib.mkDefault true;
     ssh.server.enable = lib.mkDefault true;
-    # Agents drive Firefox headlessly. The home browser group follows this;
-    # on Darwin the browser comes from a Homebrew cask.
-    browser.firefox.automation.enable = lib.mkDefault true;
     virtualization = {
       docker = {
         enable = lib.mkDefault true;

@@ -89,6 +89,7 @@ To add, change, hide or remove a skill, follow the repo's
 | `celld`                                          | `wxstack`                                     | patched by `tooling/celld/celld-skill.patch`                |
 | `modern-web-guidance`                            | `modern-web-guidance`                         | patched to run the offline CLI; `chrome-extensions` ignored |
 | `asc`, `spark`                                   | local, with a reason                          | the tools generate theirs at runtime                        |
+| `agent-browser`                                  | local, with a reason                          | upstream's claims every browser task                        |
 | HyperFrames' skills, ManimGX's skill             | `hyperframes`, `manimgx`                      | ignored; `broll` reads them by path as `docs`               |
 
 Our packages of third-party tools copy every skill upstream publishes into

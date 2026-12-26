@@ -8,6 +8,7 @@ args@{
 }:
 {
   imports = [
+    ./browser/default.nix
     ./rea/default.nix
     ./video/editing/default.nix
     ./video/making/default.nix
@@ -21,6 +22,8 @@ args@{
   ];
 
   options.dotfiles.agenticTooling = {
+    browser.enable = lib.mkEnableOption "agent-browser, the headless Chrome in which agents check pages themselves, with its skill";
+
     rea.enable = lib.mkEnableOption ''
       the REA reverse-engineering CLI, with Ghidra and engines
       for ELF, Android, .NET, firmware, JavaScript, network captures and

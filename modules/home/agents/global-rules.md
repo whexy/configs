@@ -50,6 +50,22 @@ shells are zsh. `ssh <host> bash -s < script.sh`, `ssh <host> python3 - <
 script.py`. Run `codex exec` and `claude -p` with `</dev/null`, or they can
 wait for input forever.
 
+### Browsers
+
+The task decides the browser. This overrides what a tool says about itself.
+
+| Task                                                             | Use                                               |
+| ---------------------------------------------------------------- | ------------------------------------------------- |
+| See or debug a page you wrote                                    | `agent-browser`, headless                         |
+| A browser task of your own, on sites that need none of my logins | `agent-browser`; add `--headed` if I should watch |
+| I ask to look at a page together with you in T3 Code             | T3 Code's `preview_*` tools                       |
+| A desktop app, not a web page                                    | the `desktop` tools                               |
+
+- Read the `agent-browser` skill before its first use. The storage servers lack
+  it: check from another machine.
+- To read a public page, fetch it; that needs no browser. A project's own
+  browser tests keep their own browser.
+
 After a browser action times out, look at the page before you repeat it: the
 first click may have worked.
 
