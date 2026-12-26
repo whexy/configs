@@ -21,8 +21,10 @@ let
     identity = config.age.key.path;
   };
 
-  # Each read from secrets/kube-<name>.age.
-  clusters = [ "clusters-work" ];
+  # Each read from secrets/kube-<name>.age, and reached at `server` instead of
+  # the address in the secret: clusters-work's names a node in Chicago, and
+  # vps-01 answers when that site is down.
+  clusters.clusters-work.server = "https://vps-01:6443";
 
   writeConfig = pkgs.writeShellApplication {
     name = "kube-write-config";
@@ -48,9 +50,13 @@ let
           echo "kube: skipping $1: cannot decrypt it, or it is not a self-contained kubeconfig naming its cluster, user and context $1" >&2
         fi
       }
-      ${lib.concatMapStrings (name: ''
-        add ${lib.escapeShellArg name} ${../../../secrets/kube-${name}.age}
-      '') clusters}
+      declare -A servers
+      ${lib.concatStrings (
+        lib.mapAttrsToList (name: cluster: ''
+          servers[${name}]=${lib.escapeShellArg cluster.server}
+          add ${lib.escapeShellArg name} ${../../../secrets/kube-${name}.age}
+        '') clusters
+      )}
       if [ ''${#files[@]} -eq 0 ]; then
         echo "kube: no cluster available; leaving $target as it is" >&2
         exit 1
@@ -65,13 +71,13 @@ let
 
       KUBECONFIG=$(IFS=:; echo "''${files[*]}") kubectl config view --flatten >"$work/config"
       export KUBECONFIG="$work/config"
-      ${lib.optionalString relay.enable ''
-        # The API servers are tailnet hosts. Their certificates are checked
-        # against the kubeconfig's CA, so the proxy port needs no check.
-        for file in "''${files[@]}"; do
-          kubectl config set-cluster "$(basename "$file")" --proxy-url=${relay.proxy.url} >/dev/null
-        done
-      ''}      if [ -n "$current" ] && kubectl config get-contexts "$current" >/dev/null 2>&1; then
+      # The API servers are tailnet hosts. Their certificates are checked
+      # against the kubeconfig's CA, so the relay's proxy port needs no check.
+      for file in "''${files[@]}"; do
+        name=$(basename "$file")
+        kubectl config set-cluster "$name" --server="''${servers[$name]}"${lib.optionalString relay.enable " --proxy-url=${relay.proxy.url}"} >/dev/null
+      done
+      if [ -n "$current" ] && kubectl config get-contexts "$current" >/dev/null 2>&1; then
         kubectl config use-context "$current" >/dev/null
         [ -z "$namespace" ] || kubectl config set-context "$current" --namespace "$namespace" >/dev/null
       else
