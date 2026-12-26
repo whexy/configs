@@ -10,7 +10,6 @@
   ];
 
   dotfiles = {
-    autoUpgrade.enable = true;
     # A100s, which have no video encoder.
     hardware.gpu = {
       vendor = "nvidia";

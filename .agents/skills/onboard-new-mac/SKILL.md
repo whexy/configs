@@ -21,9 +21,9 @@ Copy the Mac it should match and adjust its hardware:
 cp -R hosts/chicago hosts/<name>
 ```
 
-The host file must keep `dotfiles.autoUpgrade.enable = true;`. Add the
-host wherever a feature it shares lists its hosts (video editing, iPhone
-automation; see their READMEs under `modules/home/agentic-tooling`), and to
+Keep the `base` cap, which turns automatic upgrades on. Add the
+host wherever a feature it shares lists its hosts (video editing; see its
+README under `modules/home/agentic-tooling`), and to
 `docs/src/data/hosts.ts`.
 
 ## 2. Mac: install Homebrew

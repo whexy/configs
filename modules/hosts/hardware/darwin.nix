@@ -1,7 +1,4 @@
-{ config, lib, ... }:
-let
-  cfg = config.dotfiles.hardware;
-in
+{ lib, ... }:
 {
   config = lib.mkMerge [
     # Every Mac nix-darwin runs on here is Apple silicon.
@@ -18,14 +15,5 @@ in
         CustomUserPreferences.NSGlobalDomain.AppleMenuBarVisibleInFullscreen = false;
       };
     }
-
-    # Without these, a Mac that boots with no keyboard or pointing device
-    # opens the Bluetooth Setup Assistant and waits for one to pair.
-    (lib.mkIf cfg.headless {
-      system.defaults.CustomSystemPreferences."/Library/Preferences/com.apple.Bluetooth" = {
-        BluetoothAutoSeekKeyboard = 0;
-        BluetoothAutoSeekPointingDevice = 0;
-      };
-    })
   ];
 }

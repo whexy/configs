@@ -64,4 +64,4 @@ that pins an upstream release, in one commit. The bot runs the same checks
 before it pushes.
 
 The [auto-upgrade daemon](packages/dotfiles-upgraded) follows successful CI
-runs. Enable `dotfiles.autoUpgrade` on the host or in a standalone home.
+runs. The `base` cap turns it on for every host and standalone home.

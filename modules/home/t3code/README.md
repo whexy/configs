@@ -1,6 +1,6 @@
 # T3 Code
 
-`dotfiles.t3code` installs T3 Code and, where `server.enable` is set, runs its
+`dotfiles.t3code` installs T3 Code and, where the machine has a tailnet route, runs its
 server. The `dev`, `headless-mac` and `sysadmin` caps turn it on.
 
 ## Where a server is reached
@@ -20,9 +20,11 @@ as its tailnet route. The public route is the `t3code-tunnel` user service
 it: the mobile app cannot sign in to Cloudflare Access, and the web client's
 cross-origin requests would be redirected to its login page.
 
-Standalone homes have no `osConfig`, so a standalone host that runs the server
-enables it, its tailnet route and `dotfiles.tunnels.hostName` itself (b3srv0,
-mars and venus off the tailnet, nas on it). Their user services start at
+Every home with a tailnet route runs the server: the first route where the
+machine runs Tailscale (`dotfiles.tailnet.enable`), the second where it has a
+relay instead. A standalone home has no `osConfig` to tell, so nas sets
+`dotfiles.tailnet.enable` itself, while b3srv0, mars and venus, which stay off
+the tailnet, have relays. Each also sets `dotfiles.tunnels.hostName`. Their user services start at
 boot only with lingering, which the server turns on.
 
 ## Pair a client

@@ -13,6 +13,9 @@
       transcribe.enable = lib.mkDefault true;
       wechat.enable = lib.mkDefault true;
     };
-    t3code.enable = lib.mkDefault true;
+    t3code = {
+      enable = lib.mkDefault true;
+      pair.enable = lib.mkDefault true;
+    };
   };
 }

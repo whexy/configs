@@ -8,8 +8,8 @@ platform's rebuild command. It never accepts an inbound connection, so it
 reaches NAT'd laptops, Cloudflare-only hosts, and machines that were asleep
 when a commit landed.
 
-Enable `dotfiles.autoUpgrade` on the NixOS or nix-darwin host, or in the
-home configuration for a standalone Home Manager installation.
+`dotfiles.autoUpgrade` runs it. The `base` cap enables that on every NixOS and
+nix-darwin host and in every standalone Home Manager home.
 
 ## Announcements
 

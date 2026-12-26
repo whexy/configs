@@ -60,7 +60,7 @@ let
           "Browser and Electron sandboxes work. Do not add `--no-sandbox`."
       )
       (
-        "Clone repositories into `${cfg.repositories}` and keep large builds in the worktree."
+        "Clone repositories into `~/Developer` and keep large builds in the worktree."
         + lib.optionalString storage.tmpAging.enable " Large temporary files go to `/tmp`, which loses what nobody used for 10 days; nothing cleans `~/.cache` or `~/.t3/scratch`."
       )
     ]

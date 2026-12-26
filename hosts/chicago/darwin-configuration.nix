@@ -1,7 +1,5 @@
 { flake, hostName, ... }:
 {
-  dotfiles.autoUpgrade.enable = true;
-
   homebrew.casks = [ "obsidian" ];
 
   imports = flake.lib.darwinHost {

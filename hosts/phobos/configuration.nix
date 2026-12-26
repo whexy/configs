@@ -11,7 +11,6 @@
   };
 
   dotfiles = {
-    autoUpgrade.enable = true;
     # Shares mars's public IP with k8s-5 (41641) and deimos (41642).
     network.tailscale.port = 41643;
     platform.incusVm.enable = true;

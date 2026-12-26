@@ -5,6 +5,8 @@
 {
   dotfiles = {
     locale.timezone.enable = lib.mkDefault true;
+    power.alwaysOn.enable = lib.mkDefault true;
+    ssh.server.enable = lib.mkDefault true;
     tooling.xcodes.enable = lib.mkDefault true;
     nix.optimise.enable = lib.mkDefault true;
     agents.claude.managedSettings.enable = lib.mkDefault true;

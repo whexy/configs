@@ -18,12 +18,6 @@
         a note about this machine in every agent's global rules, written from
         its configuration (NixOS only)'';
 
-      repositories = lib.mkOption {
-        type = lib.types.str;
-        default = "~/Developer";
-        description = "Where agents clone repositories on this machine.";
-      };
-
       extraLines = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ ];

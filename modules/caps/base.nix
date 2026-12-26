@@ -5,6 +5,7 @@
 { lib, ... }:
 {
   dotfiles = {
+    autoUpgrade.enable = lib.mkDefault true;
     nix = {
       caches.enable = lib.mkDefault true;
       pinRegistry.enable = lib.mkDefault true;

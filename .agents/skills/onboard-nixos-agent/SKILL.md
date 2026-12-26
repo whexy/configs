@@ -40,8 +40,9 @@ Copy the machine it is most like, and drop what is about that one's hardware:
 | Proxmox VM      | `mudd`   | `platform.qemuGuest.enable`                |
 | Physical        | `seeley` | none; `disk-config.nix` and `hardware.nix` |
 
-- Keep the `base`, `dev` and `agent` caps and
-  `dotfiles.autoUpgrade.enable = true;`.
+- Keep the `base`, `dev` and `agent` caps.
+- If work outside Docker, such as a VM, needs more than a fifth of its memory,
+  set `dotfiles.virtualization.docker.memoryCap`.
 - Set both `stateVersion`s to the release you install.
 - If it shares a public address with other tailnet nodes, give it a
   `dotfiles.network.tailscale.port` of its own.

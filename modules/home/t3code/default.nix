@@ -44,10 +44,8 @@ in
     server = {
       enable = lib.mkOption {
         type = lib.types.bool;
-        # Standalone homes have no osConfig to say whether this machine is
-        # on the tailnet, so they enable the server themselves.
-        default = args.osConfig.dotfiles.network.tailscale.enable or false;
-        defaultText = lib.literalExpression "osConfig.dotfiles.network.tailscale.enable or false";
+        default = config.dotfiles.tailnet.enable || config.dotfiles.tailnetRelay.enable;
+        defaultText = lib.literalExpression "config.dotfiles.tailnet.enable || config.dotfiles.tailnetRelay.enable";
         description = ''
           Whether to run the T3 Code server. It listens on loopback only,
           for Tailscale Serve and the Cloudflare tunnel to publish.
@@ -55,8 +53,8 @@ in
       };
       tailnet.enable = lib.mkOption {
         type = lib.types.bool;
-        default = args.osConfig.dotfiles.network.tailscale.enable or false;
-        defaultText = lib.literalExpression "osConfig.dotfiles.network.tailscale.enable or false";
+        default = config.dotfiles.tailnet.enable;
+        defaultText = lib.literalExpression "config.dotfiles.tailnet.enable";
         description = ''
           Whether to publish the server on the tailnet through Tailscale
           Serve at `https://<MagicDNS name>:35338`.

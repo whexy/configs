@@ -4,7 +4,12 @@
 # Options whose config only exists on one platform (e.g. virtualization on
 # NixOS, nix.linuxBuilder on Darwin) are no-ops elsewhere, so one preset
 # file serves both platforms.
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
 in
@@ -55,6 +60,11 @@ in
       docker = {
         enable = lib.mkDefault true;
         buildCacheLimit = lib.mkDefault "50GB";
+        pruneImagesAfter = lib.mkDefault "336h";
+        # Windows gives WSL its own network from the same range.
+        manyNetworks = lib.mkDefault (!config.dotfiles.platform.wsl.enable);
+        # A host whose other work needs more than the rest sets its own.
+        memoryCap = lib.mkDefault "80%";
       };
       podman.enable = lib.mkDefault true;
       incus.enable = lib.mkDefault true;

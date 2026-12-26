@@ -10,7 +10,6 @@
   ];
 
   dotfiles = {
-    autoUpgrade.enable = true;
     hardware.gpu.vendor = "nvidia";
     tunnels.hostName = "venus";
   };

@@ -1,6 +1,5 @@
 _: {
   dotfiles.hardware = {
-    headless = true;
     keyboards = [
       # VGN V98Pro V3
       {

@@ -8,7 +8,7 @@
 #   nh home switch <upstreamRef>/<sha> --refresh --no-nom -c <user>@<host> -b backup
 #
 # The <user>@<host> configuration name is deduced from the path of the
-# home-configuration.nix that enabled this module (blueprint names the
+# home's own home-configuration.nix (blueprint names the
 # flake output after hosts/<host>/users/<user> but doesn't pass the host
 # name into the module; the real machine hostname may differ).
 #
@@ -28,14 +28,13 @@ let
   relay = config.dotfiles.tailnetRelay;
   inherit (flake.lib) upstreamRef rollout;
 
-  # Find the file that set dotfiles.autoUpgrade.enable = true and parse
-  # "<user>@<host>" out of its path:
+  # Parse "<user>@<host>" out of the path of the home's own file, which is the
+  # one that sets home.stateVersion:
   #   hosts/<host>/users/<user>/home-configuration.nix
-  enablingDef = lib.findFirst (
-    def: def.value
-  ) null options.dotfiles.autoUpgrade.enable.definitionsWithLocations;
-  pathMatch = builtins.match ".*/hosts/([^/]+)/users/([^/]+)/home-configuration\\.nix" (
-    toString enablingDef.file
+  pathMatch = lib.findFirst (match: match != null) null (
+    map (
+      def: builtins.match ".*/hosts/([^/]+)/users/([^/]+)/home-configuration\\.nix" (toString def.file)
+    ) options.home.stateVersion.definitionsWithLocations
   );
 
   configuration =
@@ -43,8 +42,8 @@ let
       "${lib.elemAt pathMatch 1}@${lib.elemAt pathMatch 0}"
     else
       throw ''
-        dotfiles.autoUpgrade: could not deduce the configuration name from
-        the enabling file's path. Enable it in the home's own
+        dotfiles.autoUpgrade: could not deduce the configuration name. Set
+        home.stateVersion in the home's own
         hosts/<host>/users/<user>/home-configuration.nix.
       '';
 

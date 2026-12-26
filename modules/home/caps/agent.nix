@@ -5,5 +5,6 @@
   dotfiles = {
     agents.launcher.missingCommandHint.enable = lib.mkDefault true;
     t3code.backup.enable = lib.mkDefault true;
+    agenticTooling.rea.enable = lib.mkDefault true;
   };
 }

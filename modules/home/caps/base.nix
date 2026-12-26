@@ -8,6 +8,8 @@ let
 in
 {
   dotfiles = {
+    # The host switches an integrated home along with itself.
+    autoUpgrade.enable = lib.mkDefault (osConfig == null);
     nix = {
       nh.enable = lib.mkDefault true;
       caches.enable = lib.mkDefault (osConfig == null);

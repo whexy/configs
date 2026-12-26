@@ -9,18 +9,10 @@
   ];
 
   dotfiles = {
-    autoUpgrade.enable = true;
-    # nas is on the tailnet, and root is trusted by its Nix daemon.
+    tailnet.enable = true;
+    # Root is trusted by its Nix daemon.
     nix.ciCache.enable = true;
-    llmGateways.tailnet.enable = true;
     tunnels.hostName = "nas";
-    t3code = {
-      server = {
-        enable = true;
-        tailnet.enable = true;
-      };
-      pair.enable = true;
-    };
     # The Macs reach root's personal Rex server over ssh, as the ssh
     # config's nas alias.
     terminal.rex.route = "ssh://nas";

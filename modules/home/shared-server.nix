@@ -18,7 +18,6 @@ in
       kube.enable = false;
       woodpecker.enable = false;
     };
-    t3code.server.enable = true;
     # Its agents reach the tailnet gateways through this user's own relay, and
     # ssh reaches the server through the relay too.
     tailnetRelay = {

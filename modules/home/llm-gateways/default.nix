@@ -9,7 +9,7 @@
 # its plugin does not check who holds the relay's port.
 # The API keys are agenix secrets; each consumer declares `secrets` in its own
 # gate, reads the files at run time, and sends them its own way.
-args@{
+{
   config,
   lib,
   pkgs,
@@ -190,8 +190,8 @@ in
 
     tailnet.enable = lib.mkOption {
       type = lib.types.bool;
-      default = args.osConfig.dotfiles.network.tailscale.enable or false;
-      defaultText = lib.literalExpression "osConfig.dotfiles.network.tailscale.enable or false";
+      default = config.dotfiles.tailnet.enable;
+      defaultText = lib.literalExpression "config.dotfiles.tailnet.enable";
       description = ''
         Whether this home is on the tailnet, so that every agent reaches the
         gateways' tailnet origins directly, with no Cloudflare Access. A

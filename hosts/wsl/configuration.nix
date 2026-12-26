@@ -12,7 +12,6 @@
   };
 
   dotfiles = {
-    autoUpgrade.enable = true;
     platform.wsl.nvidia.enable = true;
   };
 

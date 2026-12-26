@@ -34,20 +34,15 @@
   };
 
   dotfiles = {
-    autoUpgrade.enable = true;
     storage = {
       diskHealth.enable = true;
       homeSnapshots.enable = true;
     };
-    # Nobody can reach the desk to recover a frozen kernel or a bad boot.
-    power.hardwareWatchdog.enable = true;
-    boot.assessment.enable = true;
+    # k8s-7 may take 20 of seeley's 31 GiB.
+    virtualization.docker.memoryCap = "35%";
     # A lab desktop that serves as a headless server, on someone else's
     # power bill.
-    power = {
-      alwaysOn.enable = true;
-      performance.enable = true;
-    };
+    power.performance.enable = true;
     # A wedged NIC is reset first, then the host reboots, backing off while
     # the outage lasts.
     network.internetWatchdog = {
