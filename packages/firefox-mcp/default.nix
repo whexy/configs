@@ -21,6 +21,10 @@ pkgs.buildNpmPackage (finalAttrs: {
   # Snapshots end 10 elements deep, where sites such as Google Flights have
   # only wrappers, and those crowd out the content. Two snapshots at once give
   # the same uid to different elements. `includeAll` fails on a list item.
+  # `wait_for` finds what is still fading in, which snapshots leave out.
+  # `saveTo: true` arrives as a string and names a file. The patch also adds
+  # `filter` to snapshots, and a reload to `navigate_page`, which otherwise
+  # takes `list_pages` and so shows the agent the user's other tabs.
   patches = [ ./snapshot.patch ];
 
   nativeBuildInputs = [ pkgs.makeWrapper ];

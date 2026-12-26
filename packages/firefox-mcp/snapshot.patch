@@ -1,3 +1,76 @@
+diff --git a/src/firefox/dom.ts b/src/firefox/dom.ts
+index 9e9adca..91a64b5 100644
+--- a/src/firefox/dom.ts
++++ b/src/firefox/dom.ts
+@@ -189,7 +189,9 @@ const PRESENCE_SCRIPT = `(selector, text) => {
+   }
+   if (selector) {
+     return roots.some((root) =>
+-      [...root.querySelectorAll(selector)].some((el) => el.checkVisibility({ visibilityProperty: true }))
++      [...root.querySelectorAll(selector)].some((el) =>
++        el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
++      )
+     );
+   }
+   // An element with display: contents, like a slot, has no box for checkVisibility() to find, so
+@@ -221,7 +223,16 @@ const PRESENCE_SCRIPT = `(selector, text) => {
+     }
+     return isShown(root.host) ? [...root.childNodes].map(textOf).join('\\n') : '';
+   };
+-  return roots.some((root) => rootText(root).includes(text));
++  // Snapshots leave out what is still transparent, so text that is fading in is not there yet
++  const isOpaque = (el) =>
++    isContents(el)
++      ? isOpaque(el.assignedSlot ?? el.parentElement ?? el.getRootNode().host)
++      : el.checkVisibility({ opacityProperty: true });
++  const showsText = (el) => {
++    const inner = [...el.children].filter((child) => textOf(child).includes(text));
++    return inner.length > 0 ? inner.some(showsText) : isOpaque(el.host ?? el);
++  };
++  return roots.some((root) => rootText(root).includes(text) && showsText(root.body ?? root));
+ }`;
+ 
+ export class DomInteractions {
+diff --git a/src/firefox/index.ts b/src/firefox/index.ts
+index 43e1614..b9b4cf3 100644
+--- a/src/firefox/index.ts
++++ b/src/firefox/index.ts
+@@ -256,6 +256,13 @@ export class FirefoxClient {
+     await this.pages.navigate(url, wait);
+   }
+ 
++  async reload(wait?: BrowsingContext.ReadinessState): Promise<void> {
++    if (!this.pages) {
++      throw new Error('Not connected');
++    }
++    await this.pages.reload(wait);
++  }
++
+   async navigateBack(): Promise<void> {
+     if (!this.pages) {
+       throw new Error('Not connected');
+diff --git a/src/firefox/pages.ts b/src/firefox/pages.ts
+index bd97b60..58ab48e 100644
+--- a/src/firefox/pages.ts
++++ b/src/firefox/pages.ts
+@@ -107,6 +107,17 @@ export class PageManagement {
+     log(`Navigated to: ${url}`);
+   }
+ 
++  /**
++   * Reload the current page. Navigating to its own URL would not, when that has a fragment.
++   */
++  async reload(wait: BrowsingContext.ReadinessState = ReadinessState.Interactive): Promise<void> {
++    const contextId = this.getCurrentContextId();
++    if (!contextId) {
++      throw new Error(`Cannot reload: no browsing context ID`);
++    }
++    await this.bidi.sendCommand('browsingContext.reload', { context: contextId, wait });
++  }
++
+   /**
+    * Navigate back in history
+    */
 diff --git a/src/firefox/snapshot/formatter.ts b/src/firefox/snapshot/formatter.ts
 index d48f33a..eefb37f 100644
 --- a/src/firefox/snapshot/formatter.ts
@@ -145,3 +218,147 @@ index 5e6726e..0cde90f 100644
    }
  }
  
+diff --git a/src/tools/pages.ts b/src/tools/pages.ts
+index ae0992f..bd4d5f6 100644
+--- a/src/tools/pages.ts
++++ b/src/tools/pages.ts
+@@ -87,7 +87,7 @@ export const newPageTool = {
+ 
+ export const navigatePageTool = {
+   name: 'navigate_page',
+-  description: 'Navigate selected tab to URL.',
++  description: 'Navigate selected tab to URL, or reload it when url is omitted.',
+   annotations: {
+     readOnlyHint: false,
+   },
+@@ -96,11 +96,11 @@ export const navigatePageTool = {
+     properties: {
+       url: {
+         type: 'string',
+-        description: 'Target URL',
++        description: 'Target URL. Omit to reload the page.',
+       },
+       wait: waitSchema,
+     },
+-    required: ['url'],
++    required: [],
+   },
+ } as const satisfies ToolDefinition;
+ 
+@@ -213,10 +213,10 @@ export const handleNewPage = defineToolHandler<typeof newPageTool>(
+ 
+ export const handleNavigatePage = defineToolHandler<typeof navigatePageTool>(
+   async function handleNavigatePage(args): Promise<McpToolResponse> {
+-    const { url, wait } = args;
++    const { wait } = args;
+ 
+-    if (!url || typeof url !== 'string') {
+-      throw new Error('url parameter is required and must be a string');
++    if (args.url !== undefined && (!args.url || typeof args.url !== 'string')) {
++      throw new Error('url parameter must be a non-empty string');
+     }
+ 
+     const waitFor = parseWait(wait);
+@@ -233,6 +233,11 @@ export const handleNavigatePage = defineToolHandler<typeof navigatePageTool>(
+       throw new Error('No page selected');
+     }
+ 
++    if (args.url === undefined) {
++      await firefox.reload(waitFor);
++      return successResponse(`reloaded${waitSuffix(waitFor)}`);
++    }
++    const { url } = args;
+     await firefox.navigate(url, waitFor);
+ 
+     const target = selectedIdx === null ? 'privileged context' : `[${selectedIdx}]`;
+diff --git a/src/tools/snapshot.ts b/src/tools/snapshot.ts
+index b09cd7d..11bf4b9 100644
+--- a/src/tools/snapshot.ts
++++ b/src/tools/snapshot.ts
+@@ -19,7 +19,7 @@ const DEFAULT_SNAPSHOT_LINES = 100;
+ export const takeSnapshotTool = {
+   name: 'take_snapshot',
+   description:
+-    'Capture DOM snapshot with stable UIDs. A UID stays valid across snapshots until its element is removed or the page navigates. Output caps at maxLines (default 100); scope with selector or dump the full tree with saveTo.',
++    'Capture DOM snapshot with stable UIDs. A UID stays valid across snapshots until its element is removed or the page navigates. Output caps at maxLines (default 100); find one element with filter, scope with selector or dump the full tree with saveTo.',
+   annotations: {
+     readOnlyHint: true,
+   },
+@@ -51,6 +51,11 @@ export const takeSnapshotTool = {
+         type: 'string',
+         description: 'CSS selector to scope snapshot to specific element (e.g., "#app")',
+       },
++      filter: {
++        type: 'string',
++        description:
++          'Return only the lines that contain this text, ignoring case (e.g., "done" or "button"). Finds one element in a page of any size.',
++      },
+       saveTo: {
+         type: ['boolean', 'string'],
+         description:
+@@ -136,6 +141,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+         maxDepth,
+         includeAll = false,
+         selector,
++        filter,
+         saveTo,
+         preview,
+       } = args ?? {};
+@@ -171,11 +177,22 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+       if (maxDepth !== undefined) {
+         options.maxDepth = maxDepth;
+       }
+-      // A saved snapshot is the complete tree, so keep attribute values untruncated.
+-      if (saveTo) {
++      // A saved snapshot is the complete tree, and a filter has to see all text, so keep attribute values untruncated.
++      if (saveTo || filter) {
+         options.maxAttrLength = Infinity;
+       }
+-      const formattedText = formatSnapshotTree(snapshot.json.root, 0, options);
++      let formattedText = formatSnapshotTree(snapshot.json.root, 0, options);
++      if (filter) {
++        const wanted = filter.toLowerCase();
++        formattedText = formattedText
++          .split('\n')
++          .filter((line) => line.toLowerCase().includes(wanted))
++          .map((line) => line.trim())
++          .join('\n');
++        if (!formattedText) {
++          return successResponse(`No line of the snapshot contains "${filter}".`);
++        }
++      }
+ 
+       if (saveTo) {
+         const saved = await saveOutput(
+@@ -206,6 +223,9 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+       if (selector) {
+         output += ` [selector: ${selector}]`;
+       }
++      if (filter) {
++        output += ` [filter: ${filter}]`;
++      }
+       if (includeAll) {
+         output += ' [includeAll: true]';
+       }
+@@ -225,6 +245,7 @@ export const handleTakeSnapshot = defineToolHandler<typeof takeSnapshotTool>(
+           '\n\n' +
+           truncationFooter(lines.length - maxLines, 'lines', [
+             'maxLines to show more',
++            'filter to find one element',
+             'selector to scope',
+             'saveTo to dump the full tree to a file',
+           ]);
+diff --git a/src/utils/save-output.ts b/src/utils/save-output.ts
+index 0c303dd..1fb2fd4 100644
+--- a/src/utils/save-output.ts
++++ b/src/utils/save-output.ts
+@@ -138,7 +138,8 @@ export async function saveOutput(
+   extension = 'json'
+ ): Promise<SavedOutput> {
+   let resolvedPath: string;
+-  if (saveTo) {
++  // Some clients send the boolean as a string
++  if (saveTo && saveTo !== 'true') {
+     resolvedPath = resolve(saveTo);
+     if (await isDirectory(resolvedPath)) {
+       resolvedPath = join(resolvedPath, generatedName(baseName, extension));
