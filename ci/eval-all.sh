@@ -177,9 +177,6 @@ home_weight=1792
 darwin_weight=5632
 darwin_extra_weight=1408
 
-# The command that evaluates the Darwin systems; ci/check.sh also shares them.
-darwin_job=evaluate
-
 # add_config_jobs [KIND...]: the jobs for darwin, nixos and home
 # configurations, all three by default.
 add_config_jobs() {
@@ -193,7 +190,7 @@ add_config_jobs() {
     read -ra darwin <<<"$list"
     if [ ${#darwin[@]} -gt 0 ]; then
       add_job darwin $((darwin_weight + (${#darwin[@]} - 1) * darwin_extra_weight)) \
-        "$darwin_job" darwinConfigurations system "${darwin[@]}"
+        evaluate darwinConfigurations system "${darwin[@]}"
     fi
   fi
 

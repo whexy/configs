@@ -50,22 +50,23 @@ func Command(mode Mode, flakeRef, configuration string, target commit.Target) []
 	if target.NarHash != "" {
 		flakeRef += "?narHash=" + url.QueryEscape(target.NarHash)
 	}
+	// The helper switches to the derivation CI evaluated, and runs the rebuild
+	// that follows it only when it cannot.
+	var argv []string
+	if drv := target.Derivations[configuration]; drv != "" {
+		argv = []string{"dotfiles-switch-derivation", drv}
+	}
 	switch mode {
 	case ModeNixOS:
-		return []string{"nixos-rebuild", "switch", "--refresh", "--flake", flakeRef + "#" + configuration}
+		return append(argv, "nixos-rebuild", "switch", "--refresh", "--flake", flakeRef+"#"+configuration)
 	case ModeDarwin:
 		// A Mac that idles to sleep mid-switch loses its network, and the
 		// downloads in flight hang. caffeinate keeps it awake until the rebuild
 		// exits, and keeps the rebuild's exit status.
-		argv := []string{"/usr/bin/caffeinate", "-i"}
-		// It builds the derivation CI evaluated, and runs the rest of the
-		// command only when it cannot.
-		if drv := target.Derivations[configuration]; drv != "" {
-			argv = append(argv, "dotfiles-switch-derivation", drv)
-		}
+		argv = append([]string{"/usr/bin/caffeinate", "-i"}, argv...)
 		return append(argv, "darwin-rebuild", "switch", "--refresh", "--flake", flakeRef+"#"+configuration)
 	case ModeHomeManager:
-		return []string{"nh", "home", "switch", flakeRef, "--refresh", "--no-nom", "-c", configuration, "-b", "backup"}
+		return append(argv, "nh", "home", "switch", flakeRef, "--refresh", "--no-nom", "-c", configuration, "-b", "backup")
 	default:
 		return nil
 	}

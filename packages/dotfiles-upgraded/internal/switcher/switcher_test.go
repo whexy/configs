@@ -363,16 +363,20 @@ func TestExitObservationLosesChildOwnership(t *testing.T) {
 	assertLockFree(t, e.LockPath)
 }
 
-func TestDarwinCommandUsesOnlyItsOwnDerivation(t *testing.T) {
-	const drv = "/nix/store/x-darwin-system.drv"
+func TestCommandUsesOnlyItsOwnDerivation(t *testing.T) {
+	const drv = "/nix/store/x-system.drv"
 	target := commit.Target{Sha: "sha", Derivations: map[string]string{"mine": drv}}
-	fallback := "darwin-rebuild switch --refresh --flake github:o/r/sha#"
-	for configuration, want := range map[string]string{
-		"mine":  "/usr/bin/caffeinate -i dotfiles-switch-derivation " + drv + " " + fallback + "mine",
-		"other": "/usr/bin/caffeinate -i " + fallback + "other",
+	helper := "dotfiles-switch-derivation " + drv + " "
+	for mode, want := range map[Mode][2]string{
+		ModeNixOS:       {"", "nixos-rebuild switch --refresh --flake github:o/r/sha#%s"},
+		ModeDarwin:      {"/usr/bin/caffeinate -i ", "darwin-rebuild switch --refresh --flake github:o/r/sha#%s"},
+		ModeHomeManager: {"", "nh home switch github:o/r/sha --refresh --no-nom -c %s -b backup"},
 	} {
-		if got := strings.Join(Command(ModeDarwin, "github:o/r", configuration, target), " "); got != want {
-			t.Errorf("%s: %s, want %s", configuration, got, want)
+		for configuration, helper := range map[string]string{"mine": helper, "other": ""} {
+			want := want[0] + helper + fmt.Sprintf(want[1], configuration)
+			if got := strings.Join(Command(mode, "github:o/r", configuration, target), " "); got != want {
+				t.Errorf("%s: %s, want %s", configuration, got, want)
+			}
 		}
 	}
 }

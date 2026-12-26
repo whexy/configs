@@ -66,25 +66,26 @@ announcements off and poll as before.
 
 ### Evaluated by CI
 
-Evaluating its system is most of what a Mac does for an ordinary commit. CI
-evaluates every Mac anyway, so it uploads the resulting `.drv` files to the CI
-cache (`ci/check.sh`), and `derivations` maps each Mac's `--configuration` to
-the `.drv` of its system. The Mac fetches the few `.drv` files it lacks, builds
-the system from them and activates it (`dotfiles-switch-derivation`,
-`modules/hosts/auto-upgrade/darwin.nix`), and does nothing when that system is
-already active.
+Evaluating its configuration is most of what a host does for an ordinary
+commit. CI evaluates every host and standalone home anyway, so it uploads the
+resulting `.drv` files to the CI cache (`ci/check.sh`), and `derivations` maps
+each `--configuration` to its `.drv`. The host fetches the few `.drv` files it
+lacks, builds from them and activates the result
+(`dotfiles-switch-derivation`, `switch-derivation.nix`). A Mac or a home does
+nothing when that result is already active.
 
 A `.drv` path is derived from the file's content and from the paths it refers
-to, so the signature on it covers the whole system. The cache is no more
-trusted for it than GitHub is for the source tree.
+to, so the signature on it covers the whole configuration. The cache is no
+more trusted for it than GitHub is for the source tree.
 
-The Mac runs the full rebuild instead when the announcement names no `.drv`
-for it (the upload failed, or a rerun found the tree already checked), when
-the commit comes through the GitHub path, or when the `.drv` files cannot be
-fetched within 20 seconds or built. That limit is reached off the tailnet,
-after more than the cache's 48 hours away, and by a nixpkgs update, which
-changes nearly every `.drv`. A system that fails to activate is a failed
-switch, not a reason for a full rebuild.
+The host runs the full rebuild instead when the announcement names no `.drv`
+for it (the upload failed, or the push pipeline found the tree already
+checked, as after the update lane), when the commit comes through the GitHub
+path, or when the `.drv` files cannot be fetched within 20 seconds or built.
+That limit is reached where the CI cache cannot be, after more than the
+cache's 48 hours away, and by a nixpkgs update, which changes nearly every
+`.drv`. A configuration that fails to activate is a failed switch, not a
+reason for a full rebuild.
 
 ## Cycle
 
@@ -301,9 +302,12 @@ the host builds exactly what CI approved. The rebuild command per mode:
 
 ```sh
 nixos-rebuild switch --refresh --flake <flake>/<sha>#<configuration>
-/usr/bin/caffeinate -i [dotfiles-switch-derivation <drv>] darwin-rebuild switch --refresh --flake <flake>/<sha>#<configuration>
+/usr/bin/caffeinate -i darwin-rebuild switch --refresh --flake <flake>/<sha>#<configuration>
 nh home switch <flake>/<sha> --refresh --no-nom -c <configuration> -b backup
 ```
+
+With a `.drv` from CI, `dotfiles-switch-derivation <drv>` precedes the rebuild
+command, after `caffeinate`, and runs it only as the fallback.
 
 On a Mac, `caffeinate` keeps an idle system awake until the rebuild exits, so
 its downloads keep their network. The screen still turns off and locks as usual,

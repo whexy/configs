@@ -17,6 +17,8 @@ opening the TLS themselves. A feature adds its own wherever the relay is on:
   wetype-asr, and agents register the tldraw MCP server.
 - `dotfiles-upgraded` subscribes to CI's announcements. They are signed, so
   whoever holds the port can only withhold them.
+- It also fetches the `.drv` files an announcement names from the CI cache,
+  under the same rule, since the signed path is derived from their content.
 
 A SOCKS5 proxy (`proxy`, `127.0.0.1:47300`) reaches any tailnet address the
 tag reaches, TCP only. kubectl uses it through each cluster's `proxy-url`,

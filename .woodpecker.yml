@@ -174,10 +174,12 @@ steps:
           curl -fs -o /dev/null --max-time 2 http://ntfy.ntfy.svc.cluster.local/v1/health && break
           sleep 0.5
         done
+        derivations=$(git rev-parse --git-dir)/ci-derivations
+        cat "$derivations".* >"$derivations" || true
         nix shell "$upgraded" -c dotfiles-upgraded announce \
           --url "http://ntfy.ntfy.svc.cluster.local/$topic" --mldsa-public-keys "$mldsa_keys" \
           --sha "$CI_COMMIT_SHA" --nar-hash "$nar_hash" --seq "$CI_PIPELINE_NUMBER" \
-          --derivations-file "$(git rev-parse --git-dir)/ci-derivations"
+          --derivations-file "$derivations"
   # Report a failure on master to "Repair a failed dotfiles pipeline", a
   # webhook task on mudd's T3 Code server. It starts an agent in the Dotfiles
   # project that reruns a transient failure, or pushes a fix to master and

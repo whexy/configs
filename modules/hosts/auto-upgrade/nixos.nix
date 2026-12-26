@@ -17,6 +17,13 @@ let
     configuration = config.dotfiles.host.hostName;
     ageSecrets = config.age.secrets;
   };
+  switchDerivation = import ../../../packages/dotfiles-upgraded/switch-derivation.nix {
+    inherit lib pkgs;
+    nixPackage = config.nix.package.out;
+    # Runs even for the system already active: /run/current-system changes
+    # before the units restart, so it does not show that they did.
+    activate = ''exec nixos-rebuild switch --store-path "$system"'';
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -43,6 +50,7 @@ in
         config.nix.package.out
         config.programs.ssh.package
         config.system.build.nixos-rebuild
+        switchDerivation
       ];
 
       environment =

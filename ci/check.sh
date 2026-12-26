@@ -46,46 +46,6 @@ for recorded in $(printf '%s\n' "$full" "$passed" | sort -u); do
   fi
 done
 
-# A skill edit can break its frontmatter or a patch over it, which building
-# packages/agent-skills catches. Beyond that, Nix passes skills through as paths
-# and reads markdown only as text, so editing them can break evaluation only
-# by removing a file that a Nix file names as a path, or a directory the
-# removal emptied, which git then drops too.
-docs_only() {
-  local listed named path
-  listed=$(nix eval --raw --impure --expr '
-    let files = builtins.fromJSON (builtins.getEnv "CI_PIPELINE_FILES"); in
-    if files != [ ] && builtins.all (f:
-      builtins.match "docs/.*|.*[.]md|[.]agents/.*|modules/home/agents/skills/.*" f != null) files
-    then builtins.concatStringsSep "\n" ([ "docs-only" ]
-      ++ builtins.filter (f: !builtins.pathExists (./. + ("/" + f))) files)
-    else ""' 2>/dev/null) || return 1
-  [ "${listed%%$'\n'*}" = docs-only ] || return 1
-  [ "$listed" != docs-only ] || return 0
-  listed=${listed#docs-only$'\n'}
-  # The parser prints every path literal as an absolute path.
-  # shellcheck disable=SC2046
-  named=$(nix-instantiate --parse $(git ls-files '*.nix') | grep -oE "$PWD/[^] ;)}\"]*") || return 1
-  named=$'\n'"${named//$PWD\//}"$'\n'
-  while read -r path; do
-    while [ -n "$path" ] && [ ! -e "$path" ]; do
-      if [[ $named == *$'\n'"$path"$'\n'* || $named == *$'\n'"$path/"$'\n'* ]]; then
-        echo "$path is gone, and a Nix file names it" >&2
-        return 1
-      fi
-      [[ $path == */* ]] && path=${path%/*} || path=
-    done
-  done <<<"$listed"
-}
-docs_only=false
-if docs_only; then
-  docs_only=true
-fi
-if [ "$docs_only" = true ] && ! has checks; then
-  echo "OK - only docs, markdown and skills changed"
-  exit 0
-fi
-
 # The craft input is private, so Nix fetches it as the GitHub App. The token
 # is scoped to that repository: it expires within the hour, and an expired
 # token fails every fetch under its scope. Hosts need none, since they
@@ -160,27 +120,29 @@ $caches"
   fi
 }
 
-# Evaluate the Darwin systems and upload their .drv files, so a Mac builds its
-# system without evaluating it (packages/dotfiles-upgraded/README.md). The
-# announce step reads the lines "name drv" from ci-derivations. A Mac evaluates
-# for itself what is not listed there, so a failed upload fails nothing.
+# Upload the .drv files of the configurations just evaluated, so their hosts
+# build them without evaluating (packages/dotfiles-upgraded/README.md), and
+# record "name drv" lines for the announce step. A host evaluates for itself
+# what is not listed there, so a failed upload fails nothing. The closures
+# overlap almost entirely, hence one upload for them all.
 share_derivations() {
-  local evaluate_writes=1 line label drv list=() lines=()
-  evaluate "$@" || return
+  local label name drv list=() lines=
   while read -r _ label drv; do
     # label is ROOT."NAME".SUFFIX
-    line=${label#*\"}
-    lines+=("${line%%\"*} $drv")
+    name=${label#*\"}
+    lines+="${name%%\"*} $drv"$'\n'
     list+=("$drv")
-  done < <(grep -h '^OK ' "$eval_log/$1".*.ok | sort -u)
-  if timeout 300 nix copy --quiet --derivation --to "$store" "${list[@]}"; then
-    printf '%s\n' "${lines[@]}" >"$(git rev-parse --git-dir)/ci-derivations"
+  done < <(grep -h '^OK ' "$eval_log"/*.ok | sort -u)
+  [ ${#list[@]} -gt 0 ] || return 0
+  if timeout 120 nix copy --quiet --derivation --to "$store" "${list[@]}"; then
+    printf '%s' "$lines" >"$(git rev-parse --git-dir)/ci-derivations.${parts[0]}"
   else
-    echo "Could not upload the Darwin systems' derivations; the Macs will evaluate them"
+    echo "Could not upload the derivations; the hosts will evaluate them"
   fi
 }
+evaluate_writes=
 if [ "${CI_PIPELINE_EVENT:-}" = push ]; then
-  darwin_job=share_derivations
+  evaluate_writes=1
 fi
 
 archive=
@@ -196,16 +158,7 @@ if has checks; then
   fi
   add_job checks 2816 build_checks
 fi
-if [ "$docs_only" = true ]; then
-  # They cannot break a configuration, but a skill is part of the systems, so
-  # the Macs still get theirs evaluated.
-  echo "Only docs, markdown and skills changed: only Darwin systems are evaluated"
-  if has darwin; then
-    add_config_jobs darwin
-  fi
-else
-  add_config_jobs "${parts[@]}"
-fi
+add_config_jobs "${parts[@]}"
 # Evaluation fetches an input only when it reaches it, and the inputs of
 # inputs after those, so NixOS hosts would wait on one after another. Listing
 # the hosts has fetched the inputs everything starts from; the rest are
@@ -226,6 +179,9 @@ if [ -n "$prefetch" ]; then
 fi
 if [ -n "$archive" ]; then
   wait "$archive"
+fi
+if [ -n "$evaluate_writes" ]; then
+  share_derivations
 fi
 record_rollout
 nix copy --to "$store" "$passed" || echo "Could not record that tree $tree passed"

@@ -58,6 +58,27 @@ let
     relay = if relay.enable then relay.forwards.rollout.url else rollout.relay;
     ageSecrets = config.age.secrets;
   };
+
+  switchDerivation = import ../../../packages/dotfiles-upgraded/switch-derivation.nix (
+    {
+      inherit lib pkgs;
+      nixPackage = lib.defaultTo pkgs.nix config.nix.package;
+      # The activation links current-home as its last step.
+      activate = ''
+        current=''${XDG_STATE_HOME:-$HOME/.local/state}/home-manager/gcroots/current-home
+        if [ "$system" = "$(readlink -f "$current")" ]; then
+          echo "$system is already active"
+          exit
+        fi
+        HOME_MANAGER_BACKUP_EXT=backup exec "$system/activate"
+      '';
+    }
+    # Whoever holds the relay's port can only withhold the .drv files, whose
+    # content Nix checks against their signed path.
+    // lib.optionalAttrs (cfg.notify.enable && relay.enable) {
+      cache = "${relay.forwards.ci-cache.url}/nix";
+    }
+  );
 in
 {
   options.dotfiles.autoUpgrade = import ../../../packages/dotfiles-upgraded/options.nix {
@@ -75,9 +96,15 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    dotfiles.tailnetRelay.forwards.rollout = lib.mkIf (cfg.notify.enable && relay.enable) {
-      port = 47306;
-      upstream = rollout.relay;
+    dotfiles.tailnetRelay.forwards = lib.mkIf (cfg.notify.enable && relay.enable) {
+      rollout = {
+        port = 47306;
+        upstream = rollout.relay;
+      };
+      ci-cache = {
+        port = 47308;
+        upstream = "https://${flake.lib.tailnetHost "ci-cache"}";
+      };
     };
 
     age.secrets = upgrader.secrets;
@@ -110,6 +137,7 @@ in
               [
                 pkgs.git
                 pkgs.nh
+                switchDerivation
               ]
               ++ lib.optional (config.nix.package != null) config.nix.package
             )
