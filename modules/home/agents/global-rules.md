@@ -62,8 +62,8 @@ The task decides the browser. This overrides what a tool says about itself.
 | An errand in my accounts, such as booking a flight               | my own Firefox, the `my-firefox` tools            |
 | A desktop app, not a web page                                    | the `desktop` tools                               |
 
-- Read the `agent-browser` skill before its first use. The storage servers lack
-  it: check from another machine.
+- Read the skill, `agent-browser` or `my-firefox`, before the first use. The
+  storage servers lack `agent-browser`: check from another machine.
 - My own Firefox is only for an errand I asked for, never for testing or
   viewing your work. Only agents on my Mac have it; elsewhere, tell me so.
   Before you pay, book, send or delete, show me the details and wait for my

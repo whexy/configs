@@ -1,0 +1,147 @@
+diff --git a/src/firefox/snapshot/formatter.ts b/src/firefox/snapshot/formatter.ts
+index d48f33a..eefb37f 100644
+--- a/src/firefox/snapshot/formatter.ts
++++ b/src/firefox/snapshot/formatter.ts
+@@ -177,7 +177,9 @@ export function formatSnapshotTree(
+ /**
+  * Truncate string to max length
+  */
+-function truncate(str: string, maxLen: number): string {
++function truncate(value: unknown, maxLen: number): string {
++  // The value of a list item is a number, and the href of an SVG link is an object.
++  const str = typeof value === 'object' ? '' : String(value);
+   if (str.length <= maxLen) {
+     return str;
+   }
+diff --git a/src/firefox/snapshot/injected/elementCollector.ts b/src/firefox/snapshot/injected/elementCollector.ts
+index 4592d12..49b7c96 100644
+--- a/src/firefox/snapshot/injected/elementCollector.ts
++++ b/src/firefox/snapshot/injected/elementCollector.ts
+@@ -22,11 +22,6 @@ const INTERACTIVE_TAGS = [
+  */
+ const SEMANTIC_TAGS = ['nav', 'main', 'section', 'article', 'header', 'footer', 'form'];
+ 
+-/**
+- * Common container tags (need additional checks)
+- */
+-const CONTAINER_TAGS = ['div', 'span', 'p', 'li', 'ul', 'ol'];
+-
+ /**
+  * Max direct text content length for containers
+  */
+@@ -115,19 +110,6 @@ function getDirectTextContent(el: Element): string {
+   return text.trim();
+ }
+ 
+-/**
+- * Check if element has interactive descendants
+- */
+-function hasInteractiveDescendant(el: Element): boolean {
+-  for (const child of getFlatTreeChildren(el)) {
+-    const tag = child.tagName.toLowerCase();
+-    if (INTERACTIVE_TAGS.indexOf(tag) !== -1 || child.hasAttribute('role')) {
+-      return true;
+-    }
+-  }
+-  return false;
+-}
+-
+ /**
+  * Check if element is relevant for snapshot
+  * Filters out hidden/irrelevant elements
+@@ -169,24 +151,14 @@ export function isRelevant(el: Element): boolean {
+     return true;
+   }
+ 
+-  // Common containers - need additional checks
+-  if (CONTAINER_TAGS.indexOf(tag) !== -1) {
+-    // Has meaningful direct text (not from descendants)?
+-    const directText = getDirectTextContent(el);
+-    if (directText.length > 0 && directText.length < MAX_DIRECT_TEXT_CONTENT) {
+-      return true;
+-    }
+-    // Has id or class?
+-    if (el.id || el.className) {
+-      return true;
+-    }
+-    // Has interactive descendants?
+-    if (hasInteractiveDescendant(el)) {
+-      return true;
+-    }
++  // Anything that can be clicked or focused without saying so in its tag
++  if (el.hasAttribute('onclick') || el.hasAttribute('tabindex')) {
++    return true;
+   }
+ 
+-  return false;
++  // Anything else only for its own text: wrappers would crowd out the content
++  const directText = getDirectTextContent(el);
++  return directText.length > 0 && directText.length < MAX_DIRECT_TEXT_CONTENT;
+ }
+ 
+ /**
+diff --git a/src/firefox/snapshot/injected/treeWalker.ts b/src/firefox/snapshot/injected/treeWalker.ts
+index c291268..1c066a8 100644
+--- a/src/firefox/snapshot/injected/treeWalker.ts
++++ b/src/firefox/snapshot/injected/treeWalker.ts
+@@ -10,13 +10,13 @@ import {
+   getAriaAttributes,
+   getComputedProperties,
+ } from './attributeCollector.js';
+-import { getUid } from './uidRegistry.js';
++import { firstFreeElementId, getUid } from './uidRegistry.js';
+ 
+ /**
+  * Configuration
+  */
+-const MAX_DEPTH = 10;
+-const MAX_NODES = 1000;
++const MAX_DEPTH = 200;
++const MAX_NODES = 5000;
+ 
+ /**
+  * Tree walker options
+@@ -62,7 +62,7 @@ export function walkTree(
+   const { includeAll = false, includeIframes = true } = options;
+ 
+   let nodeCount = 0;
+-  let elementId = nextElementId;
++  let elementId = firstFreeElementId(nextElementId);
+   let truncated = false;
+   const newUids = new Map<string, Element>();
+ 
+diff --git a/src/firefox/snapshot/injected/uidRegistry.ts b/src/firefox/snapshot/injected/uidRegistry.ts
+index 5e6726e..0cde90f 100644
+--- a/src/firefox/snapshot/injected/uidRegistry.ts
++++ b/src/firefox/snapshot/injected/uidRegistry.ts
+@@ -9,6 +9,7 @@
+ interface UidRegistry {
+   uidToElement: Map<string, WeakRef<Element>>;
+   elementToUid: WeakMap<Element, string>;
++  nextElementId?: number;
+ }
+ 
+ const REGISTRY_PROPERTY = '__uidRegistry';
+@@ -32,6 +33,14 @@ export function getUid(el: Element): string | undefined {
+   return getRegistry().elementToUid.get(el);
+ }
+ 
++/**
++ * First id that is free in this page. The caller's counter alone is not enough: snapshots taken at
++ * the same time all start from the same value, and a new server starts again from 0.
++ */
++export function firstFreeElementId(nextElementId: number): number {
++  return Math.max(nextElementId, getRegistry().nextElementId ?? 0);
++}
++
+ /**
+  * Remember the UIDs a tree walk assigned, so they can be resolved and reused later
+  */
+@@ -41,6 +50,7 @@ export function registerUids(uids: Map<string, Element>): void {
+   for (const [uid, el] of uids) {
+     registry.uidToElement.set(uid, new WeakRef(el));
+     registry.elementToUid.set(el, uid);
++    registry.nextElementId = Math.max(registry.nextElementId ?? 0, Number(uid.slice(1)) + 1);
+   }
+ }
+ 

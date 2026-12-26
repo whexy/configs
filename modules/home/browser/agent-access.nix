@@ -8,6 +8,7 @@
   config,
   lib,
   pkgs,
+  perSystem,
   ...
 }:
 let
@@ -77,19 +78,14 @@ let
   intro = "INSTRUCTIONS_INTRO = ${
     builtins.toJSON (
       "The user's own Firefox, signed in to their accounts. Use it only for an errand they asked for, "
-      + "never to test or view your work. If it does not answer, ask them to open the Agent Firefox app; "
-      + "never start or restart Firefox yourself. A tab they have not opened since then is missing from "
-      + "list_pages: ask them to click it. Work in a tab of your own and leave their other tabs alone. "
-      + "Firefox takes one agent at a time: call close_firefox_session as soon as you are done, or before "
-      + "you wait for an answer. It also lets go after 5 idle minutes. After either, the tab they are "
-      + "looking at is selected, not yours: call list_pages and select_page before anything else. If "
-      + "another agent holds Firefox, wait a few minutes and try again. Before you pay, book, send or "
-      + "delete, show them the details and wait for their yes."
+      + "never to test or view your work. Read the my-firefox skill before the first call. If it does not "
+      + "answer, ask them to open the Agent Firefox app; never start or restart Firefox yourself. Before "
+      + "you pay, book, send or delete, show them the details and wait for their yes."
     )
   };";
-  server = pkgs.firefox-devtools-mcp.overrideAttrs (old: {
+  server = perSystem.self.firefox-mcp.overrideAttrs (old: {
     postFixup = (old.postFixup or "") + ''
-      index=$out/lib/node_modules/@mozilla/firefox-devtools-mcp/dist/index.js
+      index=$out/lib/node_modules/@mozilla/firefox-mcp/dist/index.js
       sed -i -e '/INSTRUCTIONS_INTRO = \[/,/\]\.join(" ");/c\' -e ${lib.escapeShellArg intro} "$index"
       grep -qF "The user's own Firefox" "$index"
       ! grep -qF "Use this for any browser" "$index"
@@ -102,6 +98,7 @@ in
 
   config = lib.mkIf (cfg.agentAccess.enable && firefox.enable && pkgs.stdenv.hostPlatform.isDarwin) {
     home.packages = [ app ];
+    dotfiles.agents.skills = import ./skills.nix { inherit pkgs perSystem; };
     dotfiles.agents.mcp.servers.my-firefox = {
       command = lib.getExe server;
       args = [
