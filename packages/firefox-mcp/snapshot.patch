@@ -1,5 +1,5 @@
 diff --git a/src/firefox/dom.ts b/src/firefox/dom.ts
-index 9e9adca..37c987e 100644
+index 9e9adca..0b82fb6 100644
 --- a/src/firefox/dom.ts
 +++ b/src/firefox/dom.ts
 @@ -189,7 +189,9 @@ const PRESENCE_SCRIPT = `(selector, text) => {
@@ -23,7 +23,7 @@ index 9e9adca..37c987e 100644
      }
      if (!isContents(node)) {
        return '';
-@@ -221,7 +224,35 @@ const PRESENCE_SCRIPT = `(selector, text) => {
+@@ -221,7 +224,41 @@ const PRESENCE_SCRIPT = `(selector, text) => {
      }
      return isShown(root.host) ? [...root.childNodes].map(textOf).join('\\n') : '';
    };
@@ -39,6 +39,12 @@ index 9e9adca..37c987e 100644
 +  };
 +  return roots.some((root) => rootText(root).includes(text) && showsText(root.body ?? root));
 +}`;
++
++export interface PageState {
++  url: string | undefined;
++  /** Another tab is selected, or the window cannot be seen: Firefox hardly draws such a page */
++  isHidden: boolean;
++}
 +
 +const SETTLE_QUIET_MS = 250;
 +const SETTLE_MAX_MS = 2000;
@@ -56,11 +62,11 @@ index 9e9adca..37c987e 100644
 +    state.observer.disconnect();
 +    delete globalThis.settleState;
 +  }
-+  return { isQuiet, url: location.href };
++  return { isQuiet, url: location.href, isHidden: document.visibilityState === 'hidden' };
  }`;
  
  export class DomInteractions {
-@@ -248,7 +279,11 @@ export class DomInteractions {
+@@ -248,7 +285,11 @@ export class DomInteractions {
        try {
          const isVisible = await this.bidi.callFunction(
            context,
@@ -73,7 +79,7 @@ index 9e9adca..37c987e 100644
            [el]
          );
          if (isVisible) {
-@@ -265,7 +300,7 @@ export class DomInteractions {
+@@ -265,7 +306,7 @@ export class DomInteractions {
    private async scrollAndGetInViewCenterPoint(
      context: BrowsingContext.BrowsingContext,
      el: Script.SharedReference
@@ -82,7 +88,7 @@ index 9e9adca..37c987e 100644
      return await this.bidi.callFunction(
        context,
        `
-@@ -275,11 +310,57 @@ export class DomInteractions {
+@@ -275,11 +316,69 @@ export class DomInteractions {
            el.scrollIntoView({ behavior: "instant" });
            rect = el.getBoundingClientRect();
          }
@@ -120,11 +126,14 @@ index 9e9adca..37c987e 100644
 +          }
 +          return false;
 +        };
++        const button = el.closest('a[href], button, [role=button], [role=option], [role=menuitem]');
 +        const isInput = el.matches('input, select, textarea, [role=checkbox], [role=radio], [role=switch]');
 +        const isOwn = (hit) => !hit || isInside(hit, el) || isInside(el, hit)
 +          // Custom checkboxes and fields put a sibling on top of the input
 +          || (isInput && el.parentElement !== doc.body && el.parentElement?.contains(hit))
-+          || [...(el.labels ?? [])].some((label) => label.contains(hit));
++          || [...(el.labels ?? [])].some((label) => label.contains(hit))
++          // Buttons draw their highlight on top of their own text
++          || !!button && isInside(hit, button);
 +        let point = center();
 +        let hit = hitAt(point);
 +        // Inside the window, but scrolled out of its own panel, or else under a sticky header.
@@ -137,15 +146,24 @@ index 9e9adca..37c987e 100644
 +            hit = hitAt(point);
 +          }
 +        }
++        // Where a site draws a radio button or checkbox itself, only the label takes the click
++        const label = el.matches('input[type=checkbox], input[type=radio]') && el.labels?.[0];
++        if (label && hit && hit !== el && !label.contains(hit) && label.getClientRects().length > 0) {
++          label.scrollIntoView({ behavior: "instant", block: "nearest", inline: "nearest" });
++          rect = label.getBoundingClientRect();
++          point = center();
++          hit = hitAt(point);
++        }
 +        if (isOwn(hit)) {
 +          return point;
 +        }
 +        const name = (hit.getAttribute('aria-label') || hit.textContent || '').trim().slice(0, 40);
-+        return { ...point, coveredBy: hit.localName + (name ? ' "' + name + '"' : '') };
++        const id = hit.id ? '#' + hit.id : hit.classList.length > 0 ? '.' + hit.classList[0] : '';
++        return { ...point, coveredBy: hit.localName + id + (name ? ' "' + name + '"' : '') };
        }
        `,
        [el]
-@@ -306,6 +387,43 @@ export class DomInteractions {
+@@ -306,6 +405,45 @@ export class DomInteractions {
      });
    }
  
@@ -153,16 +171,17 @@ index 9e9adca..37c987e 100644
 +   * Wait until the page has stopped changing for a moment. Sites replace what they just showed,
 +   * and a UID taken before that is stale. Best-effort: a page that never rests, or that an open
 +   * dialog blocks, only costs the maximum.
-+   * @returns URL of the page, if it could be read
++   * @returns URL of the page, if it could be read, and whether the page is hidden
 +   */
-+  async settle(context: BrowsingContext.BrowsingContext): Promise<string | undefined> {
++  async settle(context: BrowsingContext.BrowsingContext): Promise<PageState> {
 +    const deadline = Date.now() + SETTLE_MAX_MS;
 +    let url: string | undefined;
++    let isHidden = false;
 +    while (Date.now() < deadline) {
 +      let timer: NodeJS.Timeout | undefined;
 +      try {
 +        const state = await Promise.race([
-+          this.bidi.callFunction<{ isQuiet: boolean; url: string }>(
++          this.bidi.callFunction<{ isQuiet: boolean; url: string; isHidden: boolean }>(
 +            context,
 +            SETTLE_SCRIPT,
 +            [nativeToLocalValue(SETTLE_QUIET_MS)],
@@ -173,8 +192,9 @@ index 9e9adca..37c987e 100644
 +          }),
 +        ]);
 +        url = state?.url ?? url;
++        isHidden = state?.isHidden ?? isHidden;
 +        if (state?.isQuiet) {
-+          return url;
++          return { url, isHidden };
 +        }
 +      } catch {
 +        // The page is navigating
@@ -183,13 +203,13 @@ index 9e9adca..37c987e 100644
 +      }
 +      await new Promise((r) => setTimeout(r, 50));
 +    }
-+    return url;
++    return { url, isHidden };
 +  }
 +
    /**
     * Wait until an element or text shows up, or with gone until it disappears. A page that
     * navigates in the meantime is searched again once its new document is there, so a failed
-@@ -318,6 +436,7 @@ export class DomInteractions {
+@@ -318,6 +456,7 @@ export class DomInteractions {
    ): Promise<number> {
      const { selector, text, gone = false, timeout = 5000 } = options;
      const started = Date.now();
@@ -197,7 +217,7 @@ index 9e9adca..37c987e 100644
      for (;;) {
        let present: boolean | undefined;
        let failure: Error | undefined;
-@@ -336,8 +455,15 @@ export class DomInteractions {
+@@ -336,8 +475,15 @@ export class DomInteractions {
        }
        const waited = Date.now() - started;
        if (present !== undefined && present !== gone) {
@@ -214,7 +234,7 @@ index 9e9adca..37c987e 100644
        if (waited >= timeout) {
          if (failure) {
            throw failure;
-@@ -366,7 +492,15 @@ export class DomInteractions {
+@@ -366,7 +512,15 @@ export class DomInteractions {
    ): Promise<void> {
      const { context: frame, element: el } = await this.resolveUid(context, uid);
      await this.waitForVisible(frame, el);
@@ -231,7 +251,7 @@ index 9e9adca..37c987e 100644
      const actions: Input.PointerSourceAction[] = [
        { type: 'pointerMove', x, y },
        { type: 'pointerDown', button: 0 },
-@@ -631,7 +765,7 @@ export class DomInteractions {
+@@ -631,7 +785,7 @@ export class DomInteractions {
      );
      if (!focused) {
        throw new Error(
@@ -241,10 +261,24 @@ index 9e9adca..37c987e 100644
      }
    }
 diff --git a/src/firefox/index.ts b/src/firefox/index.ts
-index 43e1614..a9e474f 100644
+index 43e1614..4c7562a 100644
 --- a/src/firefox/index.ts
 +++ b/src/firefox/index.ts
-@@ -66,6 +66,8 @@ export class FirefoxClient {
+@@ -17,7 +17,12 @@ import {
+   DialogEvents,
+ } from './events/index.js';
+ import type { NetworkBodyResult } from './events/network.js';
+-import { DomInteractions, type FocusedElement, type WaitForOptions } from './dom.js';
++import {
++  DomInteractions,
++  type FocusedElement,
++  type PageState,
++  type WaitForOptions,
++} from './dom.js';
+ import { PageManagement } from './pages.js';
+ import { CacheManagement, type CacheBehavior } from './cache.js';
+ import { SnapshotManager, type Snapshot, type SnapshotOptions } from './snapshot/index.js';
+@@ -66,6 +71,8 @@ export class FirefoxClient {
      return this.snapshot;
    }
  
@@ -253,28 +287,29 @@ index 43e1614..a9e474f 100644
    private getContext(): BrowsingContext.BrowsingContext {
      const context = this.getCurrentContextId();
      if (!context) {
-@@ -208,6 +210,20 @@ export class FirefoxClient {
+@@ -208,6 +215,21 @@ export class FirefoxClient {
      return await this.getDom().waitFor(this.getContext(), options);
    }
  
 +  /**
 +   * Wait until the page has stopped changing
-+   * @returns URL of the page if it is not the one returned last, so that replies mention it once
++   * @returns State of the page, with the URL only if it is not the one returned last, so that
++   * replies mention it once
 +   */
-+  async settle(): Promise<string | undefined> {
++  async settle(): Promise<PageState> {
 +    const context = this.getContext();
-+    const url = await this.getDom().settle(context);
++    const { url, isHidden } = await this.getDom().settle(context);
 +    if (url === undefined || this.#lastUrls.get(context) === url) {
-+      return undefined;
++      return { url: undefined, isHidden };
 +    }
 +    this.#lastUrls.set(context, url);
-+    return url;
++    return { url, isHidden };
 +  }
 +
    async pressKey(key: string, uid?: string): Promise<void> {
      return await this.getDom().pressKey(this.getContext(), key, uid);
    }
-@@ -256,6 +272,13 @@ export class FirefoxClient {
+@@ -256,6 +278,13 @@ export class FirefoxClient {
      await this.pages.navigate(url, wait);
    }
  
@@ -930,10 +965,10 @@ index b09cd7d..3c1b54f 100644
      return successResponse(`${target} ${gone ? 'disappeared' : 'appeared'} after ${waited} ms`);
    }
 diff --git a/src/utils/response-helpers.ts b/src/utils/response-helpers.ts
-index 2779bc6..f6614bb 100644
+index 2779bc6..3862f63 100644
 --- a/src/utils/response-helpers.ts
 +++ b/src/utils/response-helpers.ts
-@@ -148,3 +148,15 @@ export function jsonResponse(data: unknown): McpToolResponse {
+@@ -148,3 +148,25 @@ export function jsonResponse(data: unknown): McpToolResponse {
      ],
    };
  }
@@ -941,13 +976,23 @@ index 2779bc6..f6614bb 100644
 +const MAX_NOTE_URL_CHARS = 200;
 +
 +/**
-+ * Line that tells which page a reply is about, for when the URL has changed
++ * Lines that tell which page a reply is about, for when the URL has changed, and that it is hidden
 + */
-+export function pageNote(url: string | undefined): string {
-+  if (!url) {
-+    return '';
++export function pageNote({
++  url,
++  isHidden,
++}: {
++  url: string | undefined;
++  isHidden: boolean;
++}): string {
++  let note = '';
++  if (url) {
++    note += `\nPage: ${url.length > MAX_NOTE_URL_CHARS ? url.slice(0, MAX_NOTE_URL_CHARS) + '…' : url}`;
 +  }
-+  return `\nPage: ${url.length > MAX_NOTE_URL_CHARS ? url.slice(0, MAX_NOTE_URL_CHARS) + '…' : url}`;
++  if (isHidden) {
++    note += '\nThis tab is hidden, so menus may not open. Call select_page with its index first.';
++  }
++  return note;
 +}
 diff --git a/src/utils/save-output.ts b/src/utils/save-output.ts
 index 0c303dd..1fb2fd4 100644

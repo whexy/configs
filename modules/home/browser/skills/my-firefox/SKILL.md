@@ -90,8 +90,12 @@ agent holds Firefox, wait a few minutes and try again.
 - **Clicks:** "covered by" means nothing was clicked. Close the popup or banner
   it names. If nothing is in the way, `press_key` Enter with the uid of the
   link or button.
-- **Menus:** some load their options on the first click and show nothing.
-  Snapshot, then click once more.
+- **Menus:** some load their options on the first click and show nothing, or
+  say `expanded` when they are closed. Snapshot, then click once more. If that
+  fails too, reload once.
+- **Hidden tab:** a reply says so when the user looks at another tab or their
+  window is covered. `select_page` brings yours to the front. Do that once, not
+  each time: they may be reading.
 - **Before you submit:** take one snapshot and compare every field with what
   they asked for. Sites fill in their own defaults, or the last search.
 

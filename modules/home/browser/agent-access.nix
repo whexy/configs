@@ -35,7 +35,9 @@ let
         flags=()
       else
         ask "Let agents use your Firefox, with everything you are signed in to? Firefox restarts and keeps its tabs; private windows close." "Turn on" || exit 0
-        flags=(--args --marionette --remote-debugging-port)
+        # Firefox stops drawing a window that others cover, and menus then do not
+        # open for an agent. 0 turns that off.
+        flags=(--env MOZ_WINDOW_OCCLUSION=0 --args --marionette --remote-debugging-port)
       fi
 
       if running; then
