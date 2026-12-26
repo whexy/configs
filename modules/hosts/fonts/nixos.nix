@@ -1,6 +1,9 @@
 # Fontconfig defaults. The Noto CJK fonts are in NixOS's default font set.
 { config, lib, ... }:
 let
+  cfg = config.dotfiles.fonts;
+
+  # A weak binding, the default, would lose to NixOS's default fonts.
   preferForChinese = family: font: ''
     <match>
       <test name="lang" compare="contains">
@@ -9,16 +12,35 @@ let
       <test name="family">
         <string>${family}</string>
       </test>
-      <edit name="family" mode="prepend">
+      <edit name="family" mode="prepend" binding="same">
         <string>${font}</string>
       </edit>
     </match>
   '';
 in
 {
-  config = lib.mkIf config.dotfiles.fonts.enable {
+  config = lib.mkIf (cfg.enable || cfg.rendering.enable) {
+    fonts.enableDefaultPackages = lib.mkIf cfg.rendering.enable true;
     fonts.fontconfig = {
-      defaultFonts.monospace = [ "FiraCode Nerd Font" ];
+      defaultFonts =
+        if cfg.enable then
+          { monospace = [ "FiraCode Nerd Font" ]; }
+        else
+          # Chinese text without a language tag otherwise gets Korean glyphs.
+          {
+            sansSerif = [
+              "DejaVu Sans"
+              "Noto Sans CJK SC"
+            ];
+            serif = [
+              "DejaVu Serif"
+              "Noto Serif CJK SC"
+            ];
+            monospace = [
+              "DejaVu Sans Mono"
+              "Noto Sans Mono CJK SC"
+            ];
+          };
 
       localConf = ''
         <?xml version="1.0"?>

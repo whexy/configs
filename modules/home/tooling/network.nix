@@ -18,6 +18,7 @@
         tcpdump
       ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+        ethtool
         traceroute
       ];
   };

@@ -54,6 +54,14 @@ in
         https = true;
       };
 
+      # The server's own, which it exports before it starts the agents: a test
+      # server an agent runs must not push as this host or claim its URL.
+      agents.launcher.unsetEnv = [
+        "T3CODE_PUSH_TOKEN"
+        "T3CODE_PUSH_URL"
+        "T3CODE_PUBLIC_URL"
+      ];
+
       # The server's own pairing is the only gate in front of its public name.
       tunnels.services.t3code-tunnel = {
         service = "t3";

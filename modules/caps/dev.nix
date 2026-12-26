@@ -23,14 +23,22 @@ in
       ssh.enable = lib.mkDefault true;
     };
     homebrew.enable = lib.mkDefault true;
-    shell.nushell.enable = lib.mkDefault true;
+    shell = {
+      nushell.enable = lib.mkDefault true;
+      userBinPath.enable = lib.mkDefault true;
+    };
+    fonts.rendering.enable = lib.mkDefault true;
     monitoring = {
       nodeExporter.enable = lib.mkDefault true;
       beszel.enable = lib.mkDefault true;
     };
     nix.linuxBuilder.enable = lib.mkDefault true;
     compat = {
-      nix-ld.enable = lib.mkDefault true;
+      fallbackTools.enable = lib.mkDefault true;
+      nix-ld = {
+        enable = lib.mkDefault true;
+        browser.enable = lib.mkDefault true;
+      };
       binfmt.enable = lib.mkDefault true;
     };
     security.passwordlessSudo.enable = lib.mkDefault true;

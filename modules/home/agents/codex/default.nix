@@ -8,7 +8,18 @@
   config = lib.mkIf config.dotfiles.agents.enable {
     dotfiles.agents.harnesses.codex = {
       package = pkgs.llm-agents.codex;
-      rules.file = ".codex/AGENTS.md";
+      rules = {
+        file = ".codex/AGENTS.md";
+        # Codex takes its default shell from the passwd entry, zsh, and has no
+        # setting for another; only the model can choose one per command.
+        extraText = ''
+          # Codex: Shell
+
+          Pass `shell: "bash"` on every `exec_command` call. The default here is
+          zsh, where unquoted expansions do not split into words and an
+          unmatched glob aborts the command.
+        '';
+      };
       skillsRoot = ".agents/skills";
       settings = {
         entries = import ./models.nix {

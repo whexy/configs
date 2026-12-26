@@ -36,6 +36,31 @@ let
       ln -s "/usr/bin/$tool" "$out/bin/$tool"
     done
   '';
+
+  wheelLibraries = with pkgs; [
+    fontconfig
+    freetype
+    glib
+    libglvnd
+    libxkbcommon
+    libx11
+    libxcb
+    libxext
+    libxrender
+  ];
+
+  # nix-ld's libraries without the browser's: on LD_LIBRARY_PATH they would
+  # replace those of every Nix-built program.
+  wheelLibraryPath = pkgs.buildEnv {
+    name = "wheel-library-path";
+    pathsToLink = [ "/lib" ];
+    extraPrefix = "/share/wheel-libraries";
+    paths = map lib.getLib (
+      wheelLibraries
+      ++ lib.subtractLists config.dotfiles.compat.nix-ld.browser.libraries config.programs.nix-ld.libraries
+    );
+    ignoreCollisions = true;
+  };
 in
 {
   config = lib.mkIf cfg.enable (
@@ -113,8 +138,6 @@ in
           package = hostDriver;
         };
 
-        environment.systemPackages = [ hostTools ];
-
         # The host's libGLX_nvidia, which serves Vulkan, links X11 and loads
         # the EGL dispatcher, none of which the runtime mounts; services do
         # not get the nix-ld path that gives shells them.
@@ -165,22 +188,19 @@ in
 
         # nix-ld only covers unpatched binaries; Nix-built Python loading CUDA and
         # GL wheels needs the host driver and these libraries on the regular path.
-        environment.sessionVariables.LD_LIBRARY_PATH = [
-          "/run/current-system/sw/share/nix-ld/lib"
-          "/run/opengl-driver/lib"
-        ];
+        environment = {
+          systemPackages = [
+            hostTools
+            wheelLibraryPath
+          ];
+          pathsToLink = [ "/share/wheel-libraries" ];
+          sessionVariables.LD_LIBRARY_PATH = [
+            "/run/current-system/sw/share/wheel-libraries/lib"
+            "/run/opengl-driver/lib"
+          ];
+        };
 
-        programs.nix-ld.libraries = with pkgs; [
-          fontconfig
-          freetype
-          glib
-          libglvnd
-          libxkbcommon
-          libx11
-          libxcb
-          libxext
-          libxrender
-        ];
+        programs.nix-ld.libraries = wheelLibraries;
       })
 
       # Installer leftovers of the LXC profile: a bundled nixpkgs channel and a

@@ -34,6 +34,15 @@ python3.pkgs.buildPythonApplication {
   build-system = [ python3.pkgs.hatchling ];
   dependencies = dependencies python3.pkgs;
 
+  # The usual wrapper exports its bare python3 at the front of PATH and
+  # PYTHONNOUSERSITE, which the agent it execs and every shell of that agent
+  # would inherit.
+  dontWrapPythonPrograms = true;
+  postFixup = ''
+    buildPythonPath "$out ''${pythonPath[*]}"
+    patchPythonScript "$out/bin/agent-settings"
+  '';
+
   passthru = {
     inherit devPython;
     tests = { inherit (checks) typecheck; };

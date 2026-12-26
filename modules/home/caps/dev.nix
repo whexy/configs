@@ -28,6 +28,7 @@ in
       # Integrated homes follow the system dev cap.
       nushell.enable = lib.mkIf (osConfig == null) (lib.mkDefault true);
       nushell.devExtras = lib.mkDefault true;
+      userBinPath.enable = lib.mkIf (osConfig == null) (lib.mkDefault true);
     };
     # Agents drive Firefox headlessly, so a dev machine needs the browser
     # whether or not it has a display.

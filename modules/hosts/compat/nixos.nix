@@ -21,7 +21,42 @@ in
     # Disable envfs for WSL, because Windows expects /bin/mount to exist.
     (lib.mkIf cfg.envfs.enable { services.envfs.enable = lib.mkIf (!wsl) true; })
 
+    (lib.mkIf (cfg.fallbackTools.enable && config.services.envfs.enable) {
+      services.envfs.extraFallbackPathCommands = ''
+        for tool in ${
+          lib.concatMapStringsSep " " (pkg: "${lib.getBin pkg}/bin/*") (
+            with pkgs;
+            [
+              bash
+              coreutils
+              findutils
+              gawk
+              gnugrep
+              gnused
+              gnutar
+              gzip
+            ]
+          )
+        }; do
+          [ -e "$out/''${tool##*/}" ] || ln -s "$tool" "$out/"
+        done
+      '';
+    })
+
+    # NixOS-WSL makes its own /bin/bash.
+    (lib.mkIf (cfg.fallbackTools.enable && !config.services.envfs.enable && !wsl) {
+      systemd.tmpfiles.rules = [ "L+ /bin/bash - - - - ${lib.getExe pkgs.bash}" ];
+    })
+
     (lib.mkIf cfg.nix-ld.enable { programs.nix-ld.enable = true; })
+
+    (lib.mkIf (cfg.nix-ld.enable && cfg.nix-ld.browser.enable) {
+      programs.nix-ld = { inherit (cfg.nix-ld.browser) libraries; };
+      # Playwright checks for the libraries with ldd, which does not know
+      # nix-ld, and refuses to launch a browser that would start. Its newer
+      # releases check only Firefox and WebKit.
+      environment.sessionVariables.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "1";
+    })
 
     (lib.mkIf cfg.binfmt.enable { boot.binfmt.emulatedSystems = emulated; })
   ];

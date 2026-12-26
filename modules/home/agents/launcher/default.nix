@@ -38,6 +38,12 @@ in
       '';
     };
 
+    unsetEnv = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Variables of the process that starts an agent which the agent must not inherit.";
+    };
+
     prelude = lib.mkOption {
       type = lib.types.lines;
       readOnly = true;
@@ -47,10 +53,13 @@ in
       default = ''
         export GIT_CONFIG_GLOBAL=${cfg.gitConfig}
       ''
+      + lib.optionalString (cfg.unsetEnv != [ ]) ''
+        unset ${lib.escapeShellArgs cfg.unsetEnv}
+      ''
       + lib.optionalString (cfg.relayListeners != [ ]) ''
         ${config.dotfiles.tailnetRelay.checker} ${lib.escapeShellArgs cfg.relayListeners} || exit 1
       '';
-      defaultText = lib.literalMD "an export of `gitConfig` as `GIT_CONFIG_GLOBAL`, and the check of `relayListeners`";
+      defaultText = lib.literalMD "an export of `gitConfig` as `GIT_CONFIG_GLOBAL`, the removal of `unsetEnv`, and the check of `relayListeners`";
       description = "Shell lines every agent launcher runs before starting its agent.";
     };
   };

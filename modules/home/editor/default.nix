@@ -18,5 +18,6 @@
     ./neovide.nix
     ./vscode.nix
     ./languages.nix
+    ./rustup.nix
   ];
 }

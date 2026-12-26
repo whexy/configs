@@ -1,5 +1,6 @@
 # Shell group: zsh, nushell, motd.
 args@{
+  config,
   inputs,
   lib,
   ...
@@ -32,7 +33,19 @@ in
       enable = shellEnable "nushell";
       devExtras = lib.mkEnableOption "nushell developer extras: prompt, completions and the shared tools in tools.nix";
     };
+    userBinPath.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = osConfig.dotfiles.shell.userBinPath.enable or false;
+      defaultText = lib.literalExpression "osConfig.dotfiles.shell.userBinPath.enable or false";
+      description = "Whether to put the folders user installs land in, such as ~/.local/bin and ~/.cargo/bin, last on PATH.";
+    };
   };
+
+  # Reaches what starts without the system's shell environment, such as the
+  # T3 Code server.
+  config.home.sessionVariablesExtra = lib.mkIf config.dotfiles.shell.userBinPath.enable (
+    import ../../../lib/user-bin-path.nix
+  );
 
   imports = [
     inputs.direnv-instant.homeModules.direnv-instant

@@ -99,8 +99,10 @@ more, and fall back to firefox-devtools.
   Use `includeAll: true`, or read what you need with `evaluate_script`.
 - Set the viewport with `set_viewport_size` before judging layout.
 
-**Playwright:** do not run `npx playwright install`; its downloaded browsers
-do not run on NixOS. Use Chromium from nixpkgs with `playwright-core`:
+**Playwright:** on NixOS hosts, the browser a project's own Playwright downloads
+(`npx playwright install chromium`) runs as it is, so its tests need no
+`executablePath`. Skip `install-deps`, which needs apt. For a capture outside such
+a project, use Chromium from nixpkgs with `playwright-core`:
 
 ```sh
 export CHROMIUM=$(nix build nixpkgs#chromium --no-link --print-out-paths)/bin/chromium

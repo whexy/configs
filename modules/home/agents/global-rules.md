@@ -24,7 +24,8 @@ Hierarchy Standard are not guaranteed. glibc is not always at
 
 When you find a software not available in your environment:
 
-You can use `nix run` or `nix shell` to temporarily run softwares not installed.
+Fetch it with `nix run` or `nix shell`; never silently switch to a worse tool or
+skip the step. For extra Python packages, use `uv run --with <package> python`.
 
 If the project has declared its develop environment (e.g., via devshell, devenv,
 devbox, or dev-container), and you believe the software can always make

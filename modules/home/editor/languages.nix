@@ -12,6 +12,12 @@
 let
   cfg = config.dotfiles.editor;
 
+  # Only GCC's own names: `cc`, `c++`, `cpp` and the binutils stay clang's.
+  gccCommands = pkgs.runCommand "gcc-commands" { } ''
+    mkdir -p "$out/bin"
+    ln -s ${pkgs.gcc}/bin/gcc ${pkgs.gcc}/bin/g++ "$out/bin/"
+  '';
+
   languages = with pkgs; {
     c = {
       description = "C/C++";
@@ -23,8 +29,9 @@ let
         man-pages # Linux API man pages (sections 2-7)
         man-pages-posix # POSIX man pages (listen, socket, etc.)
       ]
-      # GDB does not run on Apple silicon.
+      # GDB does not run on Apple silicon, and Xcode has a gcc of its own.
       ++ lib.optionals stdenv.hostPlatform.isLinux [
+        gccCommands
         gdb
         perSystem.pwndbg.pwndbg
       ];
@@ -54,6 +61,7 @@ let
         bun
         deno
         nodejs
+        pnpm
       ];
       tools = [
         prettier
@@ -85,7 +93,12 @@ let
     python = {
       description = "Python";
       packages = [
-        python3 # whatever version the channel provides
+        # Whatever version the channel provides, with the modules scripts
+        # most often import without declaring them.
+        (python3.withPackages (p: [
+          p.pillow
+          p.pyyaml
+        ]))
         uv
       ];
       tools = [

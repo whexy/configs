@@ -1,4 +1,5 @@
-# Fonts group: desktop fonts and fontconfig defaults.
+# Fonts group: desktop fonts, fonts for rendering without a desktop, and
+# fontconfig defaults.
 {
   config,
   lib,
@@ -7,7 +8,10 @@
   ...
 }:
 {
-  options.dotfiles.fonts.enable = lib.mkEnableOption "desktop fonts (Nerd Fonts, and on NixOS the fallback for Chinese)";
+  options.dotfiles.fonts = {
+    enable = lib.mkEnableOption "desktop fonts (Nerd Fonts, and on NixOS the fallback for Chinese)";
+    rendering.enable = lib.mkEnableOption "fonts for headless browsers and image tools: Latin, monospace, CJK and emoji; only has an effect on NixOS";
+  };
 
   config = lib.mkIf config.dotfiles.fonts.enable {
     fonts.packages = [
