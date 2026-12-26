@@ -62,7 +62,13 @@ in
       ];
     })
 
-    (lib.mkIf cfg.nix-ld.enable { programs.nix-ld.enable = true; })
+    (lib.mkIf cfg.nix-ld.enable {
+      programs.nix-ld.enable = true;
+      # Foreign binaries bring an OpenSSL without the nixpkgs patch that finds
+      # NixOS's bundle. The one in uv's Python looks only here and for hashed
+      # names in /etc/ssl/certs, which NixOS does not make.
+      environment.etc."ssl/cert.pem".source = config.security.pki.caBundle;
+    })
 
     (lib.mkIf (cfg.nix-ld.enable && cfg.nix-ld.wheels.enable) {
       programs.nix-ld = { inherit (cfg.nix-ld.wheels) libraries; };
