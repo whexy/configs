@@ -163,28 +163,11 @@ sudo tailscale up --force-reauth
 It refuses and prints the full command, which keeps the settings NixOS applied.
 Run that one, and give the owner the login URL it prints.
 
-## 6. New: log in to GitHub
+## 6. New: check GitHub, sign in to the agents
 
-Each machine has a login of its own, so losing one means revoking one. Never
-copy a token from another machine.
-
-```sh
-ssh -t <name> gh auth login --hostname github.com --git-protocol https --web \
-  --no-expiring --scopes workflow
-```
-
-The owner opens the URL and types the code. The login gets `repo`, `read:org`,
-`gist` and `workflow`: enough to push, including CI files, to open pull
-requests and to read private flakes. Add `read:packages` only where agents
-check private images. Agents need no `admin:*` or `delete:*` right.
-
-`--no-expiring` matters: Nix keeps a copy of the token, and an expired copy
-makes it fail to fetch every flake under `github.com/whexy`. Write that copy
-now, which activation could not do before the login:
-
-```sh
-ssh <name> 'nix-gh-token --out ~/.config/nix/gh-token.conf github.com/whexy'
-```
+GitHub needs no login. `gh`, git over HTTPS and Nix use the shared token in
+`secrets/github-token.age`, which the machine decrypts once `whexy@<name>` is a
+recipient. Do not run `gh auth login`.
 
 Sign in to the agents that need a login of their own. Keep email, banking and
 other personal accounts off the machine: agents can use every account on it.
@@ -215,7 +198,7 @@ Every line must hold before you hand the machine over:
 | No failed units     | `systemctl --failed; systemctl --user --failed`                  | none                                |
 | Tailscale settings  | `tailscale debug prefs`                                          | `RunSSH` true, `OperatorUser` whexy |
 | Key expiry          | `tailscale status --json \| jq .Self.KeyExpiry`                  | a date months away                  |
-| GitHub              | `gh auth status`                                                 | the four scopes of step 6           |
+| GitHub              | `gh auth status`                                                 | logged in through `GH_TOKEN`        |
 | Git without SSH     | `git ls-remote https://github.com/whexy/dotfiles HEAD`           | a commit                            |
 | Claude Code answers | `claude -p 'Reply with the host name' </dev/null`                | its name                            |
 | Codex answers       | `codex exec 'Reply with the host name' </dev/null`               | its name                            |

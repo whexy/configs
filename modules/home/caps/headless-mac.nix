@@ -18,6 +18,7 @@
     ssh.enable = lib.mkDefault true;
     nix.ghTokenFlakes.enable = lib.mkDefault true;
     vcs.git.enable = lib.mkDefault true;
+    vcs.gh.token.enable = lib.mkDefault true;
     shell = {
       zsh.devExtras = lib.mkDefault true;
       nushell.devExtras = lib.mkDefault true;

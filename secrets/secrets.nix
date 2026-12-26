@@ -161,6 +161,11 @@ in
   # clusters-work's agenix identity (an OpenSSH ed25519 private key), its
   # only escrow.
   "clusters-work-devkey.age".publicKeys = toPq devUsers;
+  # Homes that enable vcs.gh.token: the dev and headless-mac homes.
+  # A classic personal access token with every scope, so that agents never stop
+  # for a missing permission, and no expiry: once it stops working, so do git,
+  # gh and private flakes on every one of them.
+  "github-token.age".publicKeys = toPq devUsers;
   # Homes that enable tooling.aws: the dev homes.
   "aws-credentials.age".publicKeys = toPq devUsers;
   # The Atuin module decrypts these during activation, not via age.secrets.

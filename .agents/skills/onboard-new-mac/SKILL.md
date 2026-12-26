@@ -181,8 +181,8 @@ including the updater daemon. Later switches by hand are
 
 - Sign in to Tailscale. Activation prints the login URL, and warns that Rex
   could not be published on port 7297 until then.
-- Run `gh auth login`, then `t3-pair`, and paste the link into T3 under
-  Settings → Connections → Add environment.
+- Run `t3-pair`, and paste the link into T3 under Settings → Connections → Add
+  environment.
 - Approve Karabiner: System Settings → General → Login Items & Extensions →
   Driver Extensions → Karabiner-DriverKit-VirtualHIDDevice, then Privacy &
   Security → Input Monitoring → Karabiner-Core-Service. Until then

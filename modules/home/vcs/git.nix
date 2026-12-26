@@ -1,6 +1,5 @@
 {
   config,
-  pkgs,
   lib,
   flake,
   ...
@@ -16,7 +15,7 @@ in
 {
   config = lib.mkIf cfg.git.enable {
     home = {
-      packages = [ pkgs.gh ];
+      packages = [ cfg.gh.package ];
 
       # Disable system-level git config to prevent osxkeychain credential helper
       # on macOS from being automatically configured
@@ -52,10 +51,10 @@ in
 
           credential = {
             "https://github.com" = {
-              helper = "!${pkgs.gh}/bin/gh auth git-credential";
+              helper = "!${lib.getExe cfg.gh.package} auth git-credential";
             };
             "https://gist.github.com" = {
-              helper = "!${pkgs.gh}/bin/gh auth git-credential";
+              helper = "!${lib.getExe cfg.gh.package} auth git-credential";
             };
           };
         };

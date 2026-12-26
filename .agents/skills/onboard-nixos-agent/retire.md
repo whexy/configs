@@ -10,11 +10,14 @@ something.
 
 1. **Tailnet.** Remove the machine in the Tailscale admin console. If it
    joined with an auth key that can be used again, revoke the key as well.
-2. **GitHub.** Every machine's `gh` login is the same OAuth app, so GitHub
-   lists them together: Settings → Applications → Authorized OAuth Apps →
-   GitHub CLI → Revoke logs out all machines at once. Log the others in again
-   with step 6 of [SKILL.md](SKILL.md). For a machine you still reach,
-   `gh auth logout` removes only its own copy and revokes nothing.
+2. **GitHub.** All machines share one token. Create a new classic one with every
+   scope and no expiry, take the machine out of the recipients (step 5), put the
+   new token in `secrets/github-token.age`, and push. For a lost machine, delete
+   the old token first (Settings → Developer settings → Personal access tokens);
+   the others are without GitHub until they switch.
+   Otherwise delete it once they have switched. A machine that also has a
+   `gh auth login` keeps that one until GitHub CLI is revoked under Settings →
+   Applications → Authorized OAuth Apps, which logs out every such login.
 3. **Agents.** Log the machine out of the Claude and ChatGPT accounts it used,
    under each account's active sessions.
 4. **T3 Code.** On each server in `mesh` (`lib/t3.nix`), revoke the sessions

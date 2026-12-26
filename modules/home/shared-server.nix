@@ -9,7 +9,8 @@ in
   dotfiles = {
     # The other admins could read what it decrypts, so it gets none of the dev
     # cap's account credentials (secrets/secrets.nix's devUsers) and no
-    # cluster's kubeconfig.
+    # cluster's kubeconfig. Its GitHub login is its own, from `gh auth login`.
+    vcs.gh.token.enable = false;
     tooling = {
       appStoreConnect.enable = false;
       aws.enable = false;

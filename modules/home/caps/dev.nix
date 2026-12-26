@@ -23,6 +23,7 @@ in
     ssh.enable = lib.mkDefault true;
     nix.ghTokenFlakes.enable = lib.mkDefault true;
     vcs.git.enable = lib.mkDefault true;
+    vcs.gh.token.enable = lib.mkDefault true;
     shell = {
       zsh.devExtras = lib.mkDefault true;
       # Integrated homes follow the system dev cap.

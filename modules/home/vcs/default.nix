@@ -17,6 +17,7 @@
   };
 
   imports = [
+    ./gh.nix
     ./git.nix
     ./git-signing.nix
   ];

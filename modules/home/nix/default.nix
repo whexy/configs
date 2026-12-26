@@ -1,6 +1,7 @@
 # Nix group: user-level nix.conf and the nh CLI helper.
 {
   config,
+  flake,
   lib,
   perSystem,
   pkgs,
@@ -10,6 +11,12 @@
 }:
 let
   cfg = config.dotfiles.nix;
+  ghToken = config.dotfiles.vcs.gh.token.enable;
+  decrypt = flake.lib.agenixDecrypt {
+    inherit pkgs;
+    inherit (config.age) package;
+    identity = config.age.key.path;
+  };
   tokenFile = "${config.xdg.configHome}/nix/gh-token.conf";
   autoUpgrade = osConfig.dotfiles.autoUpgrade.enable or config.dotfiles.autoUpgrade.enable;
   cleanup = lib.getExe (
@@ -40,7 +47,7 @@ in
         defaultText = lib.literalExpression "osConfig.dotfiles.autoUpgrade.enable or config.dotfiles.autoUpgrade.enable";
       };
 
-    ghTokenFlakes.enable = lib.mkEnableOption "using the gh CLI token for private `github:` flake fetches";
+    ghTokenFlakes.enable = lib.mkEnableOption "using the GitHub token for private `github:` flake fetches";
   };
 
   config = lib.mkMerge [
@@ -97,18 +104,22 @@ in
       '';
 
       home = {
-        packages = [ perSystem.self.nix-gh-token ];
+        # Writes the fragment right after a `gh auth login`. With the agenix
+        # token there is no login, and activation alone writes it.
+        packages = lib.mkIf (!ghToken) [ perSystem.self.nix-gh-token ];
 
-        # gh reads its token from the keyring, so the value cannot be captured at
-        # build time and the fragment stays out of nix.settings and git.
-        # Without a gh login nothing is written; after `gh auth login`, switch
-        # again to write it. If the token is later rotated the fragment goes
-        # stale and every fetch it covers fails with HTTP 401 until
-        # activation runs again, which validates the token and drops the
-        # fragment. Bound to bare `github.com`, that would be every public
-        # flake too.
-        activation.nixGhToken = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-          run ${perSystem.self.nix-gh-token}/bin/nix-gh-token \
+        # The token is known only on the machine, so the fragment stays out of
+        # nix.settings and git. agenix's own service may decrypt after
+        # activation, so the agenix token is read directly; without one, it is
+        # the gh login's, and without a login nothing is written. If the token
+        # is later rotated the fragment goes stale and every fetch it covers
+        # fails with HTTP 401 until activation runs again, which validates the
+        # token and drops or replaces the fragment. Bound to bare `github.com`,
+        # that would be every public flake too.
+        activation.nixGhToken = lib.hm.dag.entryAfter [ "linkGeneration" "agenixGenerateKey" ] ''
+          ${lib.optionalString ghToken ''
+            GH_TOKEN=$(${lib.getExe decrypt} ${../../../secrets/github-token.age} || true) \
+          ''}run ${perSystem.self.nix-gh-token}/bin/nix-gh-token \
             --out ${lib.escapeShellArg tokenFile} \
             github.com/whexy \
             || warnEcho "The GitHub token for Nix was not refreshed"
