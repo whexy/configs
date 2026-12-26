@@ -19,6 +19,11 @@ in
       kube.enable = false;
       woodpecker.enable = false;
     };
+    # The system's sshd stays as the other admins run it.
+    ssh.userServer = {
+      enable = true;
+      inherit hostName;
+    };
     # Its agents reach the tailnet gateways through this user's own relay, and
     # ssh reaches the server through the relay too.
     tailnetRelay = {
@@ -26,7 +31,7 @@ in
       hostName = "${hostName}-relay";
       serves.ssh = {
         port = 22;
-        target = "127.0.0.1:22";
+        target = config.dotfiles.ssh.userServer.address;
       };
     };
     terminal.rex.server = {

@@ -24,8 +24,8 @@ and ssh through the `tailnet-relay-connect` `ProxyCommand` for the flake
 hosts (but mars and venus) and any `*.at-basking.ts.net` host.
 
 Serves (`serves`) relay the other way, from a port of the node's tailnet
-addresses to a loopback service: sshd on mars and venus, and T3 Code on all
-three. Targets must be loopback, so the node is no gateway into the host's
+addresses to a loopback service: the user's own sshd
+(`dotfiles.ssh.userServer`) on mars and venus, and T3 Code on all three. Targets must be loopback, so the node is no gateway into the host's
 network.
 
 - `https` ends TLS with the node's MagicDNS certificate and relays requests

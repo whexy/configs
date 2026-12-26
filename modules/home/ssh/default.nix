@@ -20,6 +20,16 @@ let
     User = "wenxuan";
   });
 
+  # Both run dotfiles.ssh.userServer, on a loopback port of a server with other
+  # users, so clients accept its pinned key alone.
+  userServerKnownHosts = pkgs.writeText "user-server-known-hosts" (
+    lib.concatLines (
+      lib.mapAttrsToList (
+        host: block: "${block.HostName} ${flake.lib.sshKeys.userServerHosts.${host}}"
+      ) offTailnetHosts
+    )
+  );
+
   # The WM owning the terminal-spawn keybinding owns window identity too.
   wmBackend =
     if isDarwin then
@@ -73,6 +83,7 @@ in
   imports = [
     inputs.oh-my-ghostty.homeModules.ssh-window
     ./agent-router.nix
+    ./user-server.nix
   ];
 
   options.dotfiles.ssh = {
@@ -167,6 +178,14 @@ in
               forward-agent = {
                 header = "Match host ${lib.concatStringsSep "," flakeHosts}";
                 ForwardAgent = true;
+              };
+
+              user-server = {
+                header = "Match host ${
+                  lib.concatStringsSep "," (lib.mapAttrsToList (_: block: block.HostName) offTailnetHosts)
+                }";
+                UserKnownHostsFile = "${userServerKnownHosts}";
+                StrictHostKeyChecking = "yes";
               };
 
               rex-terminfo = {

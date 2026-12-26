@@ -129,6 +129,10 @@ in
   "tailnet-relay-oauth.age".publicKeys = toPq {
     inherit (homes) "wenxuan@mars" "wenxuan@venus" "root@b3srv0";
   };
+  # Host keys of dotfiles.ssh.userServer; lib/ssh-keys.nix has the public
+  # halves.
+  "ssh-host/mars.age".publicKeys = toPq { inherit (users) "wenxuan@mars"; };
+  "ssh-host/venus.age".publicKeys = toPq { inherit (users) "wenxuan@venus"; };
   # The offline homes have no tunnel token until each has a post-quantum key.
   "cloudflared/t3-b3srv0.age".publicKeys = tunnel "root@b3srv0";
   "cloudflared/t3-chicago.age".publicKeys = tunnel "whexy@chicago";

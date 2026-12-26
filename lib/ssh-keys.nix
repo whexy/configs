@@ -18,6 +18,13 @@ rec {
     rsa
   ];
 
+  # Host keys of the servers that dotfiles.ssh.userServer runs, which clients
+  # pin. RSA, since Apple's and Windows' ssh cannot read mldsa44.
+  userServerHosts = {
+    mars = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCShWJoj2o0eK3XfMfH6A04N8Qf/tup+46Cny3f8cHndpvIm4Dc2tZ8+dA1PLRVwsnza/KAdrXJ5sKB7HR2ygUwcxCm8rxk9BeMBWsexjayHJKTBF/BoLzlZC3GRkTdb0Lmj1/n7nJlZtwxSKu7G2Q4uEGkKjWTkelSxJ5IC3AAslkHfd7j5GiMC1bjiaenk6JyXm0vrU9mNGEEkgCSLJgJQS+yT89TADpa1VMj1s+bzyK3UFBFSXvciNI4S+I4UwFSsjbOKXa447KL47xZQZwBw8YWTyB22VeUixp2op3kMCkEsgPmsEM+22+8vWSukd3SHKvn3HEMyBz0UEZeXLpfNRJwoQ/7Sz/qCdAuD6kZaXUGnq1MYd7Dro2EzE0SXplPbdniBQUB2uu7pcWT4JwI6VkqVDEAi3bewNoouEi0DllbTlNUQs45k8VrtmOQgk/fbqn3TJi+DJGYFZ/ihAir0c0+3Nn9x6QPp7BwYmyjZuUk9E0VMjSRP+WOY7+/3+ia6v8sTZlsgDolQQBktZpurj9R78EcKPNwACc00/ms5RF9hsjvIFX3w8vYlIGnfK6WUOOyp+7rmspII/F64gsElIHlL8tIjblYwSWfm2ZkZ87DNSz3uz3kdE0EuLi5WRohELGwRZ7uZ8URukxvCfWClb4BYRJOD0ZAt+DpyVPU5w==";
+    venus = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCGFUKwdJel9ocRL22azgLMmp8aDcYLU+N8EBrCkVAXRrCdMfUdxHwNBoxyzUNFDNnIU6yZr4PYsL5ji/GZI2nyD5xzYRBwtDJQkc1AWp4SCkKvO3j8Oq9yNVkDWZSTnjdnfhTiPUepK9FCd/WeuYhaWTsL8Eiqt0AwWqu90uVbWJICw8JAMpY9eb5Q4WCoZFy8uOTZ+CULJb5pe9QSvUCSclBDpnIyluSV5hYuKlnRQd9W+quneawmPnToigVFGwVMJfTPgFC3B9tR5C0jV2w7nOHMD6tBSojM0LCFoN6H9XE32dhLl35Lp/fKZllYBxj0eOdecD2Ct58ulWH+1pp/yO3/9T30dLoqaGmFkFpjiRnvgwh4Dt5WElZog2BiV1YrrrMGaDH7yOMqCF0671+hUl71UrAUPdCl0+h96SlhTx8PnyCSikSqzLT3vrandhpssgUm+F57m51TWgnogg1SK+8HR4NtYh/eJGMS6/t5yywQUSesqvtXOLNxUAFvhXypwRgawFdfjBwGyCknOrX73AaGSSpCUdOr282jzRq6eRr7k1EChG4urwvhh41yJT0PrlKEHicQYFPl+kGIlg6ZUGpEisXYBki6+whisbt+EZcS6Hkwbew87rzK8cWekxeruaoI6tlAvbvZrxVUUnVspX2CtX9OIwrlFiN7FANiKw==";
+  };
+
   # The titles of the 1Password items above, which the 1Password agent
   # offers in this order and alone. 1Password skips a title that matches no
   # item without an error, so renaming an item takes it out of the agent.
