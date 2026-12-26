@@ -22,7 +22,7 @@ args@{
 
   options.dotfiles.agenticTooling = {
     rea.enable = lib.mkEnableOption ''
-      the REA reverse-engineering MCP server and CLI, with Ghidra and engines
+      the REA reverse-engineering CLI, with Ghidra and engines
       for ELF, Android, .NET, firmware, JavaScript, network captures and
       websites. Several engines run only on Linux x64
     '';

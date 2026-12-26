@@ -84,7 +84,7 @@ To add, change, hide or remove a skill, follow the repo's
 | `video-edit`                                     | local, video editing                          | ours; it drives Resolve and the video-edit CLI              |
 | `broll`                                          | local, video making                           | ours; it drives several tools                               |
 | `draw`                                           | local, tldraw feature                         | ours; only where the whiteboard is reachable                |
-| `reverse-engineer-anything`                      | llm-agents' `rea`                             | as shipped                                                  |
+| `reverse-engineer-anything`                      | llm-agents' `rea`                             | with how to run it without its MCP server                   |
 | `cf-cli`                                         | `cf`                                          | patched by `tooling/cloudflare/cf-cli-skill.patch`          |
 | `celld`                                          | `wxstack`                                     | patched by `tooling/celld/celld-skill.patch`                |
 | `modern-web-guidance`                            | `modern-web-guidance`                         | patched to run the offline CLI; `chrome-extensions` ignored |
