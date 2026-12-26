@@ -17,6 +17,10 @@ variables:
         limits:
           memory: 12Gi # <= LimitRange max
           cpu: "16" # <= LimitRange max; let nix use many of k8s-3's 24 cores
+  # A Nix store kept between runs, which ci/check.sh evaluates in: a PVC in
+  # the cluster (clusters-work, docs/woodpecker.md).
+  - &ci_store
+    - dotfiles-ci-store:/ci-store
   # The shared CI cache's credentials. nix-ci fetches whatever an earlier run
   # built and uploads, signed, what this one builds, so a package or check none
   # of whose inputs changed is downloaded instead of built.
@@ -66,8 +70,11 @@ steps:
         branch: master
         evaluate: '(T3CODE_FORK_REV ?? "") == ""'
     backend_options: *k8s_heavy
+    volumes: *ci_store
     environment: *github_app
     commands:
+      # Every commit adds its .drv files to the store, every update its inputs.
+      - if [ "$(du -sm /ci-store | cut -f1)" -gt 30000 ]; then nix store gc --store /ci-store; fi
       - bash ci/update.sh
   # The pin lane (ci/pin-t3code-fork.sh). whexy/t3code's CI starts it through
   # Woodpecker's API, as a manual run with the variable T3CODE_FORK_REV; no
@@ -79,6 +86,7 @@ steps:
         branch: master
         evaluate: '(T3CODE_FORK_REV ?? "") != ""'
     backend_options: *k8s_heavy
+    volumes: *ci_store
     environment: *github_app
     commands:
       - bash ci/pin-t3code-fork.sh
@@ -90,6 +98,7 @@ steps:
     when:
       event: push
     # The App fetches the private craft input (ci/check.sh).
+    volumes: *ci_store
     environment: *github_app
     commands:
       - bash ci/check.sh checks darwin home
@@ -98,6 +107,7 @@ steps:
     backend_options: *k8s_heavy
     when:
       event: push
+    volumes: *ci_store
     environment: *github_app
     commands:
       - bash ci/check.sh nixos
