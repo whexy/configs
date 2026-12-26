@@ -278,9 +278,13 @@ the host builds exactly what CI approved. The rebuild command per mode:
 
 ```sh
 nixos-rebuild switch --refresh --flake <flake>/<sha>#<configuration>
-darwin-rebuild switch --refresh --flake <flake>/<sha>#<configuration>
+/usr/bin/caffeinate -i darwin-rebuild switch --refresh --flake <flake>/<sha>#<configuration>
 nh home switch <flake>/<sha> --refresh --no-nom -c <configuration> -b backup
 ```
+
+On a Mac, `caffeinate` keeps an idle system awake until the rebuild exits, so
+its downloads keep their network. The screen still turns off and locks as usual,
+and closing the lid still puts the Mac to sleep.
 
 `PATH` must contain `git` and Nix. Runtime failures are retried and recorded;
 the process exits non-zero only on a bad configuration.

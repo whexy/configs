@@ -52,7 +52,10 @@ func Command(mode Mode, flakeRef, configuration, sha, narHash string) []string {
 	case ModeNixOS:
 		return []string{"nixos-rebuild", "switch", "--refresh", "--flake", flakeRef + "#" + configuration}
 	case ModeDarwin:
-		return []string{"darwin-rebuild", "switch", "--refresh", "--flake", flakeRef + "#" + configuration}
+		// A Mac that idles to sleep mid-switch loses its network, and the
+		// downloads in flight hang. caffeinate keeps it awake until the rebuild
+		// exits, and keeps the rebuild's exit status.
+		return []string{"/usr/bin/caffeinate", "-i", "darwin-rebuild", "switch", "--refresh", "--flake", flakeRef + "#" + configuration}
 	case ModeHomeManager:
 		return []string{"nh", "home", "switch", flakeRef, "--refresh", "--no-nom", "-c", configuration, "-b", "backup"}
 	default:
